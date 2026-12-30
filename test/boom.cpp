@@ -8,7 +8,7 @@ using namespace boom;
 #define CHECK(x) Check(#x, x)
 constexpr double DT = 1 / 60.;
 
-struct Truck {                                                     // rams that do as they are asked
+struct Truck { double jam = 0;                                                      // rams that do as they are asked
     const Rig& r; Read n; Boom b; std::string said; double ground[LEGS] = { .4, .4, .4, .4 }; double sink[LEGS] = {}; bool bad = false; double least = 0; const char* why = ""; double wall = 180, roof = 99, lag = 1, asks = 0, lifts = 0;
     Truck(const char* item) : r(*RigOf(item)) {}
     void Go(Wish w, double seconds) {
@@ -21,7 +21,7 @@ struct Truck {                                                     // rams that 
             move(n.slew, a.slew * lag, r.slew_rate, -175, std::min(175., wall)); move(n.lower, a.lower * lag, r.lower_rate, -8, std::min(85., roof)); asks = a.slew; lifts = a.lower;
             const double u = n.upper, l = n.lower;
             if (r.upper) move(n.upper, a.upper, r.upper_rate, 0, 170);
-            for (int k = 0; k < r.reaches; k++) move(n.reach[k], a.reach[k], r.reach_rate, 0, r.reach);
+            for (int k = 0; k < r.reaches; k++) move(n.reach[k], a.reach[k], r.reach_rate, k ? 0 : std::min(jam, n.reach[k]), r.reach);
             if (r.turn) move(n.turn, a.turn, 30, r.crane ? 0 : -90, r.crane ? 180 : 90);
             n.nod += (n.lower - l) - (n.upper - u);
             move(n.nod, a.level, 40, -90, 90);
@@ -146,6 +146,13 @@ int main() {
             Check((std::string(r.item) + " never through itself").c_str(), t.least < .1 && !t.bad);
             if (t.least >= .1) printf("%s: %.2f %s\n", r.item, t.least, t.why);
         }
+    }
+    {   // it leans on something while it stows: it says so and stops
+        Truck t("lp_bucket_crane");
+        Wish w; w.legs = 1; t.Go(w, 4); w = {}; w.lower = 1; t.Go(w, 6); w = {}; w.reach = 1; t.Go(w, 3);
+        t.jam = .1; t.said = ""; w = {}; w.stow = true; t.Go(w, 60);
+        CHECK(t.said.rfind("Something is in the way", 0) == 0 && t.b.Still() && t.n.lower > 10);
+        t.jam = 0; t.Go(w, 200); CHECK(t.b.Stowed(t.r, t.n));
     }
     for (const Rig& r : Rigs()) {   // something hangs over the bucket: it stops short of it, and comes down again
         Truck t(r.item);

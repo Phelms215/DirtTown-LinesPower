@@ -151,6 +151,15 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     }
     if (!out) spins = false;
 
+    if (stowing) {                                                 // leaning on something it would creep for ever
+        const double now[8] = { n.slew, n.lower, n.upper, n.turn, sum * 20, n.hoist * 20, n.swing, n.feed * 20 };
+        double moved = 0;
+        for (int i = 0; i < 8; i++) moved = std::max(moved, std::fabs(now[i] - stood[i]));
+        waits += dt;
+        if (moved > .5) { waits = 0; std::copy(now, now + 8, stood); }
+        if (waits > 5) { stowing = false; quiet = 0; Say(a, "Something is in the way: the boom does not get home. Lift it or turn it first"); }
+    } else { waits = 0; stood[0] = 1e9; }
+
     // ---- home, one after the other: what hangs, what is long, then the turn, then down
     if (stowing) {
         s = l = u = o = t = h = f = 0;

@@ -68,6 +68,7 @@ private:
     struct Drive { double at = 0, short_of = 0, asked = 0, backs = 0; int shut = 0, hit = 0; bool known = false; };      // short_of: how far it has stayed behind what was asked; shut: the way it does not go; hit: the way it went when it came up against something
     double Blocked(Drive& d, double at, double eased, double wants, double rate, double most, double dt, bool* hits);
     Drive turns, lifts, longer;
+    double stood[8] = {}, waits = 0;                               // while it stows: how everything stood, and for how long it has not moved
     double had_room = 9; int no[5] = {};                           // the ways it does not go for now, so nobody in the bucket is squeezed: turn, lift, upper, length, bucket
     double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0, stand[LEGS] = {};      // how high its corners were when it was set up
     int still_leg[LEGS] = {}, bears = 0;
