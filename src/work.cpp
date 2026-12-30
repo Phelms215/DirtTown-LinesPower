@@ -65,6 +65,7 @@ void Tick() {
     if (!foot || full || (planner && planner->IsOpen())) return;
     const bool pressed = work_pressed && Ready(), other = smooth_pressed && Ready();
     const bool held = work_held && Ready();
+    if (held && loads::Holding() && loads::Empty(false, false, true)) return;      // the hands are on it: whatever else one looks at while one turns has to wait
     if (look < -.4 && !bucket::Aboard() && (pulls::Empty(pressed, false, held) || wires::Empty(pressed, held))) {      // what lies at one's feet, when one looks there
         if (other && bucket::Near()) bucket::Climb();
         return;

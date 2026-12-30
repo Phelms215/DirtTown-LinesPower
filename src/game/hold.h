@@ -14,6 +14,7 @@ bool Push(uintptr_t site, uintptr_t machine, const double force[3], const double
 // The same body: how it lies, and to lay it that way again, at rest
 struct Lying { double at[3] = {}; float turned[4] = { 0, 0, 0, 1 }; };
 bool Lies(uintptr_t site, uintptr_t machine, const double at[3], float kg, float damp, Lying* l);
+bool Stir(uintptr_t site, uintptr_t machine, const double at[3], float kg, float damp);      // wakes it when it lies asleep, in the air too. true: it did
 bool Lay(uintptr_t site, uintptr_t machine, const double at[3], float kg, float damp, const Lying& l);
 // The player on foot stands there then, turned that way. What they carry falls down where they were. false: not on foot
 bool SetPlayer(uintptr_t site, const double feet[3], float yaw);

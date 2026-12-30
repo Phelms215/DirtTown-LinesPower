@@ -16,9 +16,9 @@ double Nearest(const Load& l, const double from[3], double spot[3]) {
     World(l, spot, w);
     return std::hypot(w[0] - from[0], w[1] - from[1], w[2] - from[2]);
 }
-Hold Take(const Load& l, const double from[3], double yaw) {
+Hold Take(const Load& l, const double from[3], double yaw, double line) {
     Hold h;
-    if (Nearest(l, from, h.spot) > LINE) return h;
+    if (Nearest(l, from, h.spot) > line) return h;
     double w[3];
     World(l, h.spot, w);
     const double x = w[0] - from[0], z = w[2] - from[2], s = std::sin(yaw), c = std::cos(yaw);
@@ -54,7 +54,8 @@ bool Pull(Hold* h, const Load& l, const double from[3], double yaw, Push* p) {
     double heavy = 0;                                              // how hard it is to turn about the upright
     for (int k = 0; k < 3; k++) heavy += l.kg / 3 * l.half[k] * l.half[k] * (1 - l.axis[k][1] * l.axis[k][1]);
     if (std::fabs(l.axis[h->by][1]) > .95) return true;            // it tipped over: which way it is turned means nothing then
-    p->turn = std::clamp(heavy * BRISK * (BRISK * Round(h->turned + yaw - Heading(l, h->by)) - 2 * l.spin[1]), -TURN, TURN);
+    constexpr double FIRM = 4;                                     // a thin one is light to turn, but it scrapes along the wall of its hole and its chain twists it back
+    p->turn = std::clamp(FIRM * heavy * BRISK * (BRISK * Round(h->turned + yaw - Heading(l, h->by)) - 2 * l.spin[1]), -TURN, TURN);
     return true;
 }
 bool Guide(const Load& l, const double to[3], double along, Push* p) {
@@ -66,5 +67,20 @@ bool Guide(const Load& l, const double to[3], double along, Push* p) {
     const double from[3] = { to[0], w[1], to[2] };
     if (std::fabs(Round(along - Heading(l, 0))) > 1.5707963) along += 3.141592653589793;
     return Pull(&h, l, from, along, p);
+}
+bool Plumb(const Load& l, Push p[2]) {
+    constexpr double FAR = 4, STIFF = 60000, STILL = 26000, MOST = 300, TOO_FAR = .25;      // m from its weight, up and down; Nm per 1 and per 1/s; N at each; sine of its lean
+    const double *a = l.axis[2], lean = std::hypot(a[0], a[2]);
+    if (a[1] <= 0 || lean > TOO_FAR || l.half[2] < FAR) return false;
+    const double runs[2] = { l.spin[1] * a[2] - l.spin[2] * a[1], l.spin[0] * a[1] - l.spin[1] * a[0] };      // how its upper end moves
+    double f[2] = { -(STIFF * a[0] + STILL * runs[0]) / (2 * FAR), -(STIFF * a[2] + STILL * runs[1]) / (2 * FAR) };
+    if (const double n = std::hypot(f[0], f[1]); n > MOST) { f[0] *= MOST / n; f[1] *= MOST / n; }
+    for (int e = 0; e < 2; e++) {
+        p[e] = {};
+        const double way = e ? -1 : 1;
+        p[e].force[0] = way * f[0]; p[e].force[2] = way * f[1];
+        for (int k = 0; k < 3; k++) p[e].spot[k] = l.mass[k] + way * FAR * a[k];
+    }
+    return true;
 }
 }

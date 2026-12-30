@@ -27,6 +27,13 @@ static bool heavy = false;
 static int without = 0, roller = -1, board = -1;
 static pull::World world;
 
+bool Uses(uint32_t pole) {
+    for (const Line& l : all) {
+        for (const rope::Line* r : { &l.job.guide, &l.job.wire }) for (const rope::Hold& h : r->holds) if ((h.kind == rope::ROLLER || h.kind == rope::TIED) && h.id == pole) return true;
+        if (std::find(l.job.poles.begin(), l.job.poles.end(), pole) != l.job.poles.end()) return true;
+    }
+    return false;
+}
 static Line* Get(uint32_t id) { for (Line& l : all) if (id && l.job.id == id) return &l; return nullptr; }
 bool Holds() { return mine != 0; }
 void Open(const std::vector<std::string>& was) {

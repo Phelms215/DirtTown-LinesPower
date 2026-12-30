@@ -19,6 +19,7 @@ struct Truck {
     auger::Hole hole;
     bool sat = false, fresh = true;                                // the player sits in it; it was only just found
     double top = 0;                                                // of the ground where it went in
+    bool lifts = false;                                            // its boom or its hook is just being raised
     bool line = false;                                             // a line of ours is on its winch
     double draw = 0;                                               // the winch lever then: 1 draws in, -1 lets out
     bool dug = false;                                              // there is a hole of its own

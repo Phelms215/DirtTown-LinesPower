@@ -12,5 +12,6 @@ void Tick();
 void Draw();
 bool Held(const goods::Thing& t, HandHeld* h);                     // the guide line's reel, the line or the wire. true: it has shown its card
 bool Holds();
+bool Uses(uint32_t pole);                                          // a line that is being strung is tied to it or runs over it
 bool Empty(bool pressed, bool other, bool held);                   // empty hands
 }

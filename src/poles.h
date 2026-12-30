@@ -2,6 +2,7 @@
 #pragma once
 #include "line/pole.h"
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace poles {
@@ -12,6 +13,7 @@ struct Pole {
     double up[3] = { 0, 1, 0 }, front[3] = { 0, 0, 1 };            // toward its top; where its crossarm looks
     pole::Pole state;
     pole::Look look;
+    bool told = false;                                             // it was in a hole when it was last looked at
     double was[2][3] = {};                                         // where its ends were a tick ago
 };
 struct Stood { uint32_t id = 0; double at[3], up[3], front[3]; };   // how one stood that was firm
@@ -23,6 +25,10 @@ void Tick();
 bool Grip(Pole& p);                                                // dirt is about to go in round it: it is kept as it stands. False: it does not stand right
 std::vector<Pole>& All();
 Pole* Of(uint32_t id);
+bool Askew(const Pole& p, double* off);                            // its crossarm to the line, see pole::Askew
+std::string Way(uintptr_t m);                                      // the same, for the card of one that hangs. Empty: it lies, or there is no line yet
+bool InHole(uintptr_t m);                                          // its foot is
+bool Bare(uintptr_t m);                                            // no wire, cable or transformer on it
 Pole* Near(double x, double z, double within);                     // the nearest foot
 void Knock(const double at[3], double lost);                       // something hit a pole there
 }

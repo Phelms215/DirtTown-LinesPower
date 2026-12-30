@@ -6,7 +6,7 @@
 #pragma once
 
 namespace steady {
-constexpr double ARM = 1.15, LINE = 2.6, LOST = 3;                 // m from the shoulders: with the hands, with a rope on it; m the spot may get away from where it should be
+constexpr double ARM = 1.15, LINE = 2.6, TAG = 4.5, LOST = 3;      // m from the shoulders: with the hands, with a rope on it, with a long one on what hangs; m the spot may get away from where it should be
 constexpr double LONG = 1.5;                                       // m from its weight to the hands, across: from there on it is a long one
 constexpr double PULL = 450, TURN = 260;                           // N and Nm: two hands and one's own weight
 
@@ -18,8 +18,9 @@ struct Hold { bool on = false; double spot[3] = {}, reach[3] = {}, turned = 0; i
 struct Push { double force[3] = {}, spot[3] = {}, turn = 0; };     // N at that place in the world, and Nm about the upright
 
 double Nearest(const Load& l, const double from[3], double spot[3]);      // m to its box, and which spot of it that is
-Hold Take(const Load& l, const double from[3], double yaw);        // off when it is too far
+Hold Take(const Load& l, const double from[3], double yaw, double line = LINE);      // off when it is too far
 bool Between(const Load& l, const double from[3], const double to[3]);      // it is in the way of a straight chain from its eye to a hook
 bool Guide(const Load& l, const double to[3], double along, Push* p);      // over what it is to sit on: eased to that place, its left-hand axis along that heading or against it. No harder than hands
+bool Plumb(const Load& l, Push p[2]);                              // a pole on the hook with its foot in the hole: the hole and a hand on it stand it upright, though it hangs by an eye at its side. False: it leans too much for that
 bool Pull(Hold* h, const Load& l, const double from[3], double yaw, Push* p);      // each tick. False: it got away
 }

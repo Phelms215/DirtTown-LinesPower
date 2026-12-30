@@ -29,6 +29,7 @@ struct Read {                                                      // what the j
     double slew = 0, lower = 0, upper = 0, reach[REACHES] = {}, turn = 0, hoist = 0, swing = 0, feed = 0, claws = 0;
     double leg[LEGS] = {}, high[LEGS] = {};                        // m it is out; how much higher this corner of the truck is than its middle, as a slope
     double corner[LEGS] = {};                                      // m, how high the truck is there
+    double gap[LEGS] = {};                                         // m of air under this foot
     double nod = 0;                                                // degrees the bucket or the head is tipped, more than 0: back
     double hangs = 0;                                              // degrees the auger is short of hanging straight down
     double off = 0;                                                // degrees the truck is off level
@@ -36,6 +37,8 @@ struct Read {                                                      // what the j
     double away = 0;                                               // m the bucket is from the middle of the turntable
     bool digging = false;                                          // the auger's tip is under the ground
     bool rests = false;                                            // the hook block lies on the ground
+    bool under = false;                                            // it hangs lower already than what it is chained to
+    bool chained = false;                                          // there is a chain on it: what hangs there would be heaved onto the truck
     bool over = false;                                             // it is over the truck itself
 };
 struct Wish {                                                      // -1 to 1

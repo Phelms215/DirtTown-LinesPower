@@ -58,6 +58,8 @@ int main() {
         w = {}; w.lower = -1; w.slew = -1; t.Go(w, 60);            // whatever one holds, it never goes through its own truck
         CHECK(t.least < .1);
         w = {}; w.slew = 1; w.lower = -1; t.Go(w, 60); CHECK(t.least < .1);
+        if (r.crane) { t.n.chained = true; w = {}; w.stow = true; t.Go(w, .1); CHECK(t.said.rfind("There is a chain on the hook", 0) == 0 && t.asks == 0); t.n.chained = false; t.Go({}, .1); }
+        if (r.crane) { const double was = t.n.hoist; t.n.under = true; t.said = ""; w = {}; w.hoist = 1; t.Go(w, 3); CHECK(t.said == "The chain is slack now" && t.n.hoist < was + .02); w.hoist = -1; t.Go(w, 1); CHECK(t.n.hoist <= was); t.n.under = false; w = {}; w.hoist = 1; t.Go(w, 1); CHECK(t.n.hoist > was); w.hoist = -1; t.Go(w, 3); t.Go({}, .5); }
         w = {}; w.stow = true; t.Go(w, 200); CHECK(t.b.Stowed(r, t.n) && t.said == "All stowed. The legs can come up" && t.least < .1);
         w = {}; w.legs = -1; t.Go(w, 4); CHECK(!t.b.Bears() && t.n.leg[0] == 0);
         CHECK(!t.bad); if (t.least >= .1) printf("%s %.1f %s\n", r.item, t.least, t.why);
@@ -98,6 +100,25 @@ int main() {
         Truck t("lp_bucket_truck");
         t.n.high[0] = t.n.high[1] = .05;
         Wish w; w.legs = 1; t.Go(w, .5); CHECK(t.n.leg[0] < t.n.leg[2] * .5);
+    }
+    {   // on real ground: the feet of the high side wait where they are, however long one holds the key
+        const Rig& r = *RigOf("lp_bucket_crane");
+        for (double steep : { 0., .15, .3, .55 }) {                // m from the front feet's ground down to the rear ones'
+            Read n; Boom b; Wish w; w.legs = 1;
+            const double g[LEGS] = { steep, steep, 0, 0 };
+            double pitch = 0;
+            for (int i = 0; i < 60 * 30; i++) {
+                double end[2];                                     // how high the truck is over its front and rear feet: on its wheels, or on the legs
+                for (int e = 0; e < 2; e++) end[e] = std::max(g[e * 2] + .47, g[e * 2] + .937 * n.leg[e * 2]);
+                pitch = (end[0] - end[1]) / 5.68;
+                for (int k = 0; k < LEGS; k++) { n.corner[k] = end[k >> 1]; n.gap[k] = end[k >> 1] - .937 * n.leg[k] - g[k]; n.high[k] = (k < 2 ? .933 : -.96) * pitch; }
+                const Ask a = b.Step(r, n, w, DT);
+                for (int k = 0; k < LEGS; k++) n.leg[k] = std::clamp(n.leg[k] + a.legs[k] * .3 * DT, 0., .88);
+            }
+            const double off = std::fabs(std::atan(pitch)) * 57.3;
+            Check("a truck on a slope comes up level, or as good as its legs can", b.Bears() && n.gap[0] < .03 && n.gap[2] < .03 && off < (steep < .4 ? .8 : 2.6));
+            if (off >= .8) printf("     %.2f m of slope: %.1f degrees are left\n", steep, off);
+        }
     }
     {   // opened with the boom out
         Truck t("lp_bucket_crane");

@@ -174,7 +174,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | winch | Winch | Up / Down | axis | let out / pull in |
 | auger | Swing the auger out / put it away | V | press |  |
 | feed | Auger down / up | Z / Q | axis | up / down |
-| spin | Auger on / off | B | press |  |
+| spin | Auger on / off | ; | press |  |
 | fill | Push the dirt back in | Y | hold |  |
 | claws | Claws | X | press |  |
 | unhook | Open the hook | N | press |  |
@@ -294,7 +294,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | winch | Winch | Up / Down | axis | let out / pull in |
 | auger | Swing the auger out / put it away | V | press |  |
 | feed | Auger down / up | Z / Q | axis | up / down |
-| spin | Auger on / off | B | press |  |
+| spin | Auger on / off | ; | press |  |
 | fill | Push the dirt back in | Y | hold |  |
 | claws | Claws | X | press |  |
 | unhook | Open the hook | N | press |  |

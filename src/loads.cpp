@@ -1,8 +1,10 @@
 #include "loads.h"
+#include "bucket.h"
 #include "game/chain.h"
 #include "game/hold.h"
 #include "host.h"
 #include "line/steady.h"
+#include "poles.h"
 #include "tags.h"
 #include "trucks.h"
 #include "work.h"
@@ -11,6 +13,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <map>
+#include <set>
 
 using namespace host;
 namespace loads {
@@ -45,12 +48,15 @@ static bool Read(uintptr_t m, const Kind& k, steady::Load* l) {
 }
 static std::map<uint32_t, double> pulls;                           // of the chains on our hooks, over the last half second: a load swings
 double Pull(uint32_t chain) { const auto i = pulls.find(chain); return i == pulls.end() ? 0 : i->second; }
+static std::set<uint32_t> lifted;                                 // those a boom or a hook is just being raised with
 static void Weigh() {
     std::map<uint32_t, double> now;
+    lifted.clear();
     for (const trucks::Truck& t : trucks::All()) {
         double hook[3];
         game::Chain c;
         if (!t.rig->crane || !World(t.m, host::At(t.figures, "hook"), hook) || !game::ChainAt(site, hook, .4, &c)) continue;
+        if (t.lifts) lifted.insert(c.id);
         const auto i = pulls.find(c.id);
         now[c.id] = i == pulls.end() ? c.pull : i->second + (c.pull - i->second) / 30;
     }
@@ -70,6 +76,12 @@ static int State(uintptr_t m, const Kind& k, uint32_t* chain) {      // chain: 0
         return Pull(c.id) > .3 * k.kg * 9.81 ? HANGS : CHAINED;
     }
     return FREE;
+}
+static bool AtEye(uintptr_t m, const Kind& k) {                    // one looks right at one of its eyes, and it is at hand
+    machine::Part b;
+    if (!machine::Body(m, "thing", &b)) return false;
+    for (const double* e : k.eyes) { double at[3]; machine::Place(b, e, at); if (Reach(at) && work::Off(at) < .4) return true; }
+    return false;
 }
 struct Hook { const trucks::Truck* truck = nullptr; int eye = 0; double far_ = 0; bool through = false; };      // through: the load is in the way
 static Hook Over(uintptr_t m, const Kind& k) {                     // the hook that hangs nearest to one of its eyes
@@ -96,7 +108,8 @@ static const Kind* KindOf(uintptr_t m) { for (const Kind& k : KINDS) if (machine
 
 static int Eye(const trucks::Truck& t) { return (int)Number(t.figures, "hook_number", -1); }
 static std::vector<Slung> waits;                                   // hung there when the game was saved
-void Hang(const std::vector<Slung>& was) { waits = was; }
+static unsigned tries;
+void Hang(const std::vector<Slung>& was) { waits = was; tries = 0; }
 std::vector<Slung> Keep() {
     if (!waits.empty()) return waits;
     std::vector<Slung> all;
@@ -121,25 +134,82 @@ std::vector<Slung> Keep() {
     }
     return all;
 }
+// A pole that was turned while its foot is in the hole stays like that when one lets go: the wall of the hole is against it. Else the chain
+// would twist it back, and it would take a second one to hold it while the first fills in
+static uintptr_t turned = 0;
+static double turned_to = 0;
+static void StaysTurned() {
+    if (hold.on && holding && machine::Is(holding, KINDS[0].item)) {
+        steady::Load l;
+        if (Read(holding, KINDS[0], &l)) { turned = holding; turned_to = std::atan2(l.axis[0][0], l.axis[0][2]); }
+        return;
+    }
+    if (!turned) return;
+    bool there = false;
+    for (size_t i = 0; i < game::Machines(site) && !there; i++) there = game::Machine(site, i) == turned;
+    steady::Load l;
+    if (!there || !poles::InHole(turned) || game::Held(turned) || !Read(turned, KINDS[0], &l)) { turned = 0; return; }
+    const double here[3] = { l.at[0], l.at[1], l.at[2] };
+    Guide(turned, here, turned_to);
+}
+static void StandsPlumb() {
+    for (size_t i = 0; i < game::Machines(site); i++) {
+        const uintptr_t m = game::Machine(site, i);
+        steady::Load l;
+        steady::Push p[2];
+        if (!m || !machine::Is(m, KINDS[0].item) || !poles::InHole(m) || game::Held(m) || PullOn(m) < 300 || !Read(m, KINDS[0], &l)) continue;
+        if (!game::Speed(site, m, l.mass, (float)KINDS[0].kg, DAMP, l.speed, l.spin) || !steady::Plumb(l, p)) continue;
+        for (const steady::Push& one : p) game::Push(site, m, one.force, one.spot, 0);
+    }
+}
+void Wait() {                                                      // it hung there when the game was saved: without its chain it would fall until everything else is there
+    for (const Slung& w : waits) {
+        const tags::Thing* g = tags::Of(w.load);
+        const Kind* k = g ? KindOf(g->m) : nullptr;
+        steady::Load l;
+        if (!k || !Read(g->m, *k, &l)) continue;
+        game::Stir(site, g->m, l.mass, (float)k->kg, DAMP);        // held up there for a while it falls asleep in the air, and stays there
+        if (game::Lying is; !game::Lies(site, g->m, l.mass, (float)k->kg, DAMP, &is) || std::hypot(is.at[0] - w.lies.at[0], is.at[1] - w.lies.at[1], is.at[2] - w.lies.at[2]) > .03)
+            game::Lay(site, g->m, l.mass, (float)k->kg, DAMP, w.lies);      // where it is right already it is left alone: it may touch the truck
+    }
+}
 void Tick() {
     Weigh();
+    StaysTurned();
+    StandsPlumb();
     if (waits.empty()) return;
+    tries++;
+    Wait();
     for (size_t i = waits.size(); i-- > 0;) {
         const Slung& w = waits[i];
         const tags::Thing* g = tags::Of(w.load);
         const Kind* k = g ? KindOf(g->m) : nullptr;
         steady::Load l;
         if (!k || !Read(g->m, *k, &l)) continue;
-        game::Lay(site, g->m, l.mass, (float)k->kg, DAMP, w.lies);      // it has fallen since the map opened
-        for (const trucks::Truck& t : trucks::All()) if (t.id == w.truck && game::ChainOn(site, tags::Place(t.m), Eye(t), tags::Place(g->m), w.eye, w.length + (ticks > 120 ? .1 : .01))) {
-            ml->Log(MOD, "hung on the hook again, %.2f m of chain, %u ticks after the map opened", w.length, ticks);
+        for (const trucks::Truck& t : trucks::All()) if (t.id == w.truck && game::ChainOn(site, tags::Place(t.m), Eye(t), tags::Place(g->m), w.eye, w.length + .01 + (tries - 1) * .006)) {
+            ml->Log(MOD, "hung on the hook again, %.2f m of chain, at try %u", w.length + .01 + (tries - 1) * .006, tries);
             waits.erase(waits.begin() + (ptrdiff_t)i);
             break;
         }
     }
-    if (ticks > 180) waits.clear();                                // they are not there any more
+    if (tries > 105) waits.clear();                                // they are not there any more
 }
 
+static double On(uintptr_t m, bool lifts) {
+    const Kind* k = pulls.empty() ? nullptr : KindOf(m);
+    machine::Part b;
+    if (!k || !machine::Body(m, "thing", &b)) return 0;
+    double most = 0;
+    for (const double* e : k->eyes) {
+        double at[3];
+        game::Chain c;
+        machine::Place(b, e, at);
+        if (game::ChainAt(site, at, .3, &c) && (!lifts || lifted.count(c.id))) most = std::max(most, Pull(c.id));
+    }
+    return most;
+}
+double PullOn(uintptr_t m) { return On(m, false); }
+double DrawsOn(uintptr_t m) { return On(m, true); }
 void Guide(uintptr_t m, const double to[3], double along) {
     const Kind* k = KindOf(m);
     steady::Load l;
@@ -154,7 +224,7 @@ void Draw() {                                                      // out of arm
     const double fists[3] = { me[0] + ahead[0] * .32, me[1] + .02, me[2] + ahead[1] * .32 };
     if (std::hypot(grip[0] - me[0], grip[1] - me[1] - .3, grip[2] - me[2]) > steady::ARM * .8) DrawBar(line, fists, grip, .008);
 }
-bool Empty(bool pressed, bool other, bool held) {
+static bool Hands(bool pressed, bool other, bool held) {
     const double from[3] = { me[0], me[1] + .3, me[2] };
     if (!held) Open();
     if (hold.on) {
@@ -165,12 +235,13 @@ bool Empty(bool pressed, bool other, bool held) {
             if (!k || game::Held(holding) || !Read(holding, *k, &l) || !game::Speed(site, holding, l.mass, (float)k->kg, DAMP, l.speed, l.spin) || !steady::Pull(&hold, l, from, yaw, &p)) break;
             game::Push(site, holding, p.force, p.spot, p.turn);
             for (int n = 0; n < 3; n++) grip[n] = p.spot[n];
-            Card(k->title, "It goes where you go and turns as you turn", "Hold on to it");
+            const std::string way = k == KINDS ? poles::Way(holding) : "";
+            Card(k->title, "It goes where you go and turns as you turn", "Hold on to it", nullptr, way.empty() ? nullptr : way.c_str());
             return true;
         }
         Open();
     }
-    double best = steady::LINE;
+    double best = steady::TAG;
     uintptr_t found = 0;
     const Kind* what = nullptr;
     steady::Load load;
@@ -182,39 +253,49 @@ bool Empty(bool pressed, bool other, bool held) {
         if (!k || !game::Where(m, place) || std::hypot(place[0] - me[0], place[2] - me[2]) > 9 || !Read(m, *k, &l)) continue;
         const double d = steady::Nearest(l, from, spot);
         if (d > best) continue;
-        if (game::Held(m)) { uint32_t c = 0; if (State(m, *k, &c) == FREE || !c) continue; }      // it is fixed where it is, but the chain may still come off
+        if (game::Held(m)) {                                       // it is fixed where it is, but the chain may still come off, or go on to draw it out
+            uint32_t c = 0;
+            const int is = State(m, *k, &c);
+            if (is == FREE ? k != KINDS || !AtEye(m, *k) || !poles::Bare(m) : !c) continue;
+        }
         double at[3];
         for (int n = 0; n < 3; n++) at[n] = l.at[n] + spot[0] * l.axis[0][n] + spot[1] * l.axis[1][n] + spot[2] * l.axis[2][n];
-        if (d > .3 && work::Off(at) > 1.1) continue;
+        if (d > .3 && work::Off(at) > (d > steady::LINE ? .45 : 1.1)) continue;
+        if (uint32_t c = 0; d > steady::LINE && State(m, *k, &c) != HANGS) continue;      // a long line only on what hangs
         best = d; found = m; what = k; load = l;
     }
     if (!found) return false;
     uint32_t chain = 0;
     const int state = State(found, *what, &chain);
     double low[3], knee[3] = { me[0], me[1] - .4, me[2] };          // what lies on the ground is reached by bending down
-    if (state != HANGS && std::min(best, steady::Nearest(load, knee, low)) > steady::ARM + .2 && !game::Held(found)) return false;
+    if (state != HANGS && std::min(best, steady::Nearest(load, knee, low)) > steady::ARM + .2 && !game::Held(found) && !AtEye(found, *what)) return false;      // from the bucket it is only the eye that is at hand
     if (state == HANGS && game::Held(found)) {
         Card(what->title, "It is fixed, but the hook still pulls on it", nullptr, nullptr, "Let the hook down until the chain is slack");
         return true;
     }
     if (state == HANGS) {
-        if (held && work::Ready()) { hold = steady::Take(load, from, yaw); holding = found; }
-        Card(what->title, "It hangs from the hook", "Hold it steady and turn it");
+        if (held && work::Ready()) { hold = steady::Take(load, from, yaw, steady::TAG); holding = found; }
+        const std::string way = what == KINDS ? poles::Way(found) : "";
+        Card(what->title, "It hangs from the hook", "Hold it steady and turn it", nullptr, way.empty() ? nullptr : way.c_str());
         return true;
     }
     if (state == CHAINED) {
         if (other && chain && game::ChainOff(site, chain)) { work::Changed(); return true; }
-        Card(what->title, game::Held(found) ? "It is fixed. The chain is still on" : "The chain is on. The truck can lift it now", nullptr, chain ? "Take the chain off" : nullptr);
+        Card(what->title, game::Held(found) ? "It is fixed. The chain is still on" : "The chain is on. The truck can lift it now", nullptr, chain ? "Take the chain off" : nullptr, what == KINDS && game::Held(found) && poles::Bare(found) ? "Pull hard with the hook or the boom, and it comes out of the ground" : nullptr);
         return true;
     }
     if (const Hook h = Over(found, *what); h.truck) {
         if (h.through) { Card(what->title, "It is in the way of the chain. Bring the hook over its eye"); return true; }
         if (pressed) {
             work::Changed();
-            if (!game::ChainOn(site, tags::Place(h.truck->m), Eye(*h.truck), tags::Place(found), h.eye, std::max(.5, h.far_))) SayNear(load.at, "The chain does not go on");
+            bool on = false;                                       // the game measures it a little longer than we do when the hook hangs askew
+            for (double more = 0; more < .5 && !on; more = more * 2 + .05) on = game::ChainOn(site, tags::Place(h.truck->m), Eye(*h.truck), tags::Place(found), h.eye, std::max(.5, h.far_ + more));
+            if (!on) SayNear(load.at, "The chain does not reach");
+            else ml->Log(MOD, "a chain on eye %d of pole or load, %.2f m to the hook", h.eye, h.far_);
             return true;
         }
-        Card(what->title, "A crane's hook hangs close to its eye", "Chain it to the hook");
+        const bool firm = game::Held(found);
+        Card(what->title, firm ? "It stands firm, and nothing hangs on it" : "A crane's hook hangs close to its eye", "Chain it to the hook", nullptr, firm ? "Pull hard and it comes out of the ground again" : nullptr);
         return true;
     }
     if (found && what != KINDS) for (const trucks::Truck& t : trucks::All()) if (t.rig->crane && t.boom.Bears() && std::hypot(t.at[0] - me[0], t.at[2] - me[2]) < 16) {
@@ -223,4 +304,21 @@ bool Empty(bool pressed, bool other, bool held) {
     }
     return false;
 }
+bool Holding() { return hold.on && holding; }
+static bool Beyond() {                                             // up in the bucket, looking at the eye of a pole that leans, but a bit too far off
+    if (!bucket::Aboard()) return false;
+    for (size_t i = 0; i < game::Machines(site); i++) {
+        const uintptr_t m = game::Machine(site, i);
+        machine::Part b;
+        double at[3];
+        uint32_t chain = 0;
+        if (!m || !machine::Is(m, KINDS[0].item) || game::Held(m) || !machine::Body(m, "thing", &b)) continue;
+        machine::Place(b, *KINDS[0].eyes.begin(), at);
+        if (Reach(at) || std::hypot(at[0] - me[0], at[1] - me[1] - .3, at[2] - me[2]) > 5 || work::Off(at) > .3 || State(m, KINDS[0], &chain) != FREE) continue;
+        Card(KINDS[0].title, "Its lifting eye is out of reach", nullptr, nullptr, "Bring the bucket closer, then chain it to the hook");
+        return true;
+    }
+    return false;
+}
+bool Empty(bool pressed, bool other, bool held) { return Hands(pressed, other, held) || Beyond(); }
 }

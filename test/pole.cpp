@@ -55,6 +55,25 @@ int main() {
         hole = 1.2;
         CHECK(p.Tick(Upright(0, 8.2, 0), At(Upright(0, 8.2, 0), g)) == CAME_LOOSE && !p.firm);
     }
+    {   // a crane draws it out, and the dirt it stands in does not hold it again on the way
+        wide = .7; hole = .1;
+        Lie l = Upright(0, 8.2, 0); const Look k = At(l, g);
+        Pole p; p.Tick(l, k); CHECK(p.firm);
+        l.drawn = 9000; for (int i = 0; i < 400; i++) CHECK(p.Tick(l, k) == SAME);
+        l.drawn = 15000; int at = 0; for (int i = 1; i < 300 && !at; i++) if (p.Tick(l, k) == DRAWN_OUT) at = i;
+        CHECK(at == DRAWING + 1 && !p.firm && p.Tick(l, k) == SAME && !p.grip && !p.Grip(k));
+        l.drawn = 7000; CHECK(p.Tick(l, k) == SAME && !p.grip);
+        l.drawn = 0; CHECK(p.Tick(l, k) == GRIPPED);
+    }
+    {   // its crossarm goes square to the line, whichever way round
+        const double ahead[3] = { 0, 0, 1 }, back[3] = { 0, 0, -1 }, off_[3] = { .863, .047, -.503 };
+        double d;
+        CHECK(!Askew(ahead, {}, &d));
+        CHECK(Askew(ahead, { { 0, 21 } }, &d) && std::fabs(d) < .01 && Askew(back, { { 0, 21 } }, &d) && std::fabs(d) < .01);
+        CHECK(Askew(off_, { { -2, 21 }, { 2, -21 }, { -20, 57 } }, &d) && std::fabs(d - 54.8) < 1);
+        CHECK(Askew(ahead, { { 20, 0 }, { 0, -30 } }, &d) && std::fabs(std::fabs(d) - 90) < .01);      // a corner of 90 degrees is a new line
+        CHECK(Askew(ahead, { { 14, 14 }, { 0, -30 } }, &d) && std::fabs(d - 22.5) < .01);      // a slight one: the middle of both
+    }
     {   // beyond the edge of the map: nothing there, and nothing breaks
         const Ground none = [](double, double) { return (double)NAN; };
         Pole p; p.firm = true;

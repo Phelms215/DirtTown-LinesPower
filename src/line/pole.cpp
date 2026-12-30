@@ -60,9 +60,21 @@ std::string Says(const Look& k, bool firm) {
     }
     return s;
 }
+bool Askew(const double front[3], const std::vector<Other>& to, double* off) {
+    const Other *a = nullptr, *b = nullptr;
+    const auto far_ = [](const Other& o) { return std::hypot(o.x, o.z); };
+    for (const Other& o : to) if (!a || far_(o) < far_(*a)) a = &o;
+    if (!a || far_(*a) < .1 || std::hypot(front[0], front[2]) < .1) return false;
+    const double la = far_(*a);
+    for (const Other& o : to) if (const double d = far_(o); (o.x * a->x + o.z * a->z) < -.35 * d * la && (!b || d < far_(*b))) b = &o;
+    double x = a->x / la, z = a->z / la;
+    if (b) { x -= b->x / far_(*b); z -= b->z / far_(*b); }
+    *off = std::remainder(std::atan2(x, z) - std::atan2(front[0], front[2]), 3.141592653589793) * 57.29577951308232;      // it may look up the line or down it
+    return true;
+}
 bool Pole::Grip(const Look& k) {
     if (firm || grip) return true;
-    if (!k.in || k.off > UPRIGHT || k.deep < DEEP) return false;
+    if (drawn || !k.in || k.off > UPRIGHT || k.deep < DEEP) return false;
     wait = WAIT;
     return grip = true;
 }
@@ -71,6 +83,13 @@ Turn Pole::Tick(const Lie& l, const Look& k) {
     const bool first = !seen, right = k.in && k.off <= UPRIGHT && k.deep >= DEEP;
     seen = true;
     if (wait > 0) wait--;
+    drawing = l.drawn > DRAWS ? drawing + 1 : 0;
+    if (drawn && (l.drawn < LETS || !k.in)) drawn = false;
+    if ((firm || grip) && drawing > DRAWING) {
+        firm = grip = false; still = wait = drawing = 0;
+        drawn = true;
+        return DRAWN_OUT;
+    }
     if (firm) {
         if (k.deep >= LOOSE || k.off > 60) return SAME;            // held firm it cannot move: only the ground can go
         firm = grip = false; still = 0;
@@ -79,7 +98,7 @@ Turn Pole::Tick(const Lie& l, const Look& k) {
     if (first && Is(k) == READY) { firm = true; return FIRM; }     // as it was saved
     if (!grip) {
         still = 0;
-        if (!right || k.over < EARTH || l.speed > 1) return SAME;
+        if (drawn || !right || k.over < EARTH || l.speed > 1) return SAME;
         grip = true;
         return GRIPPED;
     }

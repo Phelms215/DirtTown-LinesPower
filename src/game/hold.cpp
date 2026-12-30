@@ -145,6 +145,11 @@ static bool Wake(uintptr_t site, const Fixed& f) {
     Fn<void (*)(uintptr_t, uint32_t, const float*)>(B->body_speed)(site + B->physics, id, v);
     return !Asleep(Motion(f.body));
 }
+bool Stir(uintptr_t site, uintptr_t m, const double at[3], float kg, float damp) {
+    double v[3], w[3];
+    if (!Speed(site, m, at, kg, damp, v, w)) return false;
+    __try { return Asleep(Motion(hand.body)) && Wake(site, hand); } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
 bool Lay(uintptr_t site, uintptr_t m, const double at[3], float kg, float damp, const Lying& l) {
     double v[3], w[3];
     const float* q = l.turned;

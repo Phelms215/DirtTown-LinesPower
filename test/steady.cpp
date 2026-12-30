@@ -24,7 +24,7 @@ int main() {
     World reel{ .kg = 640, .half = { .62, 1, .95 }, .up = 1.4, .rope = 8 }; double spot[3];
     const double by[3] = { 0, 1.5, -1.7 }, off[3] = { 0, 1.5, -4 };
     Check("the near face", std::fabs(Nearest(See(reel), by, spot) - .75) < 1e-9 && spot[2] == -.95);
-    Check("too far off", !Take(See(reel), off, 0).on);
+    Check("too far off", !Take(See(reel), off, 0).on && Take(See(reel), off, 0, TAG).on);
     { const Load l = See(reel); const double eye[3] = { l.at[0], l.at[1] + l.half[1] + .02, l.at[2] }, over[3] = { eye[0] + .4, eye[1] + 1, eye[2] }, beside[3] = { eye[0] + 2.5, eye[1] + .1, eye[2] }, under[3] = { eye[0] + .3, eye[1] - 2.6, eye[2] };
       Check("the chain's way is free", !Between(l, eye, over) && !Between(l, eye, beside)); Check("the load is in its way", Between(l, eye, under)); }
     // one stands still and turns a quarter: so does the reel
@@ -51,5 +51,12 @@ int main() {
     // light and thin ones do not shiver
     { World s{ .kg = 250, .half = { .3, .6, .3 }, .up = 1, .rope = 3 }; const double me[3] = { 0, 1.5, -.9 }; Hold h = Take(See(s), me, 0); Push p; bool kept = h.on; double fast = 0; for (int i = 0; i < 900; i++) { kept = kept && Pull(&h, See(s), me, std::fmin(1., i * .01), &p); Step(s, p); if (i > 600) fast = std::fmax(fast, std::fabs(s.w)); } Check("a transformer turns and is still", kept && Turn(s.yaw, 1) < .1 && fast < .01); }
     { World s{ .kg = 450, .half = { .15, .15, 6 }, .up = 6.5, .rope = 6, .stands = true }; const double me[3] = { 0, 1.5, -.8 }; Hold h = Take(See(s), me, 0); Push p; bool kept = h.on; double fast = 0; for (int i = 0; i < 900; i++) { kept = kept && Pull(&h, See(s), me, std::fmin(1., i * .01), &p); Step(s, p); if (i > 600) fast = std::fmax(fast, std::fabs(s.w)); } Check("a hanging pole turns and is still", kept && Turn(s.yaw, 1) < .15 && fast < .02); }
+    // a pole on the hook, its foot in the hole: hung by an eye at its side it leans 3.6 degrees, helped it stands
+    for (const double start : { .0625, .2, -.12 }) { double lean = start, rate = 0, most = 0; bool all = true, fast = false;
+      for (int i = 0; i < 900; i++) { Load l{ .axis = { { 1, 0, 0 }, { 0, -lean, std::cos(std::asin(lean)) }, { 0, std::cos(std::asin(lean)), lean } }, .half = { .15, .15, 6 }, .kg = 450 }; l.spin[0] = rate;
+        Push p[2]; all = all && Plumb(l, p) && p[0].force[0] == 0 && p[0].force[2] == -p[1].force[2]; most = std::fmax(most, std::fabs(p[0].force[2]));
+        rate += (8 * p[0].force[2] - 17600 * (lean - .0625)) / 5400 / 60; lean += rate / 60; if (i > 600) fast = fast || std::fabs(rate) > .003; }
+      Check("stands plumb", all && std::fabs(lean) < .018 && !fast && most <= 300.001); }
+    { Load l{ .axis = { { 1, 0, 0 }, { 0, -.5, .87 }, { 0, .87, .5 } }, .half = { .15, .15, 6 }, .kg = 450 }; Push p[2]; Check("leans too much for that", !Plumb(l, p)); }
     return Done();
 }

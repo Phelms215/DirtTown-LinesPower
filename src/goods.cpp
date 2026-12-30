@@ -1,4 +1,5 @@
 #include "goods.h"
+#include "bucket.h"
 #include "game/hold.h"
 #include "tags.h"
 #include "work.h"
@@ -152,7 +153,8 @@ void Join() { Tell(std::make_integer_sequence<int, ALL>{}); }
 // ---- in and out of the hands
 static struct { bool on = false; Thing t; int tries = 0; } swap;
 bool TakeUp(const Thing& t) { return hands->TakeUp(site, Id(t).c_str()) != 0; }
-void UseUp() { if (const int c = game::Carried(site); c >= 0) game::RemoveRock(site, (size_t)c); now_held = -1; }
+static unsigned ours = 0;                                          // when this mod last put something in or out of the hands
+void UseUp() { ours = ticks; if (const int c = game::Carried(site); c >= 0) game::RemoveRock(site, (size_t)c); now_held = -1; }
 void Swap(const Thing& t) { UseUp(); swap = { true, t, 0 }; if (TakeUp(t)) swap.on = false; }
 bool Swapping() { return swap.on; }
 
@@ -178,6 +180,24 @@ bool Put(const Thing& t, const double at[3], double yaw_) {
     if (Try(w)) return true;
     waiting.push_back(w);
     return false;
+}
+static int KindOf(size_t rock);
+// A bucket that moves briskly carries its rider along, but what they hold drags behind, goes through its floor, and the game takes it
+// for lost. It is put back into their hands. Who drops it themselves has it right before them
+static void KeepAboard() {
+    static int had = -1;
+    static unsigned at = 0;
+    if (carried >= 0) { had = now_held; at = ticks; return; }
+    if (had < 0) return;
+    const Thing t = Of(had);
+    had = -1;
+    if (ticks - at > 3 || ticks - ours <= 4 || swap.on || !bucket::Aboard()) return;
+    size_t rock;
+    Thing found;
+    double p[3];
+    if (!Nearest(&t, 1, 4, &rock, &found, p) || std::hypot(p[0] - me[0], p[1] - me[1], p[2] - me[2]) < .95) return;
+    game::RemoveRock(site, rock);
+    swap = { true, t, 0 };
 }
 static int KindOf(size_t rock) {
     for (int i = 0; i < ALL; i++) { const HandHalf h = Half(Of(i)); if (game::IsPiece(site, rock, { h.x, h.y, h.z })) return i; }
@@ -256,6 +276,7 @@ void Open() {
     bit = Model("lp_drill_bit.mesh"); guide_line = Model("lp_guide_line.mesh"); wire = Model("lp_wire.mesh"); cable = Model("lp_cable.mesh");
 }
 void Tick() {
+    KeepAboard();
     if (swap.on && (TakeUp(swap.t) || ++swap.tries > 40)) {
         if (swap.tries > 40) { const double at[3] = { me[0], me[1] - .6, me[2] }; Put(swap.t, at, yaw); }
         swap.on = false;

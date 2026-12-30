@@ -15,6 +15,13 @@ namespace trucks {
 constexpr double AHEAD = .06;                                     // m: it cuts that far under its point, which is solid to the game
 constexpr double BACK = .30;                                       // m3 a second that are pushed back into a hole
 constexpr double LEG_X = 1.28, LEG_Z[2] = { .7, -4.98 };
+static double Gap(const machine::Part& chassis, int i, double out) {      // m from a foot down to the ground: it leans out as it goes down, as tools/trucks.py has it
+    const double side = LEG_X + .35 * out, pad[3] = { i & 1 ? -side : side, .47 - .937 * out, LEG_Z[i >> 1] };
+    double w[3];
+    machine::Place(chassis, pad, w);
+    const double g = game::Ground(site, w[0], w[2]);
+    return std::isfinite(g) ? w[1] - g : 9;
+}
 static const char* const LEGS[4] = { "leg_fl", "leg_fr", "leg_rl", "leg_rr" };
 static const char* const REACH[4] = { "reach_a", "reach_b", "reach_c", "reach_d" };
 static std::vector<Truck> all;
@@ -63,8 +70,8 @@ static void Read(Truck& t) {
     if (g.crane) { r.hoist = J(t, "hoist"); r.swing = J(t, "auger_swing"); r.feed = J(t, "auger_feed"); r.claws = J(t, "claw_l"); r.hangs = 90 - Nod(t.m, "mast"); }
     r.nod = Nod(t.m, g.upper ? "basket" : "head");
     r.speed = machine::Speed(t.m);
-    r.over = r.rests = false; r.away = 0;
-    if (double p[3]; g.crane && World(t.m, host::At(t.figures, "hook"), p)) { const double y = game::Ground(site, p[0], p[2]); r.rests = std::isfinite(y) && p[1] < y + .12; }
+    r.over = r.rests = r.chained = r.under = false; r.away = 0;
+    if (double p[3]; g.crane && World(t.m, host::At(t.figures, "hook"), p)) { const double y = game::Ground(site, p[0], p[2]); r.rests = std::isfinite(y) && p[1] < y + .12; game::Chain h; r.chained = game::ChainAt(site, p, .4, &h); r.under = r.chained && p[1] < h.other[1] - .2; }
     if (machine::Body(t.m, "chassis", &c)) {
         const auto of = [&](const double p[3], int k) {            // a point as the truck sees it
             const double d[3] = { p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2] };
@@ -75,7 +82,7 @@ static void Read(Truck& t) {
         if (g.crane && World(t.m, host::At(t.figures, "auger_tip"), p)) { const double x = of(p, 0), z = of(p, 2); r.over = std::fabs(x) < 1.9 && z > -6.6 && z < 5.6; }
         if (World(t.m, host::At(t.figures, "bucket_floor"), p)) r.away = std::hypot(of(p, 0), of(p, 2) - (g.limit > 0 ? -4.2 : g.crane ? -.55 : -.7));
         r.off = std::acos(std::clamp((double)c.up[1], -1., 1.)) * 180 / base::PI;
-        for (int i = 0; i < 4; i++) { const double q[3] = { i & 1 ? -LEG_X : LEG_X, .5, LEG_Z[i >> 1] }; double w[3]; machine::Place(c, q, w); r.corner[i] = w[1]; r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
+        for (int i = 0; i < 4; i++) { const double q[3] = { i & 1 ? -LEG_X : LEG_X, .5, LEG_Z[i >> 1] }; double w[3]; machine::Place(c, q, w); r.corner[i] = w[1]; r.leg[i] = J(t, LEGS[i]); r.gap[i] = Gap(c, i, r.leg[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }
 }
 static boom::Wish Cab(const Truck& t) {                            // what whoever sits in it asks, or stands in its bucket, or has the remote control
@@ -117,7 +124,7 @@ static void Unhooks(const Truck& t) {
     const bool there = World(t.m, host::At(t.figures, "hook"), at) && game::ChainAt(site, at, .6, &c);
     ml->Log(MOD, "hook at %.2f %.2f %.2f: chain %u, pull %.0f N", at[0], at[1], at[2], c.id, loads::Pull(c.id));
     if (!there) { SayNear(t.at, "There is no chain on the hook"); return; }
-    if (loads::Pull(c.id) > SLACK) { SayNear(t.at, "Something hangs on it. Let the hook down until the rope is slack"); return; }
+    if (loads::Pull(c.id) > SLACK) { SayNear(t.at, t.read.under ? "The chain is tight. Let the hook up a little" : "Something hangs on it. Let the hook down until the rope is slack"); return; }
     SayNear(t.at, game::ChainOff(site, c.id) ? "The hook is open. The chain is off" : "The hook does not open");
 }
 
@@ -200,6 +207,7 @@ void Tick() {
         Digs(t, fills);
         Unhooks(t);
         boom::Wish w = Cab(t);
+        t.lifts = w.lower > .1 || w.upper > .1 || w.hoist < -.1;
         t.draw = t.line ? w.winch * (t.boom.Slow() ? .45 : 1) : 0;
         t.ask = t.boom.Step(*t.rig, t.read, w, 1 / 60.);
         if (!t.ask.says.empty()) SayNear(t.at, t.ask.says);
@@ -209,7 +217,7 @@ void Tick() {
             Tip(t, p);
             ml->Log(MOD, "tip %.2f %.2f %.2f ground %.2f level %.2f hangs %.1f feed %.2f ask %.2f swing %.2f digging %d spins %d dug %d carries %.3f stopped %.2f bears %d off %.1f", p[0], p[1], p[2], game::Ground(site, p[0], p[2]), t.dug ? t.hole.level : 0., t.read.hangs, t.read.feed, t.ask.feed, t.ask.swing, t.read.digging, t.boom.Spins(), t.dug, t.hole.carries, t.stopped, t.boom.Bears(), t.read.off);
         }
-        if (tracing && (ticks < 700 ? ticks % 20 == 0 : ticks % 600 == 0) && t.read.leg[0] > .1) ml->Log(MOD, "legs of %s at tick %u: %.3f %.3f %.3f %.3f asked %.2f %.2f %.2f %.2f, high %.3f %.3f %.3f %.3f", t.rig->item, ticks, t.read.leg[0], t.read.leg[1], t.read.leg[2], t.read.leg[3], t.ask.legs[0], t.ask.legs[1], t.ask.legs[2], t.ask.legs[3], t.read.corner[0], t.read.corner[1], t.read.corner[2], t.read.corner[3]);
+        if (tracing && (ticks < 700 ? ticks % 20 == 0 : ticks % 600 == 0) && t.read.leg[0] > .1) ml->Log(MOD, "legs of %s at tick %u: %.3f %.3f %.3f %.3f asked %.2f %.2f %.2f %.2f, high %.3f %.3f %.3f %.3f, gap %.3f %.3f %.3f %.3f, off %.1f", t.rig->item, ticks, t.read.leg[0], t.read.leg[1], t.read.leg[2], t.read.leg[3], t.ask.legs[0], t.ask.legs[1], t.ask.legs[2], t.ask.legs[3], t.read.corner[0], t.read.corner[1], t.read.corner[2], t.read.corner[3], t.read.gap[0], t.read.gap[1], t.read.gap[2], t.read.gap[3], t.read.off);
         Hits(t);
         GetsOut(t);
     }

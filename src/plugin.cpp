@@ -66,7 +66,7 @@ static void Tick(uintptr_t s) {
     tags::Tick();
     poles::Tick();
     pots::Tick();
-    if (ticks < SETTLED) return;
+    if (ticks < SETTLED) { loads::Wait(); return; }
     bucket::Tick();
     trucks::Tick();
     loads::Tick();
