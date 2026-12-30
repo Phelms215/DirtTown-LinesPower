@@ -4,6 +4,7 @@
 #include "company.h"
 #include "fit.h"
 #include "host.h"
+#include "line/pole.h"
 #include "mains.h"
 #include "poles.h"
 #include "pots.h"
@@ -22,6 +23,7 @@ constexpr float KG = 450, DAMP = .35f;                             // as lp_pole
 constexpr double SPAN = 80, SLACK = 1.006;                         // m from pole to pole at most; how much more wire than that hangs there
 static std::vector<Laying> laying;
 static std::vector<Down> downs;
+static double said[6] = { -1, -1, -1, -1, -1, -1 };                // what Economy was told last
 static unsigned since = 0;                                         // when the last piece came right
 
 struct Sort { const char *type, *item; };                          // item null: it joins two others
@@ -77,6 +79,7 @@ int Lay(uintptr_t s, const char* contract, const EconomyPiece* pieces, int count
     }
     ml->Log(MOD, "contract %s: %d pieces go on the map", contract, (int)more.size());
     laying.insert(laying.end(), more.begin(), more.end());
+    for (int i = 0; i < 6; i++) { said[i] = -1; company::Measure(METRICS[i], -1); }      // nobody can count before all of it stands there
     since = ticks;
     work::Changed();
     return 1;
@@ -92,7 +95,9 @@ static bool Stands(Laying& l, const tags::Thing& t) {
     const double x = std::sin(l.yaw), z = std::cos(l.yaw), g = game::Ground(site, l.at[0], l.at[2]);
     const Point& butt = host::At("pole", "butt");
     setdown::Place to{ { 0, 0, 0 }, { { -z, 0, x }, { x, 0, z }, { 0, 1, 0 } } };      // a pole lies along its z: that is its up. Its crossarm is on its y
-    const double low[3] = { l.at[0], g - DEEP, l.at[2] };
+    // the depth counts from the ground round about. On a slope that lies lower than the ground right at the pole
+    const double deep = pole::At({ { l.at[0], g - DEEP, l.at[2] }, { 0, 1, 0 } }, [](double a, double b) { return (double)game::Ground(site, a, b); }).deep;
+    const double low[3] = { l.at[0], g - DEEP + std::clamp(deep - DEEP, -1.2, 0.), l.at[2] };
     for (int k = 0; k < 3; k++) to.at[k] = low[k] - to.axis[0][k] * butt.at[0] - to.axis[1][k] * butt.at[1] - to.axis[2][k] * butt.at[2];
     setdown::Put(t.m, POLE_MASS, KG, DAMP, to);
     return false;
@@ -143,7 +148,6 @@ static void Measure() {
     for (const wires::Span& s : wires::All()) broken += !s.Up();
     const mains::Counts& c = mains::Now();
     const double have[] = { (double)c.poles, c.line_m, (double)c.transformers, (double)c.powered, c.kw, (double)broken };
-    static double said[6] = { -1, -1, -1, -1, -1, -1 };
     const bool fresh = ticks < 400;
     for (int i = 0; i < 6; i++) if (fresh || std::fabs(have[i] - said[i]) > .05) { said[i] = have[i]; company::Measure(METRICS[i], have[i]); }
 }
