@@ -169,7 +169,7 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
         if (n.lower < least) { t = 0; Say(a, "Lift the boom a little first"); }
         if (r.crane && open && t > 0 && n.turn > 124) { t = 0; Say(a, "The claws are open: the bucket would hit them"); }
     }
-    if (r.far > 0 && n.away > r.far) {
+    if (r.limit > 0 && n.away > r.limit) {
         if (o > 0 || l < 0) Say(a, "That is as far out as it may go. Higher up it reaches further");
         o = std::min(o, 0.); l = std::max(l, 0.);
     }

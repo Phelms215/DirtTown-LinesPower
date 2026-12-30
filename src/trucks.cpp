@@ -61,7 +61,7 @@ static void Read(Truck& t) {
         };
         double p[3];
         if (g.crane && World(t.m, host::At(t.figures, "auger_tip"), p)) { const double x = of(p, 0), z = of(p, 2); r.over = std::fabs(x) < 1.9 && z > -6.6 && z < 5.6; }
-        if (World(t.m, host::At(t.figures, "bucket_floor"), p)) r.away = std::hypot(of(p, 0), of(p, 2) - (g.far > 0 ? -4.2 : g.crane ? -.55 : -.7));
+        if (World(t.m, host::At(t.figures, "bucket_floor"), p)) r.away = std::hypot(of(p, 0), of(p, 2) - (g.limit > 0 ? -4.2 : g.crane ? -.55 : -.7));
         r.off = std::acos(std::clamp((double)c.up[1], -1., 1.)) * 180 / base::PI;
         for (int i = 0; i < 4; i++) { r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }

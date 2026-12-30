@@ -20,7 +20,7 @@ struct Rig {
     int reaches; double reach;                                     // sliders one after the other, and how long each is
     double slew_rate, lower_rate, upper_rate, reach_rate;          // of the rams, a second
     Rows bare, swings, hangs;                                      // as it is; while the auger swings out or back; while that hangs
-    double far = 0;                                                // m from the middle of its turntable that the bucket may be out. 0: as far as it gets
+    double limit = 0;                                               // m from the middle of its turntable that the bucket may be out. 0: as far as it gets
 };
 const std::vector<Rig>& Rigs();
 const Rig* RigOf(const char* item);                                // null: none of ours
