@@ -78,6 +78,17 @@ int main() {
         w.winches[0].lever = 1; const double was = j.sag; for (int i = 0; i < 300; i++) j.Tick(w, DT);
         CHECK(j.sag == was);                                       // clamped, the winch holds
     }
+    {   // a short span: a tap on the lever stays within the right sag, and it does not take all day from far too low
+        World w = Line_(2, 17); Job j;
+        CHECK(Lays(j, w)); CHECK(Draws(j, w, 1));
+        j.sag = (SAG_LOW + SAG_HIGH) / 2;
+        w.winches[0].lever = -1; for (int i = 0; i < 18; i++) j.Tick(w, DT);
+        w.winches[0].lever = 0; for (int i = 0; i < 120; i++) j.Tick(w, DT);
+        CHECK(j.sag > (SAG_LOW + SAG_HIGH) / 2 && j.sag < SAG_HIGH);
+        j.sag = SAG_HIGH * 6; w.winches[0].lever = 1;
+        int n = 0; while (j.sag > SAG_HIGH && n < 6000) { j.Tick(w, DT); n++; }
+        CHECK(n < 60 * 20);
+    }
     {   // the winch says what is missing, and does not draw
         World w = Line_(3, 40);
         Job j; j.id = 1;

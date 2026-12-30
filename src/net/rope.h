@@ -82,6 +82,10 @@ struct Line {
             const Hold& h = holds[k]; const bool more = way < 0 ? k > 0 : k + 1 < holds.size(); const int stop = way < 0 ? (more ? holds[k - 1].s : 0) : (more ? holds[k + 1].s : Len()), L = std::abs(stop - h.s); if (!L) continue;
             const double up = h.at.y - (g(h.at.x, h.at.z) + LIES); if (done[(size_t)h.s] && done[(size_t)(h.s + way)]) continue;
             double reach = up * 1.2 + 1.2; if (more) { const Hold& o = holds[way < 0 ? k - 1 : k + 1]; reach = std::max(up * .7 + 1.2, 4. / 3 * up * up / std::max(.1, L - Far(h.at, o.at))); } reach = std::min(reach, std::max(1., (double)L));
+            if (const int down = std::min((int)std::ceil(reach), L); down > 1) {      // in the air it no longer lies the way somebody walked
+                const N to = n[(size_t)(h.s + way * down)];
+                for (int i = 1; i < down; i++) { const double u = (double)i / down, q = 1 - u, s = std::min(1., 3 * q * q * (3 - 2 * q)); V& p = v[(size_t)(h.s + way * i)]; p.x += (h.at.x + (to.x - h.at.x) * u - p.x) * s; p.z += (h.at.z + (to.z - h.at.z) * u - p.z) * s; if (!done[(size_t)(h.s + way * i)]) p.y = g(p.x, p.z) + LIES; }
+            }
             v[(size_t)h.s] = h.at; for (int i = 1; i < reach && i <= L; i++) { V& p = v[(size_t)(h.s + way * i)]; const double q = 1 - i / reach; p.y = std::max(p.y, p.y + up * q * q); }
         }
         return v;
@@ -95,6 +99,27 @@ struct Line {
         if (l.n.size() < 2) return false; for (const Hold& h : l.holds) if (h.s < 0 || h.s > l.Len()) return false; l.Release(); *this = l; return true;
     }
 };
+
+// The same line without corners, as it is drawn: a curve through all of its points
+inline std::vector<V> Smooth(const std::vector<V>& v, const std::function<bool(const V&)>& near_, int parts = 4) {
+    std::vector<V> f;
+    for (size_t i = 0; i + 1 < v.size(); i++) {
+        const V &b = v[i], &c = v[i + 1], &a = v[i ? i - 1 : 0], &d = v[std::min(i + 2, v.size() - 1)];
+        f.push_back(b);
+        const auto Bend = [](const V& p, const V& q, const V& r) { const double l = Far(p, q) * Far(q, r); return l > 1e-9 ? ((q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y) + (q.z - p.z) * (r.z - q.z)) / l : 1; };
+        const double L = Far(b, c);
+        if (L < .05 || !near_(b) || (Bend(a, b, c) > .998 && Bend(b, c, d) > .998)) continue;
+        // no steeper out of a corner than the shorter side of it allows: else it loops where a long piece meets a short one
+        const auto Out = [&](const V& p, const V& q, const V& r) { const double w = Far(p, r), s = std::min({ Far(p, q), Far(q, r), L }); return w > 1e-6 ? V{ (r.x - p.x) / w * s, (r.y - p.y) / w * s, (r.z - p.z) / w * s } : V{ 0, 0, 0 }; };
+        const V m = i ? Out(a, b, c) : V{ c.x - b.x, c.y - b.y, c.z - b.z }, n = i + 2 < v.size() ? Out(b, c, d) : V{ c.x - b.x, c.y - b.y, c.z - b.z };
+        for (int k = 1; k < parts; k++) {
+            const double u = (double)k / parts, h1 = 2 * u * u * u - 3 * u * u + 1, h2 = u * u * u - 2 * u * u + u, h3 = 1 - h1, h4 = u * u * u - u * u;
+            f.push_back({ h1 * b.x + h2 * m.x + h3 * c.x + h4 * n.x, h1 * b.y + h2 * m.y + h3 * c.y + h4 * n.y, h1 * b.z + h2 * m.z + h3 * c.z + h4 * n.z });
+        }
+    }
+    if (!v.empty()) f.push_back(v.back());
+    return f;
+}
 
 // All of it is up: rollers from the first pole to the last, then the sheave on the crane arm. The winch draws; first the slack
 // comes in, from its own side on, then the line runs and the wire coupled to it comes after.

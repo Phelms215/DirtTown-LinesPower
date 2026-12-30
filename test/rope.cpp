@@ -28,6 +28,15 @@ int main() {
     // reel on the ground pays out when the line is lifted beside it
     { Line t; t.most = 100; t.Start(1, { 0, 1, 0 }); for (int i = 0; i < 300; i++) t.Carry(i * .1, 0); const int had = t.Len(); CHECK(t.Grab(had - 3, { 29, 1, 0 })); for (int i = 0; i < 110; i++) { t.Of(HAND, 0)->at.y = 1 + i * .1; CHECK_QUIET(t.Settle()); } CHECK(t.Len() > had && t.Len() <= 100); }
     { Line t; t.most = 20; t.Start(1, { 0, 1, 0 }); bool ok = true; for (int i = 0; i < 300; i++) ok = t.Carry(i * .1, 0); CHECK(!ok); CHECK(t.Len() == 20); }
+    // laid in a zigzag and hung up in the middle: what is in the air near its roller runs straight, and it is drawn without corners
+    { Line z; z.most = 200; z.Start(1, { 0, 1, 0 }); for (int i = 0; i < 600; i++) z.Carry(i * .1, 1.5 * std::sin(i * .15)); auto a = z.Shape(Zero); const int m = z.Near({ 30, 1, 0 }, 4, a); CHECK(m > 0 && z.Grab(m, { 30, 1, 0 }));
+      for (int i = 0; i < 110; i++) { z.Of(HAND, 0)->at.y = 1 + i * .1; z.Settle(); } a = z.Shape(Zero); const size_t top = (size_t)z.Of(HAND, 0)->s; double worst = 1;
+      const auto Bend = [](const V& p, const V& q, const V& r) { return ((q.x - p.x) * (r.x - q.x) + (q.y - p.y) * (r.y - q.y) + (q.z - p.z) * (r.z - q.z)) / std::max(1e-9, Far(p, q) * Far(q, r)); };
+      for (size_t i = top + 1; i < top + 6; i++) { worst = std::min(worst, Bend(a[i - 1], a[i], a[i + 1])); worst = std::min(worst, Bend(a[2 * top - i + 1], a[2 * top - i], a[2 * top - i - 1])); }
+      CHECK(worst > .97 && std::fabs(a[top].y - 11.9) < .2);
+      const auto f = Smooth(a, [](const V&) { return true; }); size_t at = 0; for (const V& p : a) { while (at < f.size() && Far(f[at], p) > 1e-9) at++; CHECK_QUIET(at < f.size()); }
+      double before = 1, after = 1; for (size_t i = 1; i + 1 < a.size(); i++) if (i != top) before = std::min(before, Bend(a[i - 1], a[i], a[i + 1])); for (size_t i = 1; i + 1 < f.size(); i++) if (Far(f[i], a[top]) > 1.5) after = std::min(after, Bend(f[i - 1], f[i], f[i + 1]));
+      CHECK(after > before); CHECK(Smooth({}, [](const V&) { return true; }).empty()); }
     // drawing it through: slack first, then the coupling comes, slowly past the rollers
     Through w; w.Begin({ { 0, 12, 0 }, { 40, 12, 0 }, { 80, 12, 0 }, { 118, 12, 0 }, { 135, 6, 0 } }, { 60, 48, 40, 24 });
     CHECK(w.Slack() > 25); int k = 0; double t = 0; while (w.Slack() > 1e-6 && t < 200) { k = w.Draw(.8 / 60, 1 / 60.); t += 1 / 60.; } CHECK(k == 1 || k == 2); CHECK(w.front < .1); CHECK(w.Sag(0) > 1.5 && w.Sag(0) < 2); const double low = w.Pull(.8);

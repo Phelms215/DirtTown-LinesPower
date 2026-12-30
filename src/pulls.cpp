@@ -255,7 +255,7 @@ bool Empty(bool pressed, bool other, bool held) {
         const bool taken = std::any_of(all.begin(), all.end(), [&](const Line& l) { return l.job.out && l.job.reel == t->id; });
         const std::string has = Says("%.0f m on its reel", t->metres);
         if (!to || taken) { Card("Wire trailer", has, nullptr, nullptr, taken ? "Its wire is out already" : "First a guide line is laid over the poles. The wire is drawn in with that"); return true; }
-        Card("Wire trailer", has, "Pull the end of the wire off", nullptr, "It goes up to the guide line's first roller. The trailer should stand behind the first pole, in line with the others");
+        Card("Wire trailer", has, "Pull the end of the wire off", nullptr, "Bring it up to the guide line's first roller");
         if (!pressed) return true;
         const V hand = wires::Hands(to->job.guide);
         if (const char* no = to->job.PullOff({ t->id, Of(t->mouth), t->metres }, hand)) { ml->Toast(no); return true; }

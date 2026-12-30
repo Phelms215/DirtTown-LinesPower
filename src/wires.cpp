@@ -106,7 +106,7 @@ static std::vector<V> Clear(const std::vector<V>& in) {
     return v;
 }
 void Strand(Sort s, const std::vector<V>& line) {
-    const std::vector<V> v = Clear(line);
+    const std::vector<V> v = Clear(rope::Smooth(line, [](const V& p) { return std::hypot(p.x - me[0], p.z - me[2]) < 45; }));
     for (size_t i = 0; i + 1 < v.size();) {
         const double d = std::hypot(v[i].x - me[0], v[i].z - me[2]);
         const size_t j = std::min(v.size() - 1, i + (d < 70 ? 1 : d < 160 ? 3 : 6));

@@ -242,7 +242,10 @@ const char* Job::Tick(const World& w, double dt) {
     if (held) speed = 0;
     else if (speed != 0) {
         const double was = sag;
-        sag = std::clamp(sag - std::clamp(speed, -.045, .045) * dt / std::max(more, 1.), SAG_LEAST, SAG_MOST);
+        // in a short span millimetres of wire are all there is between too tight and too low: so near the right sag it takes some seconds to pass it
+        const double wide = SAG_HIGH - SAG_LOW, off = std::max(0., std::fabs(sag - (SAG_LOW + SAG_HIGH) / 2) - wide / 2);
+        const double by_wire = std::min(std::fabs(speed), .045) / std::max(more, 1.), by_eye = std::min(std::fabs(speed) / .3, 1.) * (wide / 3 + .5 * off);
+        sag = std::clamp(sag - std::copysign(std::min(by_wire, by_eye), speed) * dt, SAG_LEAST, SAG_MOST);
         if (sag <= SAG_LEAST && was > sag) told = "It will not go any tighter";
     }
     for (size_t i = 0; i < last; i++) run.len[i] = Through::Tight(run.at[i], run.at[i + 1], sag);
