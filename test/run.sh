@@ -3,10 +3,12 @@
 set -e; cd "$(dirname "$0")/.."; B=build-test; mkdir -p $B
 cat > $B/Makefile <<'M'
 F := -std=c++20 -Wno-misleading-indentation -O1 -g -Wall -Wextra -fsanitize=address,undefined -MMD -MP
-CORE := $(patsubst src/net/%.cpp,build-test/%.o,$(wildcard src/net/*.cpp)) $(patsubst src/line/%.cpp,build-test/%.o,$(wildcard src/line/*.cpp))
+CORE := $(patsubst src/net/%.cpp,build-test/%.o,$(wildcard src/net/*.cpp)) $(patsubst src/line/%.cpp,build-test/%.o,$(wildcard src/line/*.cpp)) $(patsubst src/base/%.cpp,build-test/%.o,$(wildcard src/base/*.cpp))
 TESTS := $(patsubst test/%.cpp,build-test/t_%,$(wildcard test/*.cpp))
 all: $(TESTS)
 build-test/%.o: src/net/%.cpp
+	g++ $(F) -c $< -o $@
+build-test/%.o: src/base/%.cpp
 	g++ $(F) -c $< -o $@
 build-test/%.o: src/line/%.cpp
 	g++ $(F) -c $< -o $@
