@@ -150,7 +150,7 @@ static void Take(const Data& d) {
     trucks::Open(holes);
     std::vector<loads::Slung> hung;
     for (const Table* t : d.All("hangs")) if (const double l = t->Number("length"); Id(*t, "truck") && Id(*t, "load") && l >= .5 && l < 60) {
-        loads::Slung s{ Id(*t, "truck"), Id(*t, "load"), (int)std::clamp(t->Number("eye"), 0., 9.), l, {} };
+        loads::Slung s{ Id(*t, "truck"), Id(*t, "load"), (int)std::clamp(t->Number("eye"), 0., 11.), l, {} };
         const auto n = t->Numbers("lies");
         if (n.size() == 7) for (size_t i = 0; i < 7; i++) if (i < 3) s.lies.at[i] = n[i]; else s.lies.turned[i - 3] = (float)n[i];
         else s.lies.turned[3] = 0;

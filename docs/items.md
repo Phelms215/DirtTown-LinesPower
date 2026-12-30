@@ -520,7 +520,7 @@ One body. The mod turns it into six `lp_pole`; `poles` in `figures.toml` says wh
 | pole_5 | thing | (0, 0.535, 0) | origin of lp_pole |
 | pole_6 | thing | (0.335, 0.535, 0.16) | origin of lp_pole |
 
-Chains and hooks take hold at: middle lifting eye (0, 1.119, 0), front lifting eye (0, 1.119, 0.8), rear lifting eye (0, 1.119, -0.8).
+Chains and hooks take hold at: middle, top (0, 0.939, 0), front end, top (0, 0.939, 1.2), back end, top (0, 0.939, -1.2), middle, left side (0.574, 0.534, 0), front end, left side (0.574, 0.534, 1.2), back end, left side (0.574, 0.534, -1.2), middle, right side (-0.574, 0.534, 0), front end, right side (-0.574, 0.534, 1.2), back end, right side (-0.574, 0.534, -1.2), middle, underside (0, 0.13, 0), front end, underside (0, 0.13, 1.2), back end, underside (0, 0.13, -1.2).
 
 ## `lp_transformer`: Pole Transformer, 25 kVA
 

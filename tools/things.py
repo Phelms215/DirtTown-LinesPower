@@ -37,7 +37,7 @@ class Thing:
 def write(out, T, p, kg, middle, inertia, boxes, eyes, bar=.8):
     write_mesh(f'{out}/{T.item}.mesh', [p]); T.kg, T.eyes = kg, eyes
     t = ITEM.format(name=T.item, title=T.title, kg=kg, middle=v(middle), inertia=v(inertia), bar=bar, shape=''.join('  { box = %s, at = %s },\n' % (v(b), v(a)) for b, a in boxes))
-    for name, side, at in eyes: t += '\n[[recovery]]\nbody = "thing"\nside = "%s"\nat = %s\nthrough = [1.0, 0.0, 0.0]\ndrawn = false\nname = "%s"\n' % (side, v(at), name)
+    for name, side, at, *pin in eyes: t += '\n[[recovery]]\nbody = "thing"\nside = "%s"\nat = %s\nthrough = %s\ndrawn = false\nname = "%s"\n' % (side, v(at), v(pin[0]) if pin else '[1.0, 0.0, 0.0]', name)
     D = tomllib.loads(t); assert len(D['body'][0]['shape']) <= 60; open(f'{out}/{T.item}.toml', 'w').write(t); return T
 
 # ---------------------------------------------------------------- the pole. h is up the pole from its butt, `front` is the side its crossarm is on
@@ -45,7 +45,7 @@ PL, R0, R1, ARM, ARM_F, CG = 12.0, .165, .115, 11.55, .175, 5.20                
 EYE, BRACKET = 9.2, 9.9                                                         # the lifting eye, high enough that it hangs nearly straight at its side; the middle of the transformer's bracket
 PINS = (-1.12, .45, 1.12)
 rad = lambda h: R0 + (R1 - R0) * h / PL
-def pole(p, f):
+def pole(p, f, middle=True):
     """f(h, x, front) gives a place."""
     taper(p, f(0, 0, 0), f(PL, 0, 0), R0, R1, POLE, 18, 4); taper(p, f(-.004, 0, 0), f(2.2, 0, 0), R0 + .003, rad(2.2) + .003, CREO, 18)
     c = [f(ARM + dy, x, ARM_F + dz) for dy in (-.06, .06) for x in (-1.25, 1.25) for dz in (-.05, .05)]
@@ -56,7 +56,7 @@ def pole(p, f):
     # the transformer's bracket: a flat plate with two bolt holes
     c = [f(BRACKET + dh, x, fr) for dh in (-.34, .34) for x in (-.05, .05) for fr in (.10, .145)]; p.convex([[c[i] for i in q] for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3))], GALV)
     for dh in (-.25, .25): p.tube(f(BRACKET + dh, 0, .144), f(BRACKET + dh, 0, .1475), .016, DARK, 10)
-    for h, r in ((EYE, .07), (CG, .07), (.6, .07)):                             # a band round the pole and a ring on it, for a hook or a chain
+    for h, r in ((EYE, .07), (CG, .07), (.6, .07)) if middle else ((EYE, .07), (.6, .07)):      # a band round the pole and a ring on it, for a hook or a chain
         p.tube(f(h - .05, 0, 0), f(h + .05, 0, 0), rad(h) + .006, GALV, 18); e = f(h, 0, rad(h) + .055); d = V(.012, 0, 0); p.tube(e - d, e + d, r, STEEL, 16); p.tube(e - d * 1.08, e + d * 1.08, r * .5, DARK, 12)
 def pole_item(out):
     LIE = R0; f = lambda h, x, fr: V(x, LIE + fr, h - CG); p = Part('body'); pole(p, f); T = Thing('lp_pole', 'Wood Pole, 12 m', 'One pole with its crossarm bolted on. Lies along z, its top ahead, the crossarm up.')
@@ -73,19 +73,30 @@ def pole_item(out):
 # Six of them in two layers of three, all with their tops the same way. The lower ones have their crossarms down, the upper ones up, and
 # they are set back from one another so that arm clears arm: nothing has to be taken off or put on when the bundle is opened.
 LIFT, GAP, BACK = .20, .335, .16
+WRAPS, OUT, SLACK = (0, 1.2, -1.2), .07, .035                                    # where along it a chain goes round, how far off the wood its end hooks on, and how far off the chain lies
 BUNDLE = [((i % 3 - 1) * GAP, LIFT + R0 + (GAP if i > 2 else 0), (i % 3 - 1) * BACK, 180 if i < 3 else 0) for i in range(6)]
-def bundle(out):
+def wrap(mod, w, low, top):
+    """A tow chain once round the bundle, in its own frame at z = 0: links lying flat and standing up by turns."""
+    p = Part('body'); hx, y0, y1, c = w + SLACK, low - SLACK, top + SLACK, .07; at = []
+    for cx, cy, a in ((hx - c, y1 - c, 0), (c - hx, y1 - c, 90), (c - hx, y0 + c, 180), (hx - c, y0 + c, 270)): at += [V(cx + c * math.cos(math.radians(a + d)), cy + c * math.sin(math.radians(a + d)), 0) for d in (0, 30, 60, 90)]
+    at.append(at[0]); far = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(at, at[1:])])]); n = 2 * round(far[-1] / .076 / 2)
+    on = lambda s: V(*(np.interp(s % far[-1], far, [q[k] for q in at]) for k in range(3)))
+    for i in range(n):
+        a, b = on(i / n * far[-1]), on((i + 1) / n * far[-1]); d = (b - a) / np.linalg.norm(b - a); side = V(0, 0, 1) if i % 2 else np.cross(d, V(0, 0, 1)); a, b = a - d * .008, b + d * .008; s = side * .021
+        for q, r in ((a + s, b + s), (a - s, b - s), (a + s, a - s), (b + s, b - s)): p.tube(q, r, .0085, STEEL, 5)
+    write_mesh(f'{mod}/lp_bundle_chain.mesh', [p])
+def bundle(out, mod):
     p = Part('body'); T = Thing('lp_pole_bundle', '6 Wood Poles, 12 m', 'Six poles strapped together for one lift. Fits the pole trailer, tops to the back.')
-    for x, y, z, roll in BUNDLE: s = -1 if roll else 1; pole(p, lambda h, a, fr: V(x + a * s, y + fr * s, h - CG + z))
+    for x, y, z, roll in BUNDLE: s = -1 if roll else 1; pole(p, lambda h, a, fr: V(x + a * s, y + fr * s, h - CG + z), False)      # without the rings a chain round its middle would lie on
     for z in (-1.6, 1.6): p.cbox((0, .05, z), (.58, .049, .07), WOOD, .01, 0); p.cbox((0, .15, z), (.58, .049, .07), WOOD, .01, 0)
     top = LIFT + 2 * R0 + GAP + .004; w = GAP + R0 + .004
     for z in (-4.4, -.9, .9):
         for y in (LIFT - .004, top): p.box((0, y, z), (w, .004, .025), DARK)
         for s in (1, -1): p.box((s * w, (top + LIFT) / 2, z), (.004, (top - LIFT) / 2, .025), DARK)
-    p.cbox((0, top + .17, 0), (.05, .03, 1.0), GALV, .006, 2); [p.box((0, top + .07, z), (.04, .07, .04), GALV) for z in (-.9, .9)]      # a beam on two feet, over the poles' own rings
-    E = [('middle lifting eye', 'front', V(0, top + .25, 0)), ('front lifting eye', 'front', V(0, top + .25, .8)), ('rear lifting eye', 'rear', V(0, top + .25, -.8))]
-    for _, _, a in E: eye(p, a)
-    m = LIFT + (top - LIFT) / 2; boxes = [((w - .02, (top - LIFT) / 2 - .01, 1.5), (0, m, -4.4 + 2.95 * i)) for i in range(4)] + [((.58, .10, .07), (0, .10, z)) for z in (-1.6, 1.6)]
+    m = LIFT + (top - LIFT) / 2; wrap(mod, w, LIFT, top); E = []                  # a chain goes round it: on whichever side it lies, one of these is up and one is in front of the player. src/loads.cpp has the same list
+    for side, a, pin in (('top', (0, top + OUT), (1, 0, 0)), ('left side', (w + OUT, m), (0, 0, 1)), ('right side', (-w - OUT, m), (0, 0, 1)), ('underside', (0, LIFT - OUT), (1, 0, 0))):
+        E += [('%s, %s' % (n, side), 'rear' if z < 0 else 'front', V(*a, z), pin) for n, z in zip(('middle', 'front end', 'back end'), WRAPS)]
+    boxes = [((w - .02, (top - LIFT) / 2 - .01, 1.5), (0, m, -4.4 + 2.95 * i)) for i in range(4)] + [((.58, .10, .07), (0, .10, z)) for z in (-1.6, 1.6)]
     boxes += [((1.25 + GAP, .05, .22), (0, LIFT + R0 - ARM_F, ARM - CG)), ((1.25 + GAP, .05, .22), (0, LIFT + R0 + GAP + ARM_F, ARM - CG))]
     for i, (x, y, z, roll) in enumerate(BUNDLE, 1): T.point('pole_%d' % i, (x, y - R0 if not roll else y + R0, z), 'origin of lp_pole%s' % (', turned half round about z' if roll else ''))
     T.info.update(pole_roll_deg=[b[3] for b in BUNDLE], take_first=[4, 5, 6, 1, 2, 3])
@@ -208,4 +219,4 @@ def workshop(out, mod):
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
 def make(out, mod):
-    return [pole_item(out), bundle(out), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]
+    return [pole_item(out), bundle(out, mod), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]

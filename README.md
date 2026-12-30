@@ -46,6 +46,9 @@ from in there. Drill, cutters and the bag of insulators hang on its rim.
 
 It needs at least 1.5 m of ground round its foot. Dig it free and it is loose again. A crane that pulls hard enough draws a bare one out.
 
+**A bundle of six** comes strapped together. Wrap a tow chain round it (`2`), from whichever side you stand, and put the chain's other end on the crane's hook. Or bring the hook over it and press `E`.
+Chain it at its middle, or it hangs askew. On the ground, cut its straps and the poles lie side by side.
+
 ## Pulling wire
 1. Bolt **three insulators** on each crossarm, from a bucket: take one out of the bag, put it on an empty hole, tighten it with the drill.
 2. Take the end of the **guide line** up to the first pole. Lay it in a roller there and on every other pole, and put its reel down at the last one.
