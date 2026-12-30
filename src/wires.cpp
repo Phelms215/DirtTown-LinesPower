@@ -2,6 +2,7 @@
 #include "bucket.h"
 #include "fit.h"
 #include "goods.h"
+#include "mains.h"
 #include "poles.h"
 #include "reels.h"
 #include "tags.h"
@@ -270,6 +271,7 @@ bool Held(HandHeld* h) {
     if (!Pins(other, p, &there)) return true;
     const double d = rope::Far(at, there);
     if (d * 1.0005 > s->metres) { Card("Power wire", "It is too short to reach this pole"); return true; }
+    if (mains::Live(pole)) { Card("Power wire", "The line on this pole is live", nullptr, nullptr, "Switch the supply off first"); return true; }
     Card("Power wire", work::Share() > 0 ? Says("Tying the wires on, %.0f%%", work::Share() * 100) : "Beside its insulators", "Hold to tie on the three wires");
     if (!work::Takes(0x10000 + pole, 3, h->work_held != 0)) return true;
     s->end[1 - s->first] = pole; s->tied[1 - s->first] = true; s->loose = {};
@@ -295,6 +297,7 @@ bool Cutters(HandHeld* h) {
         if (const double a = work::Off(to); a < off) { off = a; best = &s; end = e; }
     }
     if (!best) return false;
+    if (mains::Live(pole)) { Card("Wire cutters", "The line is live", nullptr, nullptr, "Switch the supply off first"); return true; }
     Card("Wire cutters", work::Share() > 0 ? Says("Cutting, %.0f%%", work::Share() * 100) : Says("The wire you look along, %.0f m of it", best->metres), "Hold to cut its three strands", nullptr, best->Up() ? "It falls down on this side, and stays tied at the other" : "It falls down altogether");
     if (work::Takes(0x20000 + best->id * 2 + (uint32_t)end, 1.2, h->work_held != 0)) { Cut(*best, end); ml->Toast("The wire is down on this side"); }
     return true;

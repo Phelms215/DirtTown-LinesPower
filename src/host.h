@@ -40,6 +40,7 @@ void DrawBar(int model, const double a[3], const double b[3], double wide);     
 // Points of the items and models, from lines_power_models/figures.toml
 using base::Point;
 const Point& At(const char* what, const char* name);               // what: "bucket_crane". there: false when there is none
+const std::vector<Point>& Row(const char* what, const char* name);      // a list of points, without a body. Empty: there is none
 double Number(const char* what, const char* name, double otherwise);
 bool World(uintptr_t machine, const Point& p, double out[3], machine::Part* part = nullptr);      // where that point is now
 }

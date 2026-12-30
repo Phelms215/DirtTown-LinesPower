@@ -15,5 +15,6 @@ void Set(uint32_t pole, int state);                                // all three
 bool Held(const goods::Thing& t, HandHeld* h);                     // true: it had something to do and has shown its card
 void Idle(const goods::Thing& t);                                  // it has not: what it is for
 bool Empty(bool pressed);
+void Bore(HandHeld* h, const double nut[3]);                       // the drill in the hands goes there and turns
 void Draw();
 }

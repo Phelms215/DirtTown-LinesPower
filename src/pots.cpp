@@ -1,0 +1,272 @@
+#include "pots.h"
+#include "bucket.h"
+#include "fit.h"
+#include "game/chain.h"
+#include "game/hold.h"
+#include "loads.h"
+#include "mains.h"
+#include "poles.h"
+#include "tags.h"
+#include "wires.h"
+#include "work.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <map>
+
+using namespace host;
+namespace pots {
+constexpr float KG = 250, DAMP = .35f;                             // as lp_transformer.toml has them
+constexpr double MASS[3] = { 0, .47, 0 };
+constexpr double AWAY = .35, HIGH = .30, TURNED = 25;               // m and degrees it may be off its bracket and still take a bolt
+constexpr double ARM = 2.5;                                        // m one reaches with the drill
+constexpr int GLIDE = 30;                                          // ticks in which a bolt draws it up to the pole
+constexpr unsigned SETTLES = 300;                                  // ticks after which a map that opened has everything where it was
+static std::vector<Pot> all;
+static int bolt = -1;
+struct Way { game::Lying from, to; int n = 0; };
+static std::map<uint32_t, Way> ways;                               // those that are being drawn up just now
+
+const std::vector<Pot>& All() { return all; }
+const Pot* On(uint32_t pole) { for (const Pot& p : all) if (p.pole == pole) return &p; return nullptr; }
+const Pot* Of(uint32_t id) { for (const Pot& p : all) if (p.id == id) return &p; return nullptr; }
+void Open(const std::vector<Pot>& was) { all = was; ways.clear(); bolt = Model("lp_bolt.mesh"); }
+
+// ---- where it is, and where it should be
+struct Quat { double x, y, z, w; };
+static Quat Times(const Quat& a, const Quat& b) { return { a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z }; }
+static Quat Back(const Quat& q) { return { -q.x, -q.y, -q.z, q.w }; }
+static Quat Of(const double a[3][3]) {                             // a[k]: where the k-th axis of the thing points
+    const double t = a[0][0] + a[1][1] + a[2][2];
+    Quat q;
+    if (t > 0) { const double s = 2 * std::sqrt(1 + t); q = { (a[1][2] - a[2][1]) / s, (a[2][0] - a[0][2]) / s, (a[0][1] - a[1][0]) / s, s / 4 }; }
+    else if (a[0][0] > a[1][1] && a[0][0] > a[2][2]) { const double s = 2 * std::sqrt(1 + a[0][0] - a[1][1] - a[2][2]); q = { s / 4, (a[1][0] + a[0][1]) / s, (a[2][0] + a[0][2]) / s, (a[1][2] - a[2][1]) / s }; }
+    else if (a[1][1] > a[2][2]) { const double s = 2 * std::sqrt(1 + a[1][1] - a[0][0] - a[2][2]); q = { (a[1][0] + a[0][1]) / s, s / 4, (a[2][1] + a[1][2]) / s, (a[2][0] - a[0][2]) / s }; }
+    else { const double s = 2 * std::sqrt(1 + a[2][2] - a[0][0] - a[1][1]); q = { (a[2][0] + a[0][2]) / s, (a[2][1] + a[1][2]) / s, s / 4, (a[0][1] - a[1][0]) / s }; }
+    const double l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
+    return { q.x / l, q.y / l, q.z / l, q.w / l };
+}
+struct Place { double at[3], axis[3][3]; };                        // of its model: left, up, away from the pole
+static bool Bracket(const poles::Pole& p, Place* to) {             // on this pole
+    double a[3];
+    const Point& mine = host::At("transformer", "pole");
+    if (!World(p.m, host::At("pole", "transformer"), a) || !mine.there) return false;
+    const double *z = p.front, *y = p.up;
+    for (int k = 0; k < 3; k++) { to->axis[2][k] = z[k]; to->axis[1][k] = y[k]; to->axis[0][k] = y[(k + 1) % 3] * z[(k + 2) % 3] - y[(k + 2) % 3] * z[(k + 1) % 3]; }
+    for (int k = 0; k < 3; k++) to->at[k] = a[k] - to->axis[0][k] * mine.at[0] - to->axis[1][k] * mine.at[1] - to->axis[2][k] * mine.at[2];
+    return true;
+}
+struct Fit { bool known = false, ahead = false; double off[3] = {}, out = 9, high = 9, turned = 180; };      // off: from where it should be; ahead: on the bracket's side of the pole
+static Fit Fits(uintptr_t m, const poles::Pole& p) {
+    Fit f;
+    machine::Part b;
+    Place to;
+    if (!machine::Body(m, "thing", &b) || !Bracket(p, &to)) return f;
+    double side = 0, ahead_ = 0, z = 0, x = 0;
+    for (int k = 0; k < 3; k++) {
+        f.off[k] = b.at[k] - to.at[k];
+        side += f.off[k] * to.axis[0][k]; ahead_ += f.off[k] * to.axis[2][k];
+        z += b.forward[k] * to.axis[2][k]; x += b.forward[k] * to.axis[0][k];
+    }
+    f.known = true; f.high = f.off[1]; f.out = std::hypot(f.off[0], f.off[2]); f.turned = std::fabs(std::atan2(x, z)) * 180 / base::PI;
+    f.ahead = ahead_ > -.25;
+    return f;
+}
+static bool InPlace(const Fit& f) { return f.known && f.ahead && f.out < AWAY && std::fabs(f.high) < HIGH && f.turned < TURNED; }
+static bool Mass(uintptr_t m, double at[3]) { machine::Part b; if (!machine::Body(m, "thing", &b)) return false; machine::Place(b, MASS, at); return true; }
+static bool Chained(uintptr_t m) { double e[3]; game::Chain c; return World(m, host::At("transformer", "eye"), e) && game::ChainAt(site, e, .3, &c); }
+
+// The physics keeps a body by its middle and a turn of its own. How those lie to the model is seen from how they are now
+static bool Goal(uintptr_t m, const poles::Pole& p, Way* w) {
+    machine::Part b;
+    Place to;
+    double mid[3];
+    if (!Mass(m, mid) || !machine::Body(m, "thing", &b) || !Bracket(p, &to) || !game::Lies(site, m, mid, KG, DAMP, &w->from)) return false;
+    double is[3][3], c[3] = {};
+    for (int k = 0; k < 3; k++) { is[0][k] = b.left[k]; is[1][k] = b.up[k]; is[2][k] = b.forward[k]; }
+    for (int a = 0; a < 3; a++) for (int k = 0; k < 3; k++) c[a] += (w->from.at[k] - b.at[k]) * is[a][k];
+    const float* t = w->from.turned;
+    const Quat q = Times(Times(Of(to.axis), Back(Of(is))), { t[0], t[1], t[2], t[3] });
+    const double same = q.x * t[0] + q.y * t[1] + q.z * t[2] + q.w * t[3] < 0 ? -1 : 1;
+    w->to.turned[0] = (float)(q.x * same); w->to.turned[1] = (float)(q.y * same); w->to.turned[2] = (float)(q.z * same); w->to.turned[3] = (float)(q.w * same);
+    for (int k = 0; k < 3; k++) w->to.at[k] = to.at[k] + to.axis[0][k] * c[0] + to.axis[1][k] * c[1] + to.axis[2][k] * c[2];
+    w->n = 0;
+    return true;
+}
+static bool Glide(uint32_t id, uintptr_t m) {                      // true: it is there, and held
+    const auto i = ways.find(id);
+    double mid[3];
+    if (i == ways.end() || !Mass(m, mid)) return false;
+    Way& w = i->second;
+    const double k = std::min(1., (double)++w.n / GLIDE), s = k * k * (3 - 2 * k);
+    game::Lying l;
+    float n = 0;
+    for (int a = 0; a < 3; a++) l.at[a] = w.from.at[a] + (w.to.at[a] - w.from.at[a]) * s;
+    for (int a = 0; a < 4; a++) { l.turned[a] = (float)(w.from.turned[a] + (w.to.turned[a] - w.from.turned[a]) * s); n += l.turned[a] * l.turned[a]; }
+    for (float& a : l.turned) a /= std::sqrt(n);
+    if (!game::Lay(site, m, mid, KG, DAMP, l)) { ways.erase(i); return false; }
+    if (w.n < GLIDE) return true;
+    ways.erase(i);
+    return game::Hold(site, m, l.at, KG, DAMP);
+}
+
+static void Falls(size_t i, const char* why) {
+    const Pot p = all[i];
+    all.erase(all.begin() + (ptrdiff_t)i);
+    ways.erase(p.id);
+    if (const tags::Thing* t = tags::Of(p.id)) { game::LetGo(t->m); if (why) SayNear(t->at, why, 80); }
+}
+void Tick() {
+    for (size_t i = all.size(); i-- > 0;) {
+        const Pot& p = all[i];
+        const tags::Thing* t = tags::Of(p.id);
+        const poles::Pole* on = poles::Of(p.pole);
+        if (!t || !on) { if (ticks > SETTLES) Falls(i, "The transformer came down with its pole"); continue; }
+        if (!on->state.firm && ticks > SETTLES) { Falls(i, "The transformer came down with its pole"); continue; }
+        if (ticks > SETTLES && !p.On() && ticks % 15 == 0 && !Chained(t->m)) { Falls(i, "One bolt does not hold it"); continue; }
+        if (game::Held(t->m)) continue;
+        if (Glide(p.id, t->m)) continue;
+        double mid[3];
+        Way w;
+        const Fit f = Fits(t->m, *on);
+        if (f.known && f.out < .05 && std::fabs(f.high) < .05 && f.turned < 4) { if (Mass(t->m, mid)) game::Hold(site, t->m, mid, KG, DAMP); }
+        else if (f.known && f.out < 1.5 && Goal(t->m, *on, &w)) ways[p.id] = w;
+        else if (ticks > SETTLES) Falls(i, nullptr);
+    }
+    if (ticks < SETTLES / 4) return;
+    // One that hangs just before its bracket is eased in front of it, as somebody with a hand on it would
+    static uint32_t told = 0;
+    bool any = false;
+    for (const tags::Thing& t : tags::All()) {
+        if (t.item != "lp_transformer" || Of(t.id)) continue;
+        const poles::Pole* p = poles::Near(t.at[0], t.at[2], 1.6);
+        if (!p || !p->state.firm || On(p->id)) continue;
+        const Fit f = Fits(t.m, *p);
+        Place to;
+        if (!f.known || !f.ahead || f.out > 1 || std::fabs(f.high) > 1 || f.turned > 70 || !Chained(t.m) || !Bracket(*p, &to)) continue;
+        loads::Guide(t.m, to.at, std::atan2(to.axis[0][0], to.axis[0][2]));
+        if (InPlace(f)) { any = true; if (told != t.id) SayNear(t.at, "The transformer sits before its bracket. Bolt it on"); told = t.id; }
+    }
+    if (!any && ticks % 60 == 0) told = 0;
+}
+
+// ---- by hand
+static bool Wired(uint32_t pole) { return std::any_of(wires::All().begin(), wires::All().end(), [&](const wires::Span& s) { return s.Up() && (s.end[0] == pole || s.end[1] == pole); }); }
+struct Spot { uintptr_t m = 0; uint32_t id = 0; const poles::Pole* pole = nullptr; int what = -1; double at[3] = {}, off = 9; };      // what: 0 and 1 its bolts, 2 its lead
+static Spot Find() {
+    Spot s;
+    for (const tags::Thing& t : tags::All()) {
+        if (t.item != "lp_transformer" || std::hypot(t.at[0] - me[0], t.at[1] - me[1], t.at[2] - me[2]) > 6) continue;
+        const Pot* h = Of(t.id);
+        const poles::Pole* p = h ? poles::Of(h->pole) : poles::Near(t.at[0], t.at[2], 1.6);
+        if (!p || !p->state.firm || (!h && (On(p->id) || !InPlace(Fits(t.m, *p)) || !Chained(t.m)))) continue;
+        for (int i = 0; i < 3; i++) {
+            double at[3];
+            if (i == 2 && !(h && h->On() && !h->joined && Wired(p->id))) continue;
+            if (!World(i == 2 ? t.m : p->m, i == 2 ? host::At("transformer", "high_1") : host::At("pole", i ? "transformer_bolt_2" : "transformer_bolt_1"), at) || work::Far(at) > ARM) continue;
+            const double a = work::Off(at) + (i < 2 && h && h->bolt[i] ? .35 : 0);      // what is still to do comes first
+            if (a > 1.3 || a >= s.off) continue;
+            s = { t.m, t.id, p, i, { at[0], at[1], at[2] }, a };
+        }
+    }
+    return s;
+}
+static bool Hanging() {                                            // one is on its way up here
+    for (const tags::Thing& t : tags::All()) {
+        if (t.item != "lp_transformer" || Of(t.id) || std::hypot(t.at[0] - me[0], t.at[2] - me[2]) > 5) continue;
+        const poles::Pole* p = poles::Near(t.at[0], t.at[2], 3);
+        if (!p || !p->state.firm || !Chained(t.m)) continue;
+        const Fit f = Fits(t.m, *p);
+        if (!f.known || std::fabs(f.high) > 6) continue;
+        const std::string how = On(p->id) ? "There is one on this pole already" : f.high < -HIGH ? Says("It hangs %.1f m too low", -f.high) : f.high > HIGH ? Says("It hangs %.1f m too high", f.high)
+            : !f.ahead ? "It is on the wrong side: its bracket is where the crossarm is bolted on" : f.turned > TURNED ? Says("Its back has to face the pole. Turn it %.0f degrees", f.turned) : f.out > AWAY ? Says("It is %.1f m away from its bracket", f.out) : "Bring the bucket closer to its bolts";
+        Card("Transformer", how);
+        return true;
+    }
+    return false;
+}
+bool Loosens() { const Spot s = Find(); const Pot* p = Of(s.id); return s.what >= 0 && s.what < 2 && p && p->bolt[s.what] && Chained(s.m) && !(p->joined && mains::Live(p->pole)); }
+bool Drill(HandHeld* h, double* off) {
+    const Spot s = Find();
+    if (off) *off = s.what < 0 ? 9 : s.off;
+    if (!h) return s.what >= 0;
+    if (s.what < 0) return Hanging();
+    const auto mine = std::find_if(all.begin(), all.end(), [&](const Pot& p) { return p.id == s.id; });
+    const double done = work::Share();
+    if (s.what == 2) {
+        rope::V pin[3];
+        if (!wires::Pins(s.pole->id, pin)) return false;
+        int w = 0;
+        for (int i = 1; i < 3; i++) if (work::Off(&pin[i].x) < work::Off(&pin[w].x)) w = i;
+        if (mains::Live(s.pole->id)) { Card("Transformer", "The wire is live", nullptr, nullptr, "Switch the supply off before you put the lead on it"); return true; }
+        Card("Transformer", done > 0 ? Says("Clamping its lead to the wire, %.0f%%", done * 100) : "It is bolted on", "Hold to clamp its lead to the wire", nullptr, "Look at the wire it should go to");
+        if (work::Takes(0xA0000 + s.id * 4 + 2, 1.6, h->work_held != 0)) { mine->joined = true; mine->wire = w; ml->Toast("The lead is on. Its fuse is still open"); }
+        return true;
+    }
+    const bool tight = mine != all.end() && mine->bolt[s.what];
+    if (tight) {
+        const bool held = Chained(s.m), live = mine->joined && mains::Live(s.pole->id);
+        Card("Transformer", done > 0 ? Says("Loosening it, %.0f%%", done * 100) : "This bolt is tight", nullptr, held && !live ? "Hold to loosen it" : nullptr, live ? "The line is live" : held ? nullptr : "Chain it to a crane's hook before you take it down");
+        if (held && !live && work::Takes(0xA0000 + s.id * 4 + (uint32_t)s.what + 0x8000, 1.4, h->smooth_held != 0)) {
+            mine->bolt[s.what] = false; mine->joined = false;
+            if (!mine->bolt[0] && !mine->bolt[1]) { Falls((size_t)(mine - all.begin()), nullptr); ml->Toast("It hangs from the hook again"); }
+        }
+        return true;
+    }
+    if (h->work_held) fit::Bore(h, s.at);
+    Card("Transformer", done > 0 ? Says("Tightening the bolt, %.0f%%", done * 100) : mine == all.end() ? "It sits at its bracket" : "One bolt is in", "Hold to bolt it on", nullptr, "It takes both bolts. Until then the hook holds it");
+    if (!work::Takes(0xA0000 + s.id * 4 + (uint32_t)s.what, 1.8, h->work_held != 0)) return true;
+    if (mine == all.end()) { Pot p; p.id = s.id; p.pole = s.pole->id; p.bolt[s.what] = true; all.push_back(p); }
+    else mine->bolt[s.what] = true;
+    if (const Pot* p = Of(s.id); p && p->On()) ml->Toast("The transformer is on. Take the hook off");
+    return true;
+}
+bool Empty(bool pressed, bool held) {
+    for (const Pot& p : all) {
+        const tags::Thing* t = tags::Of(p.id);
+        double at[3];
+        if (!t || !p.On() || !World(t->m, host::At("transformer", "fuse"), at) || work::Far(at) > 2.4 || work::Off(at) > .7) continue;
+        const grid::Switch& s = mains::Of(p.id);
+        if (s.burnt) { Card("Transformer", "It is burnt out", nullptr, nullptr, "Take it down with a crane and the drill, and hang a new one"); return true; }
+        if (s.blown) {
+            Card("Transformer", work::Share() > 0 ? Says("%.0f%%", work::Share() * 100) : "Its fuse is blown", "Hold to put a new one in", nullptr, "Too much hung on it, or a wire was down");
+            if (work::Takes(0xB0000 + p.id, 2, held)) mains::Renew(p.id);
+            return true;
+        }
+        const double use = mains::Use(p.id);
+        Card("Transformer", s.on ? use > 0 ? Says("Its fuse is shut. %.0f%% of what it can give", use * 100) : "Its fuse is shut, there is no power on it" : "Its fuse is open", s.on ? "Open the fuse" : "Shut the fuse");
+        if (pressed) mains::Flip(p.id);
+        return true;
+    }
+    return false;
+}
+bool Low(const Pot& p, double at[3]) { const poles::Pole* on = poles::Of(p.pole); return on && p.On() && World(on->m, host::At("pole", "service"), at); }
+
+void Draw() {
+    for (const Pot& p : all) {
+        const tags::Thing* t = tags::Of(p.id);
+        const poles::Pole* on = poles::Of(p.pole);
+        if (!t || !on || std::hypot(t->at[0] - me[0], t->at[2] - me[2]) > 300) continue;
+        for (int i = 0; i < 2; i++) {
+            double at[3];
+            machine::Part b;
+            if (!p.bolt[i] || !World(on->m, host::At("pole", i ? "transformer_bolt_2" : "transformer_bolt_1"), at, &b)) continue;
+            Pose q{};
+            for (int k = 0; k < 3; k++) { q.x[k] = -b.left[k]; q.y[k] = b.forward[k]; q.z[k] = b.up[k]; q.at[k] = at[k] + b.up[k] * .02; }
+            q.at[3] = q.at[2];
+            game::Draw(site, bolt, q);
+        }
+        double a[3];
+        rope::V pin[3];
+        if (p.joined && World(t->m, host::At("transformer", "high_1"), a) && wires::Pins(p.pole, pin)) {
+            const rope::V from = wires::Of(a);
+            wires::Strand(wires::WIRE, wires::Hang(from, pin[p.wire], rope::Far(from, pin[p.wire]) * 1.04, 8));
+        }
+        double s[3];
+        if (p.On() && Low(p, s)) for (const char* low : { "low_1", "low_2", "low_3" }) if (World(t->m, host::At("transformer", low), a)) {
+            const rope::V from = wires::Of(a), to = wires::Of(s);
+            wires::Strand(wires::CABLE, wires::Hang(from, to, rope::Far(from, to) * 1.03, 6));
+        }
+    }
+}
+}

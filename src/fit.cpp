@@ -1,5 +1,6 @@
 #include "fit.h"
 #include "poles.h"
+#include "pots.h"
 #include "work.h"
 #include <algorithm>
 #include <cmath>
@@ -51,6 +52,12 @@ static void Reach(const HandHeld* h, const double tip[3], const double to[3], do
     for (int k = 0; k < 3; k++) by[k] = (float)(l > .8 ? d[k] * .8 / l : d[k]);
     goods::Shift(by, turn);
 }
+void Bore(HandHeld* h, const double nut[3]) {
+    static double turn = 0;
+    turn += .55;
+    const double tip[3] = { 0, .067, .159 };
+    Reach(h, tip, nut, turn);
+}
 static bool OutOfReach(const char* title, int state, const char* what) {      // one looks at it, but it is too far: the key must not do something else then
     const Spot s = Find(state, FAR_OFF);
     if (!s.pole || work::Off(s.at) > .45) return false;
@@ -58,17 +65,13 @@ static bool OutOfReach(const char* title, int state, const char* what) {      //
     return true;
 }
 static bool Drill(HandHeld* h) {
-    static double turn = 0;
     const Spot s = Find(LOOSE);
-    if (!s.pole) return OutOfReach("Drill", LOOSE, "The loose insulator is out of reach");
+    if (double off; pots::Drill(nullptr, &off) && (!s.pole || off < work::Off(s.at))) return pots::Drill(h, nullptr);
+    if (!s.pole) return pots::Drill(h, nullptr) || OutOfReach("Drill", LOOSE, "The loose insulator is out of reach");
     const bool on = h->work_held != 0;
-    if (on) {
-        turn += .55;
-        double nut[3];
-        for (int k = 0; k < 3; k++) nut[k] = s.at[k] - s.pole->up[k] * .12;
-        const double tip[3] = { 0, .067, .159 };
-        Reach(h, tip, nut, turn);
-    }
+    double nut[3];
+    for (int k = 0; k < 3; k++) nut[k] = s.at[k] - s.pole->up[k] * .12;
+    if (on) Bore(h, nut);
     const double done = work::Share();
     Card("Drill", done > 0 ? Says("Tightening the insulator, %.0f%%", done * 100) : "A loose insulator", "Hold to tighten it");
     if (work::Takes(s.pole->id * 8 + (uint32_t)s.pin, 1.4, on)) {
@@ -115,7 +118,7 @@ bool Held(const goods::Thing& t, HandHeld* h) {
 void Idle(const goods::Thing& t) {
     const char* s = nullptr;
     switch (t.kind) {
-    case goods::DRILL: s = Find(LOOSE, FAR_OFF).pole ? "The loose insulator is out of reach. Bring the bucket closer" : "It tightens what you set on a pole"; break;
+    case goods::DRILL: s = Find(LOOSE, FAR_OFF).pole ? "The loose insulator is out of reach. Bring the bucket closer" : "It tightens insulators and bolts on transformers"; break;
     case goods::INSULATOR: s = Find(EMPTY, FAR_OFF).pole ? "The empty hole is out of reach. Bring the bucket closer" : "It goes in a hole of a pole's crossarm"; break;
     case goods::BAG: s = t.n ? "Hang it on a bucket and take them out up there" : "Fill it from a box of insulators"; break;
     case goods::BOX: s = "Fill the bag from it"; break;

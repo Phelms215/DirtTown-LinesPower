@@ -181,7 +181,8 @@ bool Empty(bool pressed, bool other, bool held) {
         double spot[3], place[3];
         if (!k || !game::Where(m, place) || std::hypot(place[0] - me[0], place[2] - me[2]) > 9 || !Read(m, *k, &l)) continue;
         const double d = steady::Nearest(l, from, spot);
-        if (d > best || game::Held(m)) continue;
+        if (d > best) continue;
+        if (game::Held(m)) { uint32_t c = 0; if (State(m, *k, &c) == FREE || !c) continue; }      // it is fixed where it is, but the chain may still come off
         double at[3];
         for (int n = 0; n < 3; n++) at[n] = l.at[n] + spot[0] * l.axis[0][n] + spot[1] * l.axis[1][n] + spot[2] * l.axis[2][n];
         if (d > .3 && work::Off(at) > 1.1) continue;
@@ -190,7 +191,7 @@ bool Empty(bool pressed, bool other, bool held) {
     if (!found) return false;
     uint32_t chain = 0;
     const int state = State(found, *what, &chain);
-    if (state != HANGS && best > steady::ARM) return false;
+    if (state != HANGS && best > steady::ARM && !game::Held(found)) return false;
     if (state == HANGS) {
         if (held && work::Ready()) { hold = steady::Take(load, from, yaw); holding = found; }
         Card(what->title, "It hangs from the hook", "Hold it steady and turn it");
@@ -198,7 +199,7 @@ bool Empty(bool pressed, bool other, bool held) {
     }
     if (state == CHAINED) {
         if (other && chain && game::ChainOff(site, chain)) { work::Changed(); return true; }
-        Card(what->title, "The chain is on. The truck can lift it now", nullptr, chain ? "Take the chain off" : nullptr);
+        Card(what->title, game::Held(found) ? "It is fixed. The chain is still on" : "The chain is on. The truck can lift it now", nullptr, chain ? "Take the chain off" : nullptr);
         return true;
     }
     if (const Hook h = Over(found, *what); h.truck) {

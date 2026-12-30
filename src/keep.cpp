@@ -1,16 +1,21 @@
 #include "keep.h"
 #include "base/store.h"
 #include "bucket.h"
+#include "cables.h"
 #include "fit.h"
 #include "host.h"
 #include "loads.h"
+#include "mains.h"
 #include "poles.h"
+#include "pots.h"
 #include "pulls.h"
 #include "reels.h"
 #include "tags.h"
 #include "trucks.h"
 #include "wires.h"
 #include "work.h"
+#include <algorithm>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -97,6 +102,9 @@ static Data Now() {
         if (s.burnt) t.Set("burnt", true);
         if (!s.Up()) { rope::Line l = s.loose; l.Release(); t.Set("first", s.first).Set("lies", l.Save()); }
     }
+    for (const pots::Pot& p : pots::All()) d.Add("transformer").Set("id", (double)p.id).Set("pole", (double)p.pole).Set("bolts", Array{ p.bolt[0], p.bolt[1] }).Set("joined", p.joined).Set("wire", p.wire);
+    for (const cables::Cable& c : cables::All()) d.Add("cable").Set("id", (double)c.id).Set("ends", Array{ (double)c.end[0].id, c.end[0].plug, (double)c.end[1].id, c.end[1].plug }).Set("metres", c.metres).Set("lies", c.line.Save());
+    for (const auto& [id, s] : mains::Keep()) if (tags::Of(id)) d.Add("switch").Set("id", (double)id).Set("on", s.on).Set("blown", s.blown).Set("burnt", s.burnt).Set("heat", std::round(s.heat * 100) / 100);
     for (const std::string& s : pulls::Keep()) d.Add("pull").Set("text", s);
     return d;
 }
@@ -150,6 +158,32 @@ static void Take(const Data& d) {
         spans.push_back(std::move(s));
     }
     wires::Open(std::move(spans));
+    const auto flags = [](const Table& t, const char* key, bool out[2]) {
+        const base::Value* v = t.Find(key);
+        const Array* a = v ? std::get_if<Array>(&v->v) : nullptr;
+        for (size_t i = 0; a && i < 2 && i < a->size(); i++) { const bool* b = std::get_if<bool>(&(*a)[i].v); out[i] = b && *b; }
+    };
+    std::vector<pots::Pot> hung_up;
+    for (const Table* t : d.All("transformer")) if (Id(*t) && Id(*t, "pole")) {
+        pots::Pot p;
+        p.id = Id(*t); p.pole = Id(*t, "pole"); p.joined = t->Flag("joined"); p.wire = (int)std::clamp(t->Number("wire"), 0., 2.);
+        flags(*t, "bolts", p.bolt);
+        if (p.bolt[0] || p.bolt[1]) hung_up.push_back(p);
+    }
+    pots::Open(hung_up);
+    std::vector<cables::Cable> cable;
+    for (const Table* t : d.All("cable")) {
+        cables::Cable c;
+        const auto e = t->Numbers("ends");
+        c.id = Id(*t); c.metres = std::clamp(t->Number("metres"), 0., 200.);
+        if (!c.id || e.size() != 4 || !(e[0] >= 1) || !c.line.Load(t->Text("lies"))) continue;
+        for (size_t i = 0; i < 2; i++) c.end[i] = { (uint32_t)std::max(0., e[i * 2]), (int)std::clamp(e[i * 2 + 1], 0., 3.) };
+        cable.push_back(std::move(c));
+    }
+    cables::Open(std::move(cable));
+    std::map<uint32_t, grid::Switch> switches;
+    for (const Table* t : d.All("switch")) if (Id(*t)) switches[Id(*t)] = { t->Flag("on"), t->Flag("blown"), t->Flag("burnt"), std::clamp(t->Number("heat"), 0., 9.) };
+    mains::Open(switches);
     std::vector<std::string> pulling;
     for (const Table* t : d.All("pull")) pulling.push_back(t->Text("text"));
     pulls::Open(pulling);

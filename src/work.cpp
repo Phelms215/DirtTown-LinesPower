@@ -1,7 +1,10 @@
 #include "work.h"
 #include "bucket.h"
+#include "cables.h"
 #include "fit.h"
 #include "loads.h"
+#include "mains.h"
+#include "pots.h"
 #include "pulls.h"
 #include "reels.h"
 #include "wires.h"
@@ -40,13 +43,13 @@ void Held(const goods::Thing& t, HandHeld* h) {
     last = ticks; held_kind = t.kind;
     const bool ready = Ready();
     if (!ready) h->work_pressed = h->work_held = 0;
-    if (smooth_pressed && ready && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
+    if (smooth_pressed && ready && (bucket::Aboard() || bucket::Near()) && !(t.kind == goods::DRILL && pots::Loosens())) { bucket::Climb(); return; }
     if (t.kind == goods::WIRE_END && wires::Holds()) { wires::Held(h); return; }
     if (t.kind == goods::GUIDE || t.kind == goods::GUIDE_OUT || t.kind == goods::GUIDE_END || t.kind == goods::WIRE_END) {
         if (!pulls::Held(t, h) && ticks - since > 90) goods::UseUp();      // a line that is not there any more
         return;
     }
-    if (fit::Held(t, h)) return;
+    if (cables::Held(t, h) || fit::Held(t, h)) return;
     if (t.kind == goods::CUTTERS && (wires::Cutters(h) || reels::Cutters(h))) return;
     if (bucket::Hangs(t, h->work_pressed != 0)) return;
     if (t.kind == goods::REMOTE) { bucket::Remote(h); return; }
@@ -67,7 +70,7 @@ void Tick() {
     if (bucket::Takes(pressed, other)) return;
     if (loads::Empty(pressed, other && !bucket::Near(), held)) { if (other && bucket::Near()) bucket::Climb(); return; }
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
-    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held)) return;
+    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed, held) || cables::Empty(held) || mains::Empty(pressed, held)) return;
     if (fit::Empty(pressed)) return;
     if (const trucks::Truck* t = bucket::Aboard()) Card(t->rig->crane ? "Bucket and crane truck" : "Bucket", t->boom.Bears() ? t->boom.Slow() ? "Its levers work slow and careful now" : "You work its levers from here" : "It has to stand on its legs before the boom moves", nullptr, "Climb out", bucket::Keys(*t).c_str());
     else if (bucket::Near()) Card("Bucket", "It is low enough", nullptr, "Climb in");

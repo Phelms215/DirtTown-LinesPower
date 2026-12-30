@@ -1,10 +1,13 @@
 // Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and what flows through all of it
 #include "bucket.h"
+#include "cables.h"
 #include "fit.h"
 #include "host.h"
 #include "keep.h"
 #include "loads.h"
+#include "mains.h"
 #include "poles.h"
+#include "pots.h"
 #include "pulls.h"
 #include "reels.h"
 #include "tags.h"
@@ -61,6 +64,7 @@ static void Tick(uintptr_t s) {
     Look();
     tags::Tick();
     poles::Tick();
+    pots::Tick();
     if (ticks < SETTLED) return;
     bucket::Tick();
     trucks::Tick();
@@ -68,6 +72,8 @@ static void Tick(uintptr_t s) {
     reels::Tick();
     pulls::Tick();
     wires::Tick();
+    cables::Tick();
+    mains::Tick();
     goods::Tick();
     work::Tick();
     keep::Tick(s);
@@ -81,6 +87,9 @@ static void Draw(uintptr_t s) {
     reels::Draw();
     pulls::Draw();
     wires::Draw();
+    pots::Draw();
+    cables::Draw();
+    mains::Draw();
 }
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {

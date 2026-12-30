@@ -43,6 +43,7 @@ static void ReadFigures() {
     if (!base::ReadFile(file, &text) || !base::ReadFigures(text, &figures, &why)) ml->Log(MOD, "lines_power_models/figures.toml could not be read. Unpack the mod again. %s", why.c_str());
 }
 const Point& At(const char* what, const char* name) { return figures.At(what, name); }
+const std::vector<Point>& Row(const char* what, const char* name) { static const std::vector<Point> none; const auto i = figures.rows.find(std::string(what) + "." + name); return i == figures.rows.end() ? none : i->second; }
 double Number(const char* what, const char* name, double otherwise) { return figures.Number(what, name, otherwise); }
 bool World(uintptr_t m, const Point& p, double out[3], machine::Part* part) {
     machine::Part b;
