@@ -147,6 +147,17 @@ int main() {
             if (t.least >= .1) printf("%s: %.2f %s\n", r.item, t.least, t.why);
         }
     }
+    for (const Rig& r : Rigs()) {   // something hangs over the bucket: it stops short of it, and comes down again
+        Truck t(r.item);
+        Wish w; w.legs = 1; t.Go(w, 4);
+        const auto up = [&](double to, double seconds) { for (int i = 0; i < seconds * 60; i++) { t.n.room = (to - t.n.lower) * .1; Wish x; x.lower = to > 0 ? w.lower : 0; t.Go(x, 1 / 60.); } };
+        w = {}; w.lower = 1; t.said = ""; up(18, 9);
+        CHECK(t.n.lower > 13 && t.n.lower < 17.6 && t.said == "You would bump into something: the boom stops");
+        const double at = t.n.lower; up(18, 3); CHECK(t.n.lower < at + .1);
+        w.lower = -1; up(18, 2); CHECK(t.n.lower < at - 3);
+        w.lower = 1; up(18, 9); CHECK(t.n.lower < 17.6);
+        w.lower = 1; up(60, 3); CHECK(t.n.lower > 19);             // it is gone
+    }
     for (const Rig& r : Rigs()) {   // the truck leans once one is up there: no longer, but one comes down, from the bucket too
         Truck t(r.item);
         Wish w; w.legs = 1; t.Go(w, 4);

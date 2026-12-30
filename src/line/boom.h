@@ -34,6 +34,7 @@ struct Read {                                                      // what the j
     double hangs = 0;                                              // degrees the auger is short of hanging straight down
     double off = 0;                                                // degrees the truck is off level
     double speed = 0;                                              // m/s it rolls
+    double room = 9;                                               // m of air between whoever stands in the bucket and the nearest thing that is not this truck
     double away = 0;                                               // m the bucket is from the middle of the turntable
     bool digging = false;                                          // the auger's tip is under the ground
     bool rests = false;                                            // the hook block lies on the ground
@@ -67,6 +68,7 @@ private:
     struct Drive { double at = 0, short_of = 0, asked = 0, backs = 0; int shut = 0, hit = 0; bool known = false; };      // short_of: how far it has stayed behind what was asked; shut: the way it does not go; hit: the way it went when it came up against something
     double Blocked(Drive& d, double at, double eased, double wants, double rate, double most, double dt, bool* hits);
     Drive turns, lifts, longer;
+    double had_room = 9; int no[5] = {};                           // the ways it does not go for now, so nobody in the bucket is squeezed: turn, lift, upper, length, bucket
     double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0, stand[LEGS] = {};      // how high its corners were when it was set up
     int still_leg[LEGS] = {}, bears = 0;
     bool set = false, stands[LEGS] = {}, out = false, homing = false, spins = false, open = false, slow = false, stowing = false, still = true, fresh = true;

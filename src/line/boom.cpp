@@ -8,6 +8,7 @@ constexpr double HANGS = 1.4;                                      // m the auge
 constexpr double BITES = .4;                                       // of the feed's own speed, in the ground
 constexpr double LOWEST = .85;                                     // m, the same on the low side of a slope
 constexpr double REACHED = .76;                                    // m a leg goes out for the driver. The rest is for when a foot sinks
+constexpr double HEAD = .15;                                       // m that stay free round the rider's head and shoulders
 constexpr double ROOM = 1;                                         // degrees over the least
 const std::vector<Rig>& Rigs() {
     static const Rows crane = { { .5, 0, 0 }, { 40, 0, 2 }, { 118, 0, -5 }, { 180, 0, 22 } },
@@ -214,6 +215,19 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     if (r.limit > 0 && n.away > r.limit) {
         if (o > 0 || l < 0) Say(a, "That is as far out as it may go. Higher up it reaches further");
         o = std::min(o, 0.); l = std::max(l, 0.);
+    }
+
+    // ---- nobody is squeezed: what brings the rider nearer to something stops short of it, and the way back stays free
+    {
+        double* const asks[5] = { &s, &l, &u, &o, &t };
+        double* const goes[5] = { &slew, &lower, &upper, &reach, &turn };
+        if (n.room > HEAD + .1) for (int& k : no) k = 0;
+        else if (n.room < HEAD && n.room < had_room - 5e-4) {
+            for (int i = 0; i < 5; i++) if (*goes[i] != 0) { no[i] = *goes[i] > 0 ? 1 : -1; *goes[i] = 0; }
+            quiet = 0; stowing = false;
+        }
+        had_room = n.room;
+        for (int i = 0; i < 5; i++) if (no[i] && *asks[i] * no[i] > 0) { *asks[i] = 0; Say(a, "You would bump into something: the boom stops"); }
     }
 
     // ---- eased, slower near the ends

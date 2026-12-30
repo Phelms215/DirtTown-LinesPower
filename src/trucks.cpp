@@ -2,6 +2,7 @@
 #include "bucket.h"
 #include "host.h"
 #include "loads.h"
+#include "line/room.h"
 #include "tags.h"
 #include "game/chain.h"
 #include "game/hold.h"
@@ -60,6 +61,37 @@ static double Nod(uintptr_t m, const char* body) {                 // degrees it
     machine::Part p;
     return machine::Body(m, body, &p) ? std::atan2(-p.forward[1], p.up[1]) * 180 / base::PI : 0;
 }
+// The air round the head of whoever stands in t's bucket
+struct Solid { std::string body; double at[3], half[3]; };
+static const std::vector<Solid>& Solids(const std::string& what) {
+    static std::map<std::string, std::vector<Solid>> known;
+    const auto [i, fresh_] = known.try_emplace(what);
+    if (fresh_) for (int k = 1;; k++) {
+        const Point &p = host::At(what.c_str(), Says("solid_%d", k).c_str()), &h = host::At(what.c_str(), Says("solid_%d_half", k).c_str());
+        if (!p.there || !h.there) break;
+        i->second.push_back({ p.body, { p.at[0], p.at[1], p.at[2] }, { h.at[0], h.at[1], h.at[2] } });
+    }
+    return i->second;
+}
+static double Room(const Truck& t) {
+    double least = 9;
+    if (bucket::Aboard() != &t) return least;
+    const double feet[3] = { me[0], me[1] - .95, me[2] };
+    for (const tags::Thing& o : tags::All()) {
+        if (o.m == t.m || o.item.size() < 4 || std::hypot(o.at[0] - me[0], o.at[2] - me[2]) > 24) continue;
+        machine::Part part;
+        const std::string* body = nullptr;
+        for (const Solid& s : Solids(o.item.substr(3))) {
+            if ((!body || *body != s.body) && !machine::Body(o.m, s.body.c_str(), &part)) continue;
+            body = &s.body;
+            room::Box b;
+            machine::Place(part, s.at, b.at);
+            for (int k = 0; k < 3; k++) { b.half[k] = s.half[k]; b.left[k] = part.left[k]; b.up[k] = part.up[k]; b.front[k] = part.forward[k]; }
+            least = std::min(least, room::Left(feet, b));
+        }
+    }
+    return least;
+}
 static void Read(Truck& t) {
     boom::Read& r = t.read;
     const boom::Rig& g = *t.rig;
@@ -69,7 +101,7 @@ static void Read(Truck& t) {
     for (int i = 0; i < g.reaches; i++) r.reach[i] = J(t, g.reaches == 1 ? "reach" : REACH[i]);
     if (g.crane) { r.hoist = J(t, "hoist"); r.swing = J(t, "auger_swing"); r.feed = J(t, "auger_feed"); r.claws = J(t, "claw_l"); r.hangs = 90 - Nod(t.m, "mast"); }
     r.nod = Nod(t.m, g.upper ? "basket" : "head");
-    r.speed = machine::Speed(t.m);
+    r.speed = machine::Speed(t.m); r.room = Room(t);
     r.over = r.rests = r.chained = r.under = false; r.away = 0;
     if (double p[3]; g.crane && World(t.m, host::At(t.figures, "hook"), p)) { const double y = game::Ground(site, p[0], p[2]); r.rests = std::isfinite(y) && p[1] < y + .12; game::Chain h; r.chained = game::ChainAt(site, p, .4, &h); r.under = r.chained && p[1] < h.other[1] - .2; }
     if (machine::Body(t.m, "chassis", &c)) {
@@ -102,9 +134,7 @@ static boom::Wish Cab(const Truck& t) {                            // what whoev
 static void Moves(const Truck& t) {
     const boom::Ask& a = t.ask;
     const boom::Rig& g = *t.rig;
-    static bool tracing = false;
-    if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
-    if (tracing && (std::fabs(a.slew) + std::fabs(a.lower) + std::fabs(a.upper) + std::fabs(a.reach[0]) > .02) && ticks % 20 == 0) ml->Log(MOD, "boom %u slew %.1f %+.2f lower %.1f %+.2f upper %.1f reach %.2f %+.2f leans %.1f", t.id, t.read.slew, a.slew, t.read.lower, a.lower, t.read.upper, t.read.reach[0], a.reach[0], t.read.off);
+    if (Traces() && (std::fabs(a.slew) + std::fabs(a.lower) + std::fabs(a.upper) + std::fabs(a.reach[0]) > .02) && ticks % 20 == 0) ml->Log(MOD, "boom %u slew %.1f %+.2f lower %.1f %+.2f upper %.1f reach %.2f %+.2f leans %.1f room %.2f", t.id, t.read.slew, a.slew, t.read.lower, a.lower, t.read.upper, t.read.reach[0], a.reach[0], t.read.off, t.read.room);
     const auto ram = [&](const char* name, double v) { machine::Ram(t.m, name, (float)v); };
     static const char* const LEG_RAMS[4] = { "leg_fl_ram", "leg_fr_ram", "leg_rl_ram", "leg_rr_ram" };
     static const char* const REACH_RAMS[4] = { "reach_a_ram", "reach_b_ram", "reach_c_ram", "reach_d_ram" };
