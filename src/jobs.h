@@ -16,10 +16,10 @@ struct Laying {                                                    // a piece th
     bool done = false;
     uintptr_t m = 0;
 };
-struct Down { double x = 0, z = 0; };                              // here a pole came down. A new one has to stand here
-void Open(std::vector<Laying> was, std::vector<Down> down);
+struct Place { double x = 0, z = 0, x2 = 0, z2 = 0; bool line = false; };      // of the last contract's site: here a pole has to stand, or a line has to run from here to there
+void Open(std::vector<Laying> was, std::vector<Place> places);
 const std::vector<Laying>& Keep();
-const std::vector<Down>& Downs();
+const std::vector<Place>& Places();
 int Lay(uintptr_t site, const char* contract, const EconomyPiece* pieces, int count, char* why, int n);
 void Tick();
 }

@@ -108,7 +108,7 @@ static Data Now() {
     for (const cables::Cable& c : cables::All()) d.Add("cable").Set("id", (double)c.id).Set("ends", Array{ (double)c.end[0].id, c.end[0].plug, (double)c.end[1].id, c.end[1].plug }).Set("metres", c.metres).Set("lies", c.line.Save());
     for (const auto& [id, s] : mains::Keep()) if (tags::Of(id)) d.Add("switch").Set("id", (double)id).Set("on", s.on).Set("blown", s.blown).Set("burnt", s.burnt).Set("heat", std::round(s.heat * 100) / 100);
     for (const std::string& s : pulls::Keep()) d.Add("pull").Set("text", s);
-    for (const jobs::Down& n : jobs::Downs()) d.Add("down").Set("at", Array{ n.x, n.z });
+    for (const jobs::Place& n : jobs::Places()) d.Add("place").Set("at", n.line ? Array{ n.x, n.z, n.x2, n.z2 } : Array{ n.x, n.z });
     for (const jobs::Laying& l : jobs::Keep()) d.Add("laying").Set("contract", l.contract).Set("type", l.type).Set("id", l.id).Set("ends", Array{ l.ends[0], l.ends[1] }).Set("at", Three(l.at)).Set("yaw", l.yaw)
         .Set("damaged", l.damaged).Set("off", l.off).Set("tag", (double)l.tag).Set("done", l.done);
     return d;
@@ -209,9 +209,9 @@ static void Take(const Data& d) {
         for (size_t i = 0; i < 2; i++) l.ends[i] = (int)e[i];
         laying.push_back(std::move(l));
     }
-    std::vector<jobs::Down> downs;
-    for (const Table* t : d.All("down")) if (const auto at = t->Numbers("at"); at.size() == 2) downs.push_back({ at[0], at[1] });
-    jobs::Open(std::move(laying), std::move(downs));
+    std::vector<jobs::Place> places;
+    for (const Table* t : d.All("place")) { const auto at = t->Numbers("at"); if (at.size() == 2) places.push_back({ at[0], at[1] }); else if (at.size() == 4) places.push_back({ at[0], at[1], at[2], at[3], true }); }
+    jobs::Open(std::move(laying), std::move(places));
     goods::Open();
     bucket::Open(rims);
     fit::Open(pins);

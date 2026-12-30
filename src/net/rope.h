@@ -62,6 +62,12 @@ struct Line {
     int Near(const V& p, double within, const std::vector<V>& shape) const { int at = -1; for (int i = 0; i < (int)shape.size(); i++) if (const double d = std::hypot(shape[(size_t)i].x - p.x, shape[(size_t)i].z - p.z); d < within && shape[(size_t)i].y > p.y - 2.2 && shape[(size_t)i].y < p.y + 1.4) { within = d; at = i; } return at; }
     bool Grab(int s, const V& at) { for (const Hold& h : holds) if (h.s == s) { s += s < Len() ? 1 : -1; } for (const Hold& h : holds) if (h.s == s || h.kind == HAND) return false; if (s < 0 || s > Len()) return false;
         holds.push_back({ s, HAND, 0, at }); std::sort(holds.begin(), holds.end(), [](const Hold& a, const Hold& b) { return a.s < b.s; }); if (Settle()) return true; Release(); return false; }
+    // Tied up high at its start and loose otherwise: its end lies no farther out than the line reaches down to. True: it had to come in.
+    bool Fall(const Ground& g) {
+        if (reel || holds.size() != 1 || holds[0].kind != TIED || holds[0].s != 0) return false; const V& a = holds[0].at; bool in = false;
+        for (int go = 0; go < 200 && Far(a, { n.back().x, g(n.back().x, n.back().z) + LIES, n.back().z }) * SPARE > Len() - .3; go++) { in = true; for (N& p : n) p = { a.x + (p.x - a.x) * .98, a.z + (p.z - a.z) * .98 }; }
+        return in;
+    }
     void Release() { std::erase_if(holds, [](const Hold& h) { return h.kind == HAND; }); }
     // What the hand has goes into a roller. The order along the line has to stay that of the holds.
     bool Hang(uint32_t id, const V& at) { Hold* h = Of(HAND, 0); if (!h || Of(ROLLER, id)) return false; const Hold was = *h; *h = { h->s, ROLLER, id, at }; if (Settle()) return true; for (Hold& k : holds) if (k.s == was.s) k = was; return false; }

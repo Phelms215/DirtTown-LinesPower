@@ -75,6 +75,7 @@ void Tick() {
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
     if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed, held) || cables::Empty(held) || mains::Empty(pressed, held)) return;
     if (fit::Empty(pressed)) return;
+    if (wires::Tells()) { if (other && bucket::Over()) bucket::Climb(); return; }
     if (other && bucket::Over()) bucket::Climb();                  // it says why not
     if (const trucks::Truck* t = bucket::Aboard()) Card(t->rig->crane ? "Bucket and crane truck" : "Bucket", t->boom.Bears() ? t->boom.Slow() ? "Its levers work slow and careful now" : "You work its levers from here" : "It has to stand on its legs before the boom moves", nullptr, "Climb out", bucket::Keys(*t).c_str());
     else if (bucket::Near()) Card("Bucket", "It is low enough", nullptr, "Climb in");

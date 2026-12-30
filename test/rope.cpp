@@ -44,5 +44,12 @@ int main() {
     CHECK(std::fabs(w.Point(w.To(1)).y - 12) < 1e-6 && w.Point(w.To(1) / 2).y < 11);
     // too fast: it jumps out at the first roller, and stays there until someone sets it right
     w.Begin(w.at, { 41, 41, 39, 24 }); for (int i = 0; i < 6000 && k != 3; i++) k = w.Draw(2. / 60, 1 / 60.); CHECK(k == 3 && w.stuck == 1 && w.front < w.To(1)); CHECK(w.Draw(.01, .02) == 0); CHECK(w.Pull(0) > 12); w.stuck = -1; CHECK(w.Draw(.01, .02) == 2);
+    // a wire tied up on one pole that fell with the other: its end lies where it reaches, and can be picked up and carried back up
+    { const Ground flat = [](double, double) { return 0.; }; Line f; for (int i = 0; i <= 22; i++) f.n.push_back({ 0, i * 20.9 / 22 }); f.most = 22; f.holds = { { 0, TIED, 15, { 0, 10.5, 0 } } };
+      Line was = f; CHECK(!was.Grab(22, { 0, 1, 20.9 }));
+      CHECK(f.Fall(flat)); CHECK(!f.Fall(flat)); CHECK(f.n.back().z > 18 && f.n.back().z < 20); CHECK(f.Shape(flat).back().y < .1);
+      CHECK(f.Grab(22, f.Shape(flat).back())); CHECK(!f.Fall(flat)); f.Of(HAND, 0)->at = { 0, 10.5, 20.9 }; CHECK(f.Settle());
+      f.Release(); CHECK(f.Fall(flat)); CHECK(f.Grab(22, f.Shape(flat).back()));       // let go of up there: it drops, and is there to be picked up again
+      Line low; for (int i = 0; i <= 10; i++) low.n.push_back({ 0, i * .9 }); low.holds = { { 0, TIED, 1, { 0, 1, 0 } } }; CHECK(!low.Fall(flat)); }
     return Done();
 }

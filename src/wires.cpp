@@ -161,7 +161,9 @@ void Add(uint32_t a, uint32_t b, double metres) {
     all.push_back(s);
     changes++;
 }
+constexpr double SLIPS = 1.5;                                      // m: coming down it draws that much through the ties beyond, so that a new pole need not stand to the centimetre where the old one was
 static void Loosen(Span& s, int end, const V& there, const V* other) {      // it comes off there. other: where it is tied yet
+    if (s.Up()) s.metres += SLIPS;
     s.tied[end] = false; changes++; s.moves = true;
     if (!other) {                                                  // it lies on the ground altogether, as it did or right under where it hung
         std::erase_if(s.loose.holds, [](const rope::Hold& h) { return h.kind == rope::TIED; });
@@ -213,7 +215,7 @@ void Tick() {
         if (without > 5) { without = 0; LetGo(); }
         s->moves = true;
     }
-    for (Span& s : all) if (!s.Up() && (s.moves || ticks % 120 == s.id % 120)) { s.shape = s.loose.Shape(High); s.moves = false; }
+    for (Span& s : all) if (!s.Up() && (s.moves || ticks % 120 == s.id % 120)) { s.loose.Fall(High); s.shape = s.loose.Shape(High); s.moves = false; }
         else if (s.Up() && ticks % 120 == s.id % 120) { V p[3], a, b; if (Pins(s.end[0], p, &a) && Pins(s.end[1], p, &b)) s.shape = { a, b }; }
 }
 
@@ -256,7 +258,7 @@ static uint32_t PoleHere(V* at) {                                  // whose wire
     double d = REACH;
     V p[3], m;
     for (const poles::Pole& k : poles::All()) if (std::hypot(k.at[0] - me[0], k.at[2] - me[2]) < 6 && Pins(k.id, p, &m)) for (const V& q : { p[0], p[1], p[2], m }) if (const double f = work::Far(&q.x); f < d) { d = f; best = k.id; *at = m; }
-    for (const tags::Thing& t : tags::All()) if (t.item == "lp_supply" && Pins(t.id, p, &m)) if (const double f = work::Far(&m.x); f < d + .6) { d = f; best = t.id; *at = m; }
+    for (const tags::Thing& t : tags::All()) if (t.item == "lp_supply" && Pins(t.id, p, &m)) if (const double f = work::Far(&m.x); f < d + 1) { d = f; best = t.id; *at = m; }
     return best;
 }
 bool Held(HandHeld* h) {
@@ -268,7 +270,7 @@ bool Held(HandHeld* h) {
     V at{};
     const uint32_t pole = PoleHere(&at), other = s->end[s->first];
     if (!pole || pole == other) {
-        Card("Power wire", Says("%.0f m of it, tied at the other end", s->metres), nullptr, bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr, bucket::Aboard() ? "Bring the bucket up to the crossarm it goes to" : "Take it up in a bucket to the pole it goes to");
+        Card("Power wire", Says("%.0f m of it, tied at the other end", s->metres), nullptr, bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr, bucket::Aboard() ? "Bring the bucket up to the crossarm it goes to" : "Take it to the supply, or up in a bucket to the pole it goes to");
         return true;
     }
     V p[3], there{};
@@ -276,8 +278,8 @@ bool Held(HandHeld* h) {
     if (Between(pole, other) && s->end[1 - s->first] != pole) { Card("Power wire", "There is a wire between these two already"); return true; }
     if (!Pins(other, p, &there)) return true;
     const double d = rope::Far(at, there);
-    if (d * 1.0005 > s->metres) { Card("Power wire", "It is too short to reach this pole"); return true; }
-    if (mains::Live(pole)) { Card("Power wire", "The line on this pole is live", nullptr, nullptr, "Switch the supply off first"); return true; }
+    if (d * 1.0005 > s->metres) { Card("Power wire", "It is too short to reach this pole", nullptr, nullptr, "Cut it at its other end, wind it up and draw a new one"); return true; }
+    if (mains::Live(pole)) { const poles::Pole* on = poles::Of(pole); Card("Power wire", on ? "The line on this pole is live" : "The supply is on", nullptr, nullptr, on ? "Switch the supply off first" : "Switch its breaker off first"); return true; }
     Card("Power wire", work::Share() > 0 ? Says("Tying the wires on, %.0f%%", work::Share() * 100) : "Beside its insulators", "Hold to tie on the three wires");
     if (!work::Takes(0x10000 + pole, 3, h->work_held != 0)) return true;
     s->end[1 - s->first] = pole; s->tied[1 - s->first] = true; s->loose = {};
@@ -308,6 +310,14 @@ bool Cutters(HandHeld* h) {
     if (work::Takes(0x20000 + best->id * 2 + (uint32_t)end, 1.2, h->work_held != 0)) { Cut(*best, end); ml->Toast("The wire is down on this side"); }
     return true;
 }
+bool Tells() {                                                     // one stands at a fallen wire, not at its end
+    for (const Span& s : all) {
+        if (s.Up() || s.shape.size() < 2 || !s.tied[s.first] || s.loose.Near(Of(me), NEAR_LINE, s.shape) < 0) continue;
+        Card("Power wire", Says("Its loose end lies %.0f m from here", std::max(2., rope::Flat(s.shape.back(), Of(me)))));
+        return true;
+    }
+    return false;
+}
 bool Empty(bool pressed, bool held) {
     for (size_t i = 0; i < all.size(); i++) {
         Span& s = all[i];
@@ -318,8 +328,8 @@ bool Empty(bool pressed, bool held) {
             if (rope::Flat(e, Of(me)) > NEAR_LINE + .4 || std::fabs(e.y - (me[1] - .9)) > 1.8) continue;
             Card("Power wire", "Its loose end lies here", "Pick it up", nullptr, "Take it back up to a pole, or cut it at its other end and wind it up");
             if (!pressed) return true;
-            good = Hands(s.loose);
-            if (!s.loose.Grab(s.loose.Len(), good)) { ml->Toast("It does not come along"); return true; }
+            good = Hands(s.loose);                                 // one takes it where it lies, then it comes along
+            if (!s.loose.Grab(s.loose.Len(), e)) { ml->Toast("It does not come along"); return true; }
             if (!goods::TakeUp({ goods::WIRE_END, 0 })) s.loose.Release(); else { mine = s.id; work::Changed(); }
             return true;
         }
@@ -327,7 +337,7 @@ bool Empty(bool pressed, bool held) {
         double at[3] = { me[0], me[1], me[2] };
         reels::Trailer* t = reels::Near(at, 12);
         Card("Power wire", work::Share() > 0 ? Says("Winding it up, %.0f%%", work::Share() * 100) : Says("%.0f m of it lie here", s.metres), "Hold to wind it up", nullptr, t && t->metres >= 0 ? "It goes on the reel of the trailer beside you" : "With a wire trailer beside you it would go back on its reel");
-        if (work::Takes(0x30000 + s.id, 2.5, held)) { if (t && t->metres >= 0) reels::Use(t->id, -s.metres); all.erase(all.begin() + (ptrdiff_t)i); changes++; }
+        if (work::Takes(0x30000 + s.id, 2.5, held)) { if (t && t->metres >= 0) reels::Use(t->id, -std::max(0., s.metres - SLIPS)); all.erase(all.begin() + (ptrdiff_t)i); changes++; }
         return true;
     }
     return false;

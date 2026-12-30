@@ -49,5 +49,6 @@ bool Held(HandHeld* h);                                            // a loose en
 bool Holds();
 void LetGo();
 bool Cutters(HandHeld* h);
+bool Tells();
 bool Empty(bool pressed, bool held);                               // empty hands. true: it has shown its card
 }

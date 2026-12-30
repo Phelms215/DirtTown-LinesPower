@@ -12,6 +12,7 @@
 #include "tags.h"
 #include "wires.h"
 #include "work.h"
+#include "net/joined.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -22,7 +23,7 @@ constexpr double DEEP = 1.9, POLE_MASS[3] = { 0, .175, 0 };        // m a pole s
 constexpr float KG = 450, DAMP = .35f;                             // as lp_pole.toml has them
 constexpr double SPAN = 80, SLACK = 1.006;                         // m from pole to pole at most; how much more wire than that hangs there
 static std::vector<Laying> laying;
-static std::vector<Down> downs;
+static std::vector<Place> places;
 static double said[6] = { -1, -1, -1, -1, -1, -1 };                // what Economy was told last
 static unsigned since = 0;                                         // when the last piece came right
 
@@ -31,9 +32,9 @@ static const Sort SORTS[] = { { "power.pole", "lp_pole" }, { "power.supply", "lp
     { "power.generator", "lp_generator" }, { "power.transformer", "lp_transformer" }, { "power.line", nullptr }, { "power.cable", nullptr } };
 static const Sort* Of(const std::string& type) { for (const Sort& s : SORTS) if (type == s.type) return &s; return nullptr; }
 
-void Open(std::vector<Laying> was, std::vector<Down> down) { laying = std::move(was); downs = std::move(down); since = 0; }
+void Open(std::vector<Laying> was, std::vector<Place> of) { laying = std::move(was); places = std::move(of); since = 0; }
 const std::vector<Laying>& Keep() { return laying; }
-const std::vector<Down>& Downs() { return downs; }
+const std::vector<Place>& Places() { return places; }
 
 // ---- the whole site is looked at first: either all of it can stand there, or nothing is put down
 int Lay(uintptr_t s, const char* contract, const EconomyPiece* pieces, int count, char* why, int n) {
@@ -64,6 +65,12 @@ int Lay(uintptr_t s, const char* contract, const EconomyPiece* pieces, int count
         for (int k = 0; k < p.note_count; k++) if (!strcmp(p.notes[k * 2], "on")) l.off = !strcmp(p.notes[k * 2 + 1], "no");
         more.push_back(l);
     }
+    places.clear();                                                // only one contract is under way on a map
+    for (const Laying& l : more) {
+        if (l.type == "power.pole") places.push_back({ l.at[0], l.at[2] });
+        const EconomyPiece *a = by(l.ends[0]), *b = by(l.ends[1]);
+        if (l.type == "power.line" && a && b) places.push_back({ a->at[0], a->at[2], b->at[0], b->at[2], true });
+    }
     for (Laying& l : more) {
         const Sort* sort = Of(l.type);
         if (!sort->item) continue;
@@ -72,7 +79,7 @@ int Lay(uintptr_t s, const char* contract, const EconomyPiece* pieces, int count
         double at[3] = { l.at[0], 0, l.at[2] }, high = -1e9;
         double lies = up ? l.yaw : pole ? l.yaw + 1.2 : l.yaw;     // one that came down lies across the line
         for (double e : { pole ? -5. : -.5, 0., pole ? 6. : .5 }) if (const double y = game::Ground(site, at[0] + std::sin(lies) * e, at[2] + std::cos(lies) * e); std::isfinite(y)) high = std::max(high, y);
-        if (pole && l.damaged) { at[0] += std::sin(lies) * 5.6; at[2] += std::cos(lies) * 5.6; downs.push_back({ l.at[0], l.at[2] }); }
+        if (pole && l.damaged) { at[0] += std::sin(lies) * 5.6; at[2] += std::cos(lies) * 5.6; }
         at[1] = high + (up || hangs ? 3 : .08);                    // what is set right in the air is awake then
         if (!game::Make(site, sort->item, at, lies, &l.m)) { ml->Log(MOD, "contract %s: %s %d could not be put on the map", contract, l.type.c_str(), l.id); l.done = true; continue; }
         company::Paid(l.m);
@@ -143,9 +150,15 @@ static bool Right(Laying& l) {                                     // true: it i
     return true;
 }
 static void Measure() {
-    std::erase_if(downs, [](const Down& d) { const poles::Pole* p = poles::Near(d.x, d.z, 5); return p && p->state.firm && fit::Ready(p->id); });
-    int broken = (int)downs.size();
-    for (const wires::Span& s : wires::All()) broken += !s.Up();
+    int broken = 0;                                                // of what the contract brought. What else is down on this map is not its business
+    if (!places.empty()) {
+        std::vector<joined::Post> posts;
+        std::vector<joined::Link> links;
+        const auto post = [&](uint32_t id) { wires::V p[3], m{}; if (std::none_of(posts.begin(), posts.end(), [&](const joined::Post& k) { return k.id == id; }) && wires::Ready(id) && wires::Pins(id, p, &m)) posts.push_back({ id, m.x, m.z }); };
+        for (const poles::Pole& p : poles::All()) post(p.id);
+        for (const wires::Span& s : wires::All()) if (s.Up()) { post(s.end[0]); post(s.end[1]); links.push_back({ s.end[0], s.end[1] }); }
+        for (const Place& p : places) broken += !(p.line ? joined::Runs(posts, links, p.x, p.z, p.x2, p.z2) : joined::Stands(posts, p.x, p.z));
+    }
     const mains::Counts& c = mains::Now();
     const double have[] = { (double)c.poles, c.line_m, (double)c.transformers, (double)c.powered, c.kw, (double)broken };
     const bool fresh = ticks < 400;
