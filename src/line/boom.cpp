@@ -225,7 +225,10 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     if (a.slew != slew) slew = 0;
     if (a.lower != lower) lower = 0;
     if (long_ != reach) reach = 0;
-    if (side || high) { quiet = 0; stowing = false; Say(a, side ? "The boom is up against something" : "The boom does not get any further: something is in the way, or it is too heavy"); }
+    if (side || high) { quiet = 0; stowing = false; }
+    const auto held = [](const Drive& d, double wants) { return d.shut * wants > 0; };      // still the same way: it is said again now and then
+    if (side || held(turns, s)) Say(a, "The boom is up against something");
+    else if (high || held(lifts, l) || held(longer, o)) Say(a, "The boom does not get any further: something is in the way, or it is too heavy");
     a.upper = upper; a.hoist = hoist; a.feed = feed; a.turn = turn; a.winch = winch;
     const double mean = Sum(n) / r.reaches;                        // all of its pieces go out alike
     for (int i = 0; i < r.reaches; i++) a.reach[i] = std::clamp(long_ + (mean - n.reach[i]) * 2, -1., 1.);

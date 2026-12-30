@@ -155,7 +155,9 @@ int main() {
         t.lag = .85; t.said = ""; w = {}; w.slew = -1; t.Go(w, 4); is("a slow drive is not taken for a pole", t.said.empty() && t.n.slew < -10);
         t.lag = 1; t.wall = std::min(t.n.slew + 15, -8.); w.slew = 1; t.said = ""; t.Go(w, 30 / r.slew_rate + 2);
         is("stops at a pole", t.said == "The boom is up against something" && t.asks == 0 && t.n.slew < t.wall - .1 && t.n.slew > t.wall - 4);
-        t.said = ""; t.Go(w, 5); is("stays stopped", t.said.empty() && t.asks == 0);
+        t.said = ""; const double stood = t.n.slew; t.Go(w, 5); is("stays stopped", t.asks == 0 && std::fabs(t.n.slew - stood) < .5);
+        is("and says why again while the lever is held", t.said == "The boom is up against something");
+        t.Go({}, 3); t.said = ""; t.Go({}, 5); is("but not once it is let go", t.said.empty());
         t.Go({}, .2); w.slew = -1; t.Go(w, 2); is("goes back the other way", t.n.slew < t.wall - 5);
         w = {}; w.stow = true; t.said = ""; for (int i = 0; i < 300 && t.said != "The boom is up against something"; i++) { t.Go(w, 1); w.stow = false; } t.Go({}, 1); is("stowing gives up at it", t.said == "The boom is up against something" && t.asks == 0 && t.n.slew < t.wall - .5);
         t.wall = 180; t.n.lower = std::min(t.n.lower, 60.); t.roof = t.n.lower + 3; if (r.upper) { t.n.upper = 80; t.n.nod = 0; } w = {}; w.lower = 1; t.said = ""; t.Go(w, 4); is("stops under something", t.said.rfind("The boom does not get any further", 0) == 0 && t.lifts == 0);
