@@ -9,7 +9,7 @@ using namespace boom;
 constexpr double DT = 1 / 60.;
 
 struct Truck {                                                     // rams that do as they are asked
-    const Rig& r; Read n; Boom b; std::string said; double ground[LEGS] = { .4, .4, .4, .4 }; double sink[LEGS] = {}; bool bad = false; double least = 0; const char* why = "";
+    const Rig& r; Read n; Boom b; std::string said; double ground[LEGS] = { .4, .4, .4, .4 }; double sink[LEGS] = {}; bool bad = false; double least = 0; const char* why = ""; double wall = 180, roof = 99, lag = 1, asks = 0, lifts = 0;
     Truck(const char* item) : r(*RigOf(item)) {}
     void Go(Wish w, double seconds) {
         for (int i = 0; i < seconds * 60; i++) {
@@ -18,7 +18,7 @@ struct Truck {                                                     // rams that 
             w.fine = w.stow = w.auger = w.spin = w.claws = false;
             const auto move = [&](double& at, double ask, double rate, double lo, double hi) { bad |= !(std::fabs(ask) <= 1); at = std::clamp(at + ask * rate * DT, lo, hi); };
             for (int k = 0; k < LEGS; k++) { move(n.leg[k], a.legs[k], .3, 0, ground[k]); n.corner[k] = 1 + n.leg[k] * .937 - sink[k]; }
-            move(n.slew, a.slew, r.slew_rate, -175, 175); move(n.lower, a.lower, r.lower_rate, -8, 85);
+            move(n.slew, a.slew * lag, r.slew_rate, -175, std::min(175., wall)); move(n.lower, a.lower * lag, r.lower_rate, -8, std::min(85., roof)); asks = a.slew; lifts = a.lower;
             const double u = n.upper, l = n.lower;
             if (r.upper) move(n.upper, a.upper, r.upper_rate, 0, 170);
             for (int k = 0; k < r.reaches; k++) move(n.reach[k], a.reach[k], r.reach_rate, 0, r.reach);
@@ -125,6 +125,20 @@ int main() {
             Check((std::string(r.item) + " never through itself").c_str(), t.least < .1 && !t.bad);
             if (t.least >= .1) printf("%s: %.2f %s\n", r.item, t.least, t.why);
         }
+    }
+    for (const Rig& r : Rigs()) {   // up against a pole: it stops, backs off, and does not go that way until the lever was let go. No stowing through it either
+        Truck t(r.item);
+        const auto is = [&](const char* what, bool ok) { Check((std::string(r.item) + " " + what).c_str(), ok); };
+        Wish w; w.legs = 1; t.Go(w, 4);
+        w = {}; w.lower = 1; t.Go(w, 40 / r.lower_rate);
+        t.lag = .85; t.said = ""; w = {}; w.slew = -1; t.Go(w, 4); is("a slow drive is not taken for a pole", t.said.empty() && t.n.slew < -10);
+        t.lag = 1; t.wall = std::min(t.n.slew + 15, -8.); w.slew = 1; t.said = ""; t.Go(w, 30 / r.slew_rate + 2);
+        is("stops at a pole", t.said == "The boom is up against something" && t.asks == 0 && t.n.slew < t.wall - .1 && t.n.slew > t.wall - 4);
+        t.said = ""; t.Go(w, 5); is("stays stopped", t.said.empty() && t.asks == 0);
+        t.Go({}, .2); w.slew = -1; t.Go(w, 2); is("goes back the other way", t.n.slew < t.wall - 5);
+        w = {}; w.stow = true; t.said = ""; for (int i = 0; i < 300 && t.said != "The boom is up against something"; i++) { t.Go(w, 1); w.stow = false; } t.Go({}, 1); is("stowing gives up at it", t.said == "The boom is up against something" && t.asks == 0 && t.n.slew < t.wall - .5);
+        t.wall = 180; t.n.lower = std::min(t.n.lower, 60.); t.roof = t.n.lower + 3; if (r.upper) { t.n.upper = 80; t.n.nod = 0; } w = {}; w.lower = 1; t.said = ""; t.Go(w, 4); is("stops under something", t.said.rfind("The boom does not get any further", 0) == 0 && t.lifts == 0);
+        t.roof = 99; t.Go({}, .2); w = {}; w.stow = true; t.Go(w, 200); is("and stows once it is clear", t.b.Stowed(r, t.n));
     }
     {   // the limits are those the models were made with
         std::string text, why; base::Data d;

@@ -49,6 +49,24 @@ bool Boom::Stowed(const Rig& r, const Read& n) const {
     return std::fabs(n.slew) < 1.5 && std::fabs(n.lower) < 1.2 && (!r.upper || n.upper < 1.5) && Sum(n) < .08 && (!r.crane || (n.hoist < .15 && n.swing < 2 && n.feed < .06)) && (!r.turn || std::fabs(n.turn) < 2);
 }
 
+// A boom that comes up against something stops. Pushing on would lift the truck off its legs. It backs off a little and does not go that way
+// again until the lever has been let go. Gives back what is asked of the drive this tick
+double Boom::Blocked(Drive& d, double at, double eased, double wants, double rate, double most, double dt, bool* hits) {
+    const double went = d.known ? at - d.at : 0;
+    d.at = at; d.known = true;
+    d.short_of += d.asked * rate * dt - went;
+    d.short_of -= d.short_of * std::min(1., dt / .5);              // a drive that only starts late is forgiven
+    if (wants == 0 || wants * d.shut < 0) d.shut = 0;
+    if (d.asked == 0) d.short_of = 0;
+    else if (std::fabs(d.short_of) > most && d.short_of * d.asked > 0 && d.backs <= 0) {
+        d.shut = d.hit = d.asked > 0 ? 1 : -1; d.short_of = 0; d.backs = .5; *hits = true;
+    }
+    double out = eased;
+    if (d.backs > 0) { d.backs -= dt; d.short_of = 0; out = -d.hit * .25; }
+    else if (d.shut && out * d.shut > 0) out = 0;
+    return d.asked = out;
+}
+
 Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     Ask a;
     quiet -= dt;
@@ -195,9 +213,16 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     u = Near(u, n.upper, 0, 168, 12); o = Near(o, Sum(n), 0, r.reach * r.reaches, .8); h = Near(h, n.hoist, 0, 19.4, .6); f = Near(f, n.feed, 0, 2.8, .25);
     Ease(slew, s, .9, dt); Ease(lower, l, .9, dt); Ease(upper, u, .9, dt); Ease(reach, o, 1, dt); Ease(hoist, h, 1.6, dt); Ease(feed, f, 2.5, dt); Ease(turn, t, 1.5, dt);
     Ease(winch, r.crane ? w.winch : 0, .5, dt);
-    a.slew = slew; a.lower = lower; a.upper = upper; a.hoist = hoist; a.feed = feed; a.turn = turn; a.winch = winch;
+    bool side = false, high = false;
+    a.slew = Blocked(turns, n.slew, slew, s, r.slew_rate, r.slew_rate * .22, dt, &side); a.lower = Blocked(lifts, n.lower, lower, l, r.lower_rate, r.lower_rate * .3, dt, &high);
+    const double long_ = Blocked(longer, Sum(n) / r.reaches, reach, o, r.reach_rate, r.reach_rate * .3, dt, &high);
+    if (a.slew != slew) slew = 0;
+    if (a.lower != lower) lower = 0;
+    if (long_ != reach) reach = 0;
+    if (side || high) { quiet = 0; stowing = false; Say(a, side ? "The boom is up against something" : "The boom does not get any further: something is in the way, or it is too heavy"); }
+    a.upper = upper; a.hoist = hoist; a.feed = feed; a.turn = turn; a.winch = winch;
     const double mean = Sum(n) / r.reaches;                        // all of its pieces go out alike
-    for (int i = 0; i < r.reaches; i++) a.reach[i] = std::clamp(reach + (mean - n.reach[i]) * 2, -1., 1.);
+    for (int i = 0; i < r.reaches; i++) a.reach[i] = std::clamp(long_ + (mean - n.reach[i]) * 2, -1., 1.);
     a.level = std::clamp(-n.nod * .12, -1., 1.);
     if (r.crane) {
         a.swing = out && !homing ? std::clamp(n.hangs * .09, -1., 1.) : out ? 0 : n.swing > .1 ? std::clamp(-n.swing * .09, -1., -.05) : 0;

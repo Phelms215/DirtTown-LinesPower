@@ -48,7 +48,7 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 | leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
 | leg_rl | leg | slides | (1.28, 0.47, -4.75) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
 | leg_rr | leg | slides | (-1.28, 0.47, -4.75) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
-| slew | turns the boom | turns | (0, 1.8, -0.7) | (0, 1, 0) | -175 to 175 | 16 deg/s | 180000 |
+| slew | turns the boom | turns | (0, 1.8, -0.7) | (0, 1, 0) | -175 to 175 | 16 deg/s | 90000 |
 | lower | first boom up | turns | (0, 3.15, -0.7) | (1, 0, 0) | 0 to 85 | 11 deg/s | 380000 |
 | upper | second boom up | turns | (0, 3.15, -5.4) | (-1, 0, 0) | 0 to 170 | 15 deg/s | 200000 |
 | reach | boom longer | slides | (0.5, 3.15, -0.6) | (0, 0, 1) | 0 to 3 m | 0.65 m/s | 46000 |
@@ -144,7 +144,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
-| slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 700000 |
+| slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 240000 |
 | lower | first boom up | turns | (0, 3.3, 0.2) | (1, 0, 0) | -5 to 72 | 6 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
 | reach_b | second section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
@@ -266,7 +266,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
-| slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 700000 |
+| slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 240000 |
 | lower | first boom up | turns | (0, 3.3, 0.2) | (1, 0, 0) | -5 to 72 | 6 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
 | reach_b | second section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
@@ -362,7 +362,7 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 | leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
-| slew | turns the boom | turns | (0, 1.8, -4.2) | (0, 1, 0) | -175 to 175 | 5 deg/s | 700000 |
+| slew | turns the boom | turns | (0, 1.8, -4.2) | (0, 1, 0) | -175 to 175 | 5 deg/s | 260000 |
 | lower | first boom up | turns | (0, 4.1, -5) | (-1, 0, 0) | 0 to 80 | 4 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 4.1, 5.05) | (0, 0, 1) | 0 to 6.6 m | 0.35 m/s | 90000 |
 | reach_b | second section out | slides | (0, 4.1, 5.05) | (0, 0, 1) | 0 to 6.6 m | 0.35 m/s | 90000 |

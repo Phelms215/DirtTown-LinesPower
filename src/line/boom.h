@@ -60,6 +60,9 @@ private:
     double Ease(double& has, double wants, double up, double dt);
     void Say(Ask& a, const char* what);
     double slew = 0, lower = 0, upper = 0, reach = 0, hoist = 0, feed = 0, turn = 0, winch = 0;      // what is asked just now, eased
+    struct Drive { double at = 0, short_of = 0, asked = 0, backs = 0; int shut = 0, hit = 0; bool known = false; };      // short_of: how far it has stayed behind what was asked; shut: the way it does not go; hit: the way it went when it came up against something
+    double Blocked(Drive& d, double at, double eased, double wants, double rate, double most, double dt, bool* hits);
+    Drive turns, lifts, longer;
     double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0, stand[LEGS] = {};      // how high its corners were when it was set up
     int still_leg[LEGS] = {}, bears = 0;
     bool set = false, stands[LEGS] = {}, out = false, homing = false, spins = false, open = false, slow = false, stowing = false, still = true, fresh = true;
