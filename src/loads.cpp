@@ -18,15 +18,16 @@
 using namespace host;
 namespace loads {
 struct Kind { const char *item, *title; double kg, mass[3], from[3], to[3]; std::initializer_list<const double*> eyes; };      // as the items' files have them; the box it fills
-static const double POLE[][3] = { { 0, .347, 4 }, { 0, .363, 0 }, { 0, .383, -4.6 } }, REEL[] = { 0, 2.02, 0 }, POT[] = { 0, 1.42, 0 },
+static const double POLE[][3] = {                                  // its three rings, then the same places at its other sides, where a chain goes round it
+    { 0, .347, 4 }, { 0, .363, 0 }, { 0, .383, -4.6 }, { .182, .165, 4 }, { .198, .165, 0 }, { .218, .165, -4.6 },
+    { -.182, .165, 4 }, { -.198, .165, 0 }, { -.218, .165, -4.6 }, { 0, -.017, 4 }, { 0, -.033, 0 }, { 0, -.053, -4.6 } }, REEL[] = { 0, 2.02, 0 }, POT[] = { 0, 1.42, 0 },
     SUPPLY[] = { 1.2, 2.1, 0 }, GENERATOR[] = { 0, 1.46, .62 };
 // The bundle lies on any of its sides, and the game puts a chain only on what one sees from where one stands. So it has places all round it, three along it
-constexpr double WRAPS[] = { 0, 1.2, -1.2 };                      // the chain round it is drawn there
 static const double BUNDLE[][3] = {
     { 0, .939, 0 }, { 0, .939, 1.2 }, { 0, .939, -1.2 }, { .574, .5345, 0 }, { .574, .5345, 1.2 }, { .574, .5345, -1.2 },
     { -.574, .5345, 0 }, { -.574, .5345, 1.2 }, { -.574, .5345, -1.2 }, { 0, .13, 0 }, { 0, .13, 1.2 }, { 0, .13, -1.2 } };
 static const Kind KINDS[] = {
-    { "lp_pole", "Wood pole", 450, { 0, .175, 0 }, { -.15, .02, -5.2 }, { .15, .33, 6.8 }, { POLE[0], POLE[1], POLE[2] } },
+    { "lp_pole", "Wood pole", 450, { 0, .175, 0 }, { -.15, .02, -5.2 }, { .15, .33, 6.8 }, { POLE[0], POLE[1], POLE[2], POLE[3], POLE[4], POLE[5], POLE[6], POLE[7], POLE[8], POLE[9], POLE[10], POLE[11] } },
     { "lp_big_reel", "Big reel", 640, { 0, 1.02, 0 }, { -.62, .02, -.95 }, { .62, 2, .95 }, { REEL } },
     { "lp_transformer", "Transformer", 250, { 0, .47, 0 }, { -.3, 0, -.3 }, { .3, 1.2, .3 }, { POT } },
     { "lp_pole_bundle", "Bundle of poles", 2740, { 0, .5345, 0 }, { -.5, .2, -5.9 }, { .5, .86, 5.9 }, { BUNDLE[0], BUNDLE[1], BUNDLE[2], BUNDLE[3], BUNDLE[4], BUNDLE[5], BUNDLE[6], BUNDLE[7], BUNDLE[8], BUNDLE[9], BUNDLE[10], BUNDLE[11] } },
@@ -67,20 +68,21 @@ static void Weigh() {
     }
     pulls = std::move(now);
 }
-enum { FREE, CHAINED, HANGS };
+enum { FREE, TIED, CHAINED, HANGS };                               // TIED: a chain is on it, but its other end is on none of our hooks
 static bool Reach(const double at[3]) { return std::hypot(at[0] - me[0], at[1] - me[1] - .3, at[2] - me[2]) < REACH; }
 static int State(uintptr_t m, const Kind& k, uint32_t* chain) {      // chain: 0 when its eye is too far off
     machine::Part b;
     if (!machine::Body(m, "thing", &b)) return FREE;
+    int is = FREE;
     for (const double* e : k.eyes) {
         double at[3];
         game::Chain c;
         machine::Place(b, e, at);
         if (!game::ChainAt(site, at, .3, &c)) continue;
-        *chain = Reach(at) ? c.id : 0;
-        return Pull(c.id) > .3 * k.kg * 9.81 ? HANGS : CHAINED;
+        const int one = !pulls.count(c.id) ? TIED : Pull(c.id) > .3 * k.kg * 9.81 ? HANGS : CHAINED;
+        if (one > is) { is = one; *chain = Reach(at) ? c.id : 0; }
     }
-    return FREE;
+    return is;
 }
 static bool AtEye(uintptr_t m, const Kind& k) {                    // one looks right at one of its eyes, and it is at hand
     machine::Part b;
@@ -110,12 +112,23 @@ static Hook Over(uintptr_t m, const Kind& k) {                     // the hook t
     return h;
 }
 static const Kind* KindOf(uintptr_t m) { for (const Kind& k : KINDS) if (machine::Is(m, k.item)) return &k; return nullptr; }
+void Chains(uintptr_t m, std::vector<uint32_t>* all) {
+    const Kind* k = KindOf(m);
+    machine::Part b;
+    if (!k || !machine::Body(m, "thing", &b)) return;
+    for (const double* e : k->eyes) {
+        double at[3];
+        game::Chain c;
+        machine::Place(b, e, at);
+        if (game::ChainAt(site, at, .15, &c) && std::find(all->begin(), all->end(), c.id) == all->end()) all->push_back(c.id);
+    }
+}
 
 static int Eye(const trucks::Truck& t) { return (int)Number(t.figures, "hook_number", -1); }
 static std::vector<Slung> waits;                                   // hung there when the game was saved
 static unsigned tries;
-static int line = -1, links = -1;                                  // the models of a rope in the hands and of a chain round a bundle
-void Hang(const std::vector<Slung>& was) { waits = was; tries = 0; line = Model("lp_guide_line.mesh"); links = Model("lp_bundle_chain.mesh"); }
+static int line = -1, round_bundle = -1, round_pole = -1;          // the models of a rope in the hands and of the chains
+void Hang(const std::vector<Slung>& was) { waits = was; tries = 0; line = Model("lp_guide_line.mesh"); round_bundle = Model("lp_bundle_chain.mesh"); round_pole = Model("lp_pole_chain.mesh"); }
 std::vector<Slung> Keep() {
     if (!waits.empty()) return waits;
     std::vector<Slung> all;
@@ -179,25 +192,32 @@ void Wait() {                                                      // it hung th
             game::Lay(site, g->m, l.mass, (float)k->kg, DAMP, w.lies);      // where it is right already it is left alone: it may touch the truck
     }
 }
-static std::vector<Pose> wraps;                                    // chains round bundles, whoever put them on
+struct Wrap { int model; Pose at; };
+static std::vector<Wrap> wraps;                                    // chains round poles and bundles, whoever put them on
 static void Wraps() {
     wraps.clear();
     for (size_t i = 0; i < game::Machines(site); i++) {
         const uintptr_t m = game::Machine(site, i);
+        const Kind* k = m ? KindOf(m) : nullptr;
         machine::Part b;
-        if (!m || !machine::Is(m, "lp_pole_bundle") || !machine::Body(m, "thing", &b) || std::hypot(b.at[0] - me[0], b.at[2] - me[2]) > 150) continue;
-        for (const double z : WRAPS) for (const double* e : KindOf(m)->eyes) {
+        const bool pole = k == KINDS;
+        if (!k || (!pole && k->eyes.size() < 12) || !machine::Body(m, "thing", &b) || std::hypot(b.at[0] - me[0], b.at[2] - me[2]) > 150) continue;
+        bool there[3] = {};                                        // three places along it, each with four sides
+        int n = 0;
+        for (const double* e : k->eyes) {
+            const int place = n % 3, side = n++ / 3;
             double at[3];
             game::Chain c;
             machine::Place(b, e, at);
-            if (e[2] != z || !game::ChainAt(site, at, .15, &c)) continue;
-            Pose w{};
-            const double mid[3] = { 0, 0, z };
+            if (there[place] || (pole && !side) || !game::ChainAt(site, at, pole ? .1 : .15, &c)) continue;      // on a pole's own ring it needs none round it
+            there[place] = true;
+            const double mid[3] = { 0, pole ? POLE[3][1] : 0, e[2] };
+            const float wide = pole ? (float)((std::fabs(POLE[3 + place][0]) - .029) / (POLE[4][0] - .029)) : 1;      // a pole tapers
+            Wrap w{ pole ? round_pole : round_bundle, {} };
             machine::Place(b, mid, at);
-            for (int k = 0; k < 3; k++) { w.x[k] = b.left[k]; w.y[k] = b.up[k]; w.z[k] = b.forward[k]; w.at[k] = at[k]; }
-            w.at[3] = at[2];
+            for (int a = 0; a < 3; a++) { w.at.x[a] = b.left[a] * wide; w.at.y[a] = b.up[a] * wide; w.at.z[a] = b.forward[a]; w.at.at[a] = at[a]; }
+            w.at.at[3] = at[2];
             wraps.push_back(w);
-            break;
         }
     }
 }
@@ -248,7 +268,7 @@ void Guide(uintptr_t m, const double to[3], double along) {
 }
 
 void Draw() {
-    for (const Pose& w : wraps) game::Draw(site, links, w);
+    for (const Wrap& w : wraps) game::Draw(site, w.model, w.at);
     // out of arm's reach a load is held by a rope
     if (!hold.on || !holding) return;
     const double fists[3] = { me[0] + ahead[0] * .32, me[1] + .02, me[2] + ahead[1] * .32 };
@@ -307,6 +327,11 @@ static bool Hands(bool pressed, bool other, bool held) {
         if (held && work::Ready()) { hold = steady::Take(load, from, yaw, steady::TAG); holding = found; }
         const std::string way = what == KINDS ? poles::Way(found) : "";
         Card(what->title, "It hangs from the hook", "Hold it steady and turn it", nullptr, way.empty() ? nullptr : way.c_str());
+        return true;
+    }
+    if (state == TIED) {
+        if (other && chain && game::ChainOff(site, chain)) { work::Changed(); return true; }
+        Card(what->title, "A chain is on it", nullptr, chain ? "Take the chain off" : nullptr, game::Held(found) ? nullptr : "Put the chain's other end on the crane's hook to lift it");
         return true;
     }
     if (state == CHAINED) {

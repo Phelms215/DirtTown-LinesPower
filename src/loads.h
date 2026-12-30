@@ -16,6 +16,7 @@ double Pull(uint32_t chain);                                       // N, of a ch
 double DrawsOn(uintptr_t m);                                       // N, while whoever works that boom lifts. Else 0: a boom springs back a little against what the dirt has just gripped
 double PullOn(uintptr_t m);                                        // N, of whichever is on this one
 void Open();
+void Chains(uintptr_t m, std::vector<uint32_t>* all);               // those that are on it
 bool Holding();                                                    // the hands are on one
 bool Empty(bool pressed, bool other, bool held);                   // with empty hands. True: there is one, and it has shown its card
 }

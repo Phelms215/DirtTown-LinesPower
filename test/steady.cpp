@@ -58,5 +58,12 @@ int main() {
         rate += (8 * p[0].force[2] - 17600 * (lean - .0625)) / 5400 / 60; lean += rate / 60; if (i > 600) fast = fast || std::fabs(rate) > .003; }
       Check("stands plumb", all && std::fabs(lean) < .018 && !fast && most <= 300.001); }
     { Load l{ .axis = { { 1, 0, 0 }, { 0, -.5, .87 }, { 0, .87, .5 } }, .half = { .15, .15, 6 }, .kg = 450 }; Push p[2]; Check("leans too much for that", !Plumb(l, p)); }
+    // a bundle over its trailer
+    { const auto over = [](double x, double y, double z, double degrees) { const double off[3] = { x, y, z }; return Over(off, std::cos(degrees / 57.29578)); };
+      Check("goes onto the trailer", over(.9, 1, -1.5, 30) == ONTO && over(-.9, .1, 1.5, 200) == ONTO && over(0, .6, 0, 0) == ONTO);
+      Check("across the trailer", over(0, 1, 0, 90) == ACROSS && over(0, 0, 0, 90) == ACROSS);
+      Check("lies on the trailer", over(.02, .01, 0, 180) == LIES && over(.3, 0, -.4, 5) == LIES);
+      Check("beside it on the ground, or away", over(1.2, -.9, 0, 0) == CLEAR && over(3, .5, 0, 0) == CLEAR && over(0, 3, 0, 0) == CLEAR);
+      int was = LIES; bool back = false; for (double y = 0; y < 3; y += .01) { const int is = over(0, y, 0, 180); back = back || is > was; was = is; } Check("lifted off, it passes each once", !back && was == CLEAR); }
     return Done();
 }

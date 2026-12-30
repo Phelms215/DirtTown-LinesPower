@@ -3,6 +3,8 @@
 ## Not yet
 - [ ] Cherry picker: legs, boom, both limits, work from its bucket
 - [ ] A tow chain round a bundle: standing up and tipped on its side, from both sides, then on the crane's hook. The chain is drawn round it, and gone when it is taken off
+- [ ] A bundle brought over the pole trailer goes onto it by itself and its chains come off, from either side, turned either way. Across it: it says so. It stays there on the road. Chained again it can be lifted off, and goes on again after
+- [ ] A tow chain round a single pole, from any side. The card is right while its other end is still in the hand
 - [ ] Pole trailer with a bundle: straps cut, a pole taken off with the crane, and with the claws
 - [ ] The other trailers on the road: wire trailer, generator trailer
 - [ ] A big reel onto the wire trailer

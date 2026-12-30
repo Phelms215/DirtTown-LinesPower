@@ -23,4 +23,9 @@ bool Between(const Load& l, const double from[3], const double to[3]);      // i
 bool Guide(const Load& l, const double to[3], double along, Push* p);      // over what it is to sit on: eased to that place, its left-hand axis along that heading or against it. No harder than hands
 bool Plumb(const Load& l, Push p[2]);                              // a pole on the hook with its foot in the hole: the hole and a hand on it stand it upright, though it hangs by an eye at its side. False: it leans too much for that
 bool Pull(Hold* h, const Load& l, const double from[3], double yaw, Push* p);      // each tick. False: it got away
+// A bundle of poles over the cradles of a trailer. off: its middle from where it belongs, to the left, up and ahead of the trailer; along: the
+// cosine between the two. LIES: it is there. ONTO: close enough to go there by itself. ACROSS: it would be, but has to be turned first. BESIDE:
+// not close enough, and not well clear either, so that one that is lifted off does not go back at once
+enum Cradle { CLEAR, BESIDE, ACROSS, ONTO, LIES };
+Cradle Over(const double off[3], double along);
 }

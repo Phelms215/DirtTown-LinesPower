@@ -501,7 +501,7 @@ One body. It lies along z with its top ahead and the crossarm up.
 | transformer_bolt_2 | thing | (0, 0.31, 4.45) | lower bolt |
 | service | thing | (0, 0.293, 3.7) | the cable to a house starts here |
 
-Chains and hooks take hold at: lifting eye (0, 0.347, 4), middle eye (0, 0.363, 0), butt eye (0, 0.383, -4.6).
+Chains and hooks take hold at: lifting eye (0, 0.347, 4), middle eye (0, 0.363, 0), butt eye (0, 0.383, -4.6), lifting band, left side (0.182, 0.165, 4), middle band, left side (0.198, 0.165, 0), butt band, left side (0.217, 0.165, -4.6), lifting band, right side (-0.182, 0.165, 4), middle band, right side (-0.198, 0.165, 0), butt band, right side (-0.217, 0.165, -4.6), lifting band, underside (0, -0.017, 4), middle band, underside (0, -0.033, 0), butt band, underside (0, -0.052, -4.6).
 
 ## `lp_pole_bundle`: 6 Wood Poles, 12 m
 

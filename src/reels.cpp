@@ -1,12 +1,15 @@
 #include "reels.h"
 #include "company.h"
 #include "game/chain.h"
+#include "line/steady.h"
 #include "loads.h"
+#include "setdown.h"
 #include "tags.h"
 #include "work.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <set>
 
 using namespace host;
 namespace reels {
@@ -16,6 +19,8 @@ static All were;
 struct Bundle { uintptr_t m; double at[3]; };
 static std::vector<uintptr_t> big;
 static std::vector<Bundle> bundles;
+static std::vector<uintptr_t> cradles;                             // the pole trailers
+static std::set<uintptr_t> sits;                                   // bundles that lie on one, and have not been lifted clear of it since
 static int full = -1, empty = -1, bar = -1;
 
 std::vector<Trailer>& Trailers() { return all; }
@@ -26,7 +31,7 @@ Trailer* Near(const double at[3], double within) {
     return best;
 }
 void Open(const All& was) {
-    all.clear(); big.clear(); bundles.clear(); were = was;
+    all.clear(); big.clear(); bundles.clear(); cradles.clear(); sits.clear(); were = was;
     full = Model("lp_trailer_reel.mesh"); empty = Model("lp_trailer_reel_empty.mesh"); bar = Model("lp_trailer_bar.mesh");
 }
 All Metres() {
@@ -54,12 +59,74 @@ static void Find() {
         now.push_back(t);
     }
     all = std::move(now);
-    big.clear(); bundles.clear();
+    big.clear(); bundles.clear(); cradles.clear();
     for (size_t i = 0; i < game::Machines(site); i++) {
         const uintptr_t m = game::Machine(site, i);
         if (!m) continue;
         if (machine::Is(m, "lp_big_reel")) big.push_back(m);
+        else if (machine::Is(m, "lp_pole_trailer")) cradles.push_back(m);
         else if (Bundle b{ m, {} }; machine::Is(m, "lp_pole_bundle") && game::Where(m, b.at)) bundles.push_back(b);
+    }
+}
+// A bundle on a crane that is brought close over a pole trailer goes onto it by itself, tops to the back, and its chains come off
+constexpr double BUNDLE_MID[3] = { 0, .5345, 0 };
+static bool OnCradles(uintptr_t trailer, uintptr_t but) {          // something lies there already
+    double seat[3], mid[3];
+    machine::Part b;
+    if (!World(trailer, host::At("pole_trailer", "bundle"), seat, &b)) return true;
+    for (size_t i = 0; i < game::Machines(site); i++) {
+        const uintptr_t m = game::Machine(site, i);
+        machine::Part p;
+        const bool pole = m && machine::Is(m, "lp_pole");
+        if (!m || m == but || (!pole && !machine::Is(m, "lp_pole_bundle")) || !machine::Body(m, "thing", &p)) continue;
+        machine::Place(p, BUNDLE_MID, mid);
+        double off[3] = {};
+        for (int k = 0; k < 3; k++) { const double d = mid[k] - seat[k]; off[0] += d * b.left[k]; off[1] += d * b.up[k]; off[2] += d * b.forward[k]; }
+        if (std::fabs(off[0]) < .95 && off[1] > 0 && off[1] < 1.6 && std::fabs(off[2]) < 5) return true;
+    }
+    return false;
+}
+static void Loads() {
+    for (const Bundle& one : bundles) for (const uintptr_t t : cradles) {
+        double seat[3], mid[3], off[3] = {}, along = 0;
+        machine::Part a, b;
+        if (std::hypot(one.at[0] - me[0], one.at[2] - me[2]) > 150 || !machine::Body(one.m, "thing", &a) || !World(t, host::At("pole_trailer", "bundle"), seat, &b)) continue;
+        machine::Place(a, BUNDLE_MID, mid);
+        for (int k = 0; k < 3; k++) {
+            const double d = mid[k] - (seat[k] + b.up[k] * BUNDLE_MID[1]);
+            off[0] += d * b.left[k]; off[1] += d * b.up[k]; off[2] += d * b.forward[k]; along += (double)a.forward[k] * b.forward[k];
+        }
+        const steady::Cradle is = steady::Over(off, along);
+        if (is == steady::LIES) { sits.insert(one.m); break; }
+        if (is == steady::CLEAR) continue;
+        if (sits.count(one.m)) break;                              // it is just being lifted off
+        std::vector<uint32_t> chains;
+        loads::Chains(one.m, &chains);
+        if (chains.empty() || is == steady::BESIDE) continue;
+        if (is == steady::ACROSS) { if (ticks % 240 == 0) SayNear(seat, "Turn the poles so they lie along the trailer", 25); continue; }
+        if (OnCradles(t, one.m)) { if (ticks % 240 == 0) SayNear(seat, "There are poles on this trailer already", 25); continue; }
+        setdown::Place to{};
+        for (int k = 0; k < 3; k++) { to.at[k] = seat[k] + b.up[k] * .01; to.axis[0][k] = -b.left[k]; to.axis[1][k] = b.up[k]; to.axis[2][k] = -b.forward[k]; }
+        game::Lying from, lies;
+        if (!setdown::Goal(one.m, BUNDLE_MID, 2740, .35f, to, &from, &lies) || !game::Lay(site, one.m, from.at, 2740, .35f, lies)) continue;
+        loads::Open();                                             // whoever steadied it lets go
+        for (const uint32_t c : chains) if (!game::ChainOff(site, c)) ml->Log(MOD, "a chain of the bundle did not come off");
+        sits.insert(one.m);
+        SayNear(seat, "The poles are on the trailer, and the chain is off", 60);
+        work::Changed();
+        return;
+    }
+    for (auto i = sits.begin(); i != sits.end();) {                // off again once it is well clear of every trailer, or gone
+        bool there = false;
+        for (const Bundle& one : bundles) if (one.m == *i) for (const uintptr_t t : cradles) {
+            double seat[3], mid[3], off[3] = {};
+            machine::Part a, b;
+            if (!machine::Body(one.m, "thing", &a) || !World(t, host::At("pole_trailer", "bundle"), seat, &b)) continue;
+            machine::Place(a, BUNDLE_MID, mid);
+            for (int k = 0; k < 3; k++) { const double d = mid[k] - (seat[k] + b.up[k] * BUNDLE_MID[1]); off[0] += d * b.left[k]; off[1] += d * b.up[k]; off[2] += d * b.forward[k]; }
+            if (steady::Over(off, 1) != steady::CLEAR) there = true;
+        }
+        if (there) ++i; else i = sits.erase(i);
     }
 }
 static size_t Place(uintptr_t m) { return tags::Place(m); }
@@ -101,6 +168,7 @@ void Tick() {
     for (Trailer& t : all) { World(t.m, host::At("wire_trailer", "wire_out"), t.mouth); t.set = std::max(0., t.set - .025); }
     if (!big.empty()) Guides();
     if (ticks % 6 == 0 && !big.empty()) Lands();
+    if (ticks % 6 == 3 && !bundles.empty()) Loads();
 }
 void Draw() {
     for (const Trailer& t : all) {
@@ -135,21 +203,24 @@ bool Cutters(HandHeld* h) {
         machine::Part body;
         if (std::hypot(b.at[0] - me[0], b.at[2] - me[2]) > 8 || !machine::Body(b.m, "thing", &body)) continue;
         const double d[3] = { me[0] - body.at[0], me[1] - body.at[1], me[2] - body.at[2] };
-        const double side = std::fabs(d[0] * body.left[0] + d[2] * body.left[2]), along = d[0] * body.forward[0] + d[2] * body.forward[2];
+        const double side = std::fabs(d[0] * body.forward[2] - d[2] * body.forward[0]), along = d[0] * body.forward[0] + d[2] * body.forward[2];
         if (side > 2.2 || along < -6.5 || along > 7.5 || std::fabs(d[1]) > 2.5) continue;
         const double g = game::Ground(site, body.at[0], body.at[2]);
-        if (!std::isfinite(g) || body.at[1] - g > .45) { Card("Bundle of 6 poles", "Its straps hold it together", nullptr, nullptr, "Set it down on the ground before you cut them: the poles roll apart"); return true; }
+        double mid[3];
+        machine::Place(body, BUNDLE_MID, mid);
+        const double low = mid[1] - std::fabs(body.left[1]) * .50 - std::fabs(body.up[1]) * (body.up[1] > 0 ? .53 : .34);      // it may lie on any of its sides
+        if (!std::isfinite(g) || low - g > .45) { Card("Bundle of 6 poles", "Its straps hold it together", nullptr, nullptr, "Set it down on the ground before you cut them: the poles roll apart"); return true; }
         Card("Bundle of 6 poles", work::Share() > 0 ? Says("Cutting, %.0f%%", work::Share() * 100) : "It lies on the ground", "Hold to cut the straps");
         if (!work::Takes(0x40000, 1.5, h->work_held != 0)) return true;
         const size_t i = Place(b.m);
         double turn = std::atan2(body.forward[0], body.forward[2]);
-        const double at[3] = { body.at[0], body.at[1], body.at[2] };
+        const double at[3] = { mid[0], low, mid[2] }, flat = std::max(.1, (double)std::hypot(body.forward[0], body.forward[2])), fx = body.forward[0] / flat, fz = body.forward[2] / flat;
         if (i == (size_t)-1 || !game::SendBack(site, i)) return true;
         for (int k = 0; k < 6; k++) {                              // side by side, each a little farther along: so no crossarm lies in another
             const double x = (k - 2.5) * .345, z = (k - 2.5) * .165;
-            double p[3] = { at[0] + body.left[0] * x + body.forward[0] * z, 0, at[2] + body.left[2] * x + body.forward[2] * z };
+            double p[3] = { at[0] + fz * x + fx * z, 0, at[2] - fx * x + fz * z };
             double high = at[1];
-            for (int e : { -5, 0, 6 }) if (const double y = game::Ground(site, p[0] + body.forward[0] * e, p[2] + body.forward[2] * e); std::isfinite(y)) high = std::max(high, y);
+            for (int e : { -5, 0, 6 }) if (const double y = game::Ground(site, p[0] + fx * e, p[2] + fz * e); std::isfinite(y)) high = std::max(high, y);
             p[1] = high + .06;
             uintptr_t m = 0;
             if (game::Make(site, "lp_pole", p, turn, &m)) company::Paid(m); else ml->Log(MOD, "a pole of the bundle could not be laid down");

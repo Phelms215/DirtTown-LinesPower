@@ -58,12 +58,15 @@ def pole(p, f, middle=True):
     for dh in (-.25, .25): p.tube(f(BRACKET + dh, 0, .144), f(BRACKET + dh, 0, .1475), .016, DARK, 10)
     for h, r in ((EYE, .07), (CG, .07), (.6, .07)) if middle else ((EYE, .07), (.6, .07)):      # a band round the pole and a ring on it, for a hook or a chain
         p.tube(f(h - .05, 0, 0), f(h + .05, 0, 0), rad(h) + .006, GALV, 18); e = f(h, 0, rad(h) + .055); d = V(.012, 0, 0); p.tube(e - d, e + d, r, STEEL, 16); p.tube(e - d * 1.08, e + d * 1.08, r * .5, DARK, 12)
-def pole_item(out):
+def pole_item(out, mod):
     LIE = R0; f = lambda h, x, fr: V(x, LIE + fr, h - CG); p = Part('body'); pole(p, f); T = Thing('lp_pole', 'Wood Pole, 12 m', 'One pole with its crossarm bolted on. Lies along z, its top ahead, the crossarm up.')
     n = 6; boxes = []
     for i in range(n): h = PL / n * (i + .5); r = rad(h) * .93; boxes.append(((r, r, PL / n / 2), f(h, 0, 0)))
     boxes += [((1.25, .05, .06), f(ARM, 0, ARM_F))]
     eyes = [('lifting eye', 'front', f(EYE, 0, rad(EYE) + .055)), ('middle eye', 'front', f(CG, 0, rad(CG) + .055)), ('butt eye', 'rear', f(.6, 0, rad(.6) + .055))]
+    for side, x, fr, pin in (('left side', 1, 0, (0, 0, 1)), ('right side', -1, 0, (0, 0, 1)), ('underside', 0, -1, (1, 0, 0))):                   # with a chain round it, for one that lies on its rings. src/loads.cpp has the same list
+        eyes += [('%s, %s' % (n, side), s, f(h, x * (rad(h) + .055), fr * (rad(h) + .055)), pin) for n, s, h in (('lifting band', 'front', EYE), ('middle band', 'front', CG), ('butt band', 'rear', .6))]
+    r = rad(CG) + .026; wrap(f'{mod}/lp_pole_chain.mesh', r, -r, r, r - .001)
     P = T.point; P('butt', f(0, 0, 0), 'middle of the lower end'); P('top', f(PL, 0, 0), 'middle of the upper end'); P('eye', eyes[0][2], 'the lifting eye'); P('claws', f(EYE - .7, 0, 0), 'where the claws hold it')
     for i, x in enumerate(PINS, 1): P('insulator_%d' % i, f(ARM + .06, x, ARM_F), 'an insulator\'s bolt goes in here')
     P('transformer', f(BRACKET, 0, 0), 'origin of lp_transformer_hung.mesh, on the pole\'s middle line'); P('transformer_bolt_1', f(BRACKET + .25, 0, .145), 'upper bolt'); P('transformer_bolt_2', f(BRACKET - .25, 0, .145), 'lower bolt'); P('service', f(8.9, 0, rad(8.9)), 'the cable to a house starts here')
@@ -75,16 +78,16 @@ def pole_item(out):
 LIFT, GAP, BACK = .20, .335, .16
 WRAPS, OUT, SLACK = (0, 1.2, -1.2), .07, .035                                    # where along it a chain goes round, how far off the wood its end hooks on, and how far off the chain lies
 BUNDLE = [((i % 3 - 1) * GAP, LIFT + R0 + (GAP if i > 2 else 0), (i % 3 - 1) * BACK, 180 if i < 3 else 0) for i in range(6)]
-def wrap(mod, w, low, top):
-    """A tow chain once round the bundle, in its own frame at z = 0: links lying flat and standing up by turns."""
-    p = Part('body'); hx, y0, y1, c = w + SLACK, low - SLACK, top + SLACK, .07; at = []
+def wrap(path, w, low, top, c=.07):
+    """A tow chain once round something, in its own frame at z = 0, c the radius of its corners: links lying flat and standing up by turns."""
+    p = Part('body'); hx, y0, y1 = w, low, top; at = []
     for cx, cy, a in ((hx - c, y1 - c, 0), (c - hx, y1 - c, 90), (c - hx, y0 + c, 180), (hx - c, y0 + c, 270)): at += [V(cx + c * math.cos(math.radians(a + d)), cy + c * math.sin(math.radians(a + d)), 0) for d in (0, 30, 60, 90)]
     at.append(at[0]); far = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a) for a, b in zip(at, at[1:])])]); n = 2 * round(far[-1] / .076 / 2)
     on = lambda s: V(*(np.interp(s % far[-1], far, [q[k] for q in at]) for k in range(3)))
     for i in range(n):
         a, b = on(i / n * far[-1]), on((i + 1) / n * far[-1]); d = (b - a) / np.linalg.norm(b - a); side = V(0, 0, 1) if i % 2 else np.cross(d, V(0, 0, 1)); a, b = a - d * .008, b + d * .008; s = side * .021
         for q, r in ((a + s, b + s), (a - s, b - s), (a + s, a - s), (b + s, b - s)): p.tube(q, r, .0085, STEEL, 5)
-    write_mesh(f'{mod}/lp_bundle_chain.mesh', [p])
+    write_mesh(path, [p])
 def bundle(out, mod):
     p = Part('body'); T = Thing('lp_pole_bundle', '6 Wood Poles, 12 m', 'Six poles strapped together for one lift. Fits the pole trailer, tops to the back.')
     for x, y, z, roll in BUNDLE: s = -1 if roll else 1; pole(p, lambda h, a, fr: V(x + a * s, y + fr * s, h - CG + z), False)      # without the rings a chain round its middle would lie on
@@ -93,7 +96,7 @@ def bundle(out, mod):
     for z in (-4.4, -.9, .9):
         for y in (LIFT - .004, top): p.box((0, y, z), (w, .004, .025), DARK)
         for s in (1, -1): p.box((s * w, (top + LIFT) / 2, z), (.004, (top - LIFT) / 2, .025), DARK)
-    m = LIFT + (top - LIFT) / 2; wrap(mod, w, LIFT, top); E = []                  # a chain goes round it: on whichever side it lies, one of these is up and one is in front of the player. src/loads.cpp has the same list
+    m = LIFT + (top - LIFT) / 2; wrap(f'{mod}/lp_bundle_chain.mesh', w + SLACK, LIFT - SLACK, top + SLACK); E = []                  # a chain goes round it: on whichever side it lies, one of these is up and one is in front of the player. src/loads.cpp has the same list
     for side, a, pin in (('top', (0, top + OUT), (1, 0, 0)), ('left side', (w + OUT, m), (0, 0, 1)), ('right side', (-w - OUT, m), (0, 0, 1)), ('underside', (0, LIFT - OUT), (1, 0, 0))):
         E += [('%s, %s' % (n, side), 'rear' if z < 0 else 'front', V(*a, z), pin) for n, z in zip(('middle', 'front end', 'back end'), WRAPS)]
     boxes = [((w - .02, (top - LIFT) / 2 - .01, 1.5), (0, m, -4.4 + 2.95 * i)) for i in range(4)] + [((.58, .10, .07), (0, .10, z)) for z in (-1.6, 1.6)]
@@ -219,4 +222,4 @@ def workshop(out, mod):
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
 def make(out, mod):
-    return [pole_item(out), bundle(out, mod), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]
+    return [pole_item(out, mod), bundle(out, mod), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]

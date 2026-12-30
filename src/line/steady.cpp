@@ -83,4 +83,10 @@ bool Plumb(const Load& l, Push p[2]) {
     }
     return true;
 }
+Cradle Over(const double off[3], double along) {
+    const double x = std::fabs(off[0]), y = off[1], z = std::fabs(off[2]), line = std::fabs(along);
+    if (x < .35 && std::fabs(y) < .25 && z < .5 && line > .97) return LIES;
+    if (x < 1.3 && y > -.3 && y < 1.8 && z < 2.2) return line > .7 ? ONTO : ACROSS;      // 45 degrees either way
+    return x < 1.9 && y > -.6 && y < 2.4 && z < 3 ? BESIDE : CLEAR;
+}
 }
