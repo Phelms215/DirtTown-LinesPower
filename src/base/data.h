@@ -1,4 +1,4 @@
-// Data files: the part of TOML we use. Tables, [[lists of tables]], strings, numbers, true/false and one-line arrays.
+// Data files: the part of TOML we use. Tables, [[lists of tables]], strings, numbers, true/false, arrays and { a = 1 }.
 // Nothing in src/mix knows of the game or of Windows, so test/run.sh can try all of it alone.
 #pragma once
 #include <string>

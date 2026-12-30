@@ -1,0 +1,77 @@
+// Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and what flows through all of it
+#include "host.h"
+#include "poles.h"
+#include "trucks.h"
+#include <windows.h>
+
+using namespace host;
+constexpr unsigned SETTLED = 75;                                   // ticks after which everything on a map lies where it lies
+static bool on = false, joined = false;
+
+static void OpenMap(uintptr_t s) {
+    site = s; ticks = 0;
+    const float cell = game::CellSize(site);
+    land.cell = cell > 0 ? cell : .25f;
+    poles::Open();
+    trucks::Open();
+}
+static void CloseMap() {
+    if (site) poles::Close();
+    site = 0;
+}
+static void Tick(uintptr_t s) {
+    static uintptr_t was = 0;
+    static std::string file;
+    static unsigned n = 0;
+    if (!on) return;
+    if (!joined) {
+        joined = true;
+        if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; return; }
+    }
+    if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
+        static bool said = false;
+        if (!said) ml->Log(MOD, "it does nothing in multiplayer");
+        said = true; site = 0; was = 0;
+        return;
+    }
+    if (std::string f, save, title; s != was || n++ % 30 == 0) {
+        if (!game::SiteFiles(s, &f, &save, &title)) f.clear();
+        if (s != was || f != file) {
+            CloseMap();
+            was = s; file = f;
+            if (!f.empty()) OpenMap(s);
+        }
+    }
+    if (!site) return;
+    ticks++;
+    Look();
+    if (ticks < SETTLED) return;
+    trucks::Tick();
+    poles::Tick();
+}
+static void Draw(uintptr_t s) {
+    if (!on || !site || s != site || ticks < SETTLED) return;
+    trucks::Draw();
+}
+
+BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
+    if (why != DLL_PROCESS_ATTACH) return TRUE;
+    DisableThreadLibraryCalls(h);
+    const MLApi* api = MLBind();
+    if (!api) return TRUE;
+    if (api->version < 5) { api->Log(MOD, "off: it needs Dirt Town Mod Loader 4.0 or newer"); return TRUE; }
+    wchar_t at[MAX_PATH] = L"";
+    GetModuleFileNameW(h, at, MAX_PATH);
+    if (wchar_t* cut = wcsrchr(at, L'\\')) cut[1] = 0;
+    char u[MAX_PATH * 3] = "";
+    WideCharToMultiByte(CP_UTF8, 0, at, -1, u, sizeof u, nullptr, nullptr);
+    folder = u;
+    for (char& c : folder) if (c == '\\') c = '/';
+    ml = api;
+    if (!game::Init(api, MOD, Draw)) return TRUE;
+    if (!machine::Init(api, MOD)) { ml->Log(MOD, "off: the trucks cannot be reached in this version of the game"); return TRUE; }
+    if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
+    on = true;
+    ml->Log(MOD, "ready");
+    return TRUE;
+}

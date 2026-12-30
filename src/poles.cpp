@@ -1,0 +1,81 @@
+#include "poles.h"
+#include "game/hold.h"
+#include "host.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+using namespace host;
+namespace poles {
+constexpr float KG = 450, DAMP = .35f;                             // as lp_pole.toml has them; the damping of its turning
+static std::vector<Pole> all;
+static uint32_t next = 1;
+
+std::vector<Pole>& All() { return all; }
+Pole* Of(uint32_t id) { for (Pole& p : all) if (p.id == id) return &p; return nullptr; }
+Pole* Near(double x, double z, double within) {
+    Pole* best = nullptr;
+    for (Pole& p : all) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) { within = d; best = &p; }
+    return best;
+}
+void Open() { all.clear(); next = 1; game::ForgetHeld(); }
+void Close() { all.clear(); game::ForgetHeld(); }
+
+static void Find() {
+    std::vector<Pole> now;
+    for (size_t i = 0; i < machine::Count(site); i++) {
+        const uintptr_t m = machine::Get(site, i);
+        if (!machine::Is(m, "lp_pole")) continue;
+        const auto was = std::find_if(all.begin(), all.end(), [&](const Pole& p) { return p.m == m; });
+        Pole p;
+        if (was != all.end()) p = *was; else { p.m = m; p.id = next++; }
+        now.push_back(p);
+    }
+    all = std::move(now);
+}
+static bool Read(Pole& p, pole::Lie* l) {                          // where it is just now
+    machine::Part b;
+    double top[3];
+    if (!World(p.m, host::At("pole", "butt"), p.at, &b) || !World(p.m, host::At("pole", "top"), top)) return false;
+    for (int k = 0; k < 3; k++) { p.up[k] = b.forward[k]; p.front[k] = b.up[k]; l->foot[k] = p.at[k]; l->up[k] = p.up[k]; }
+    const double* end[2] = { p.at, top };
+    l->speed = 0;
+    for (int e = 0; e < 2; e++) {
+        l->speed = std::max(l->speed, 60 * std::hypot(end[e][0] - p.was[e][0], end[e][1] - p.was[e][1], end[e][2] - p.was[e][2]));
+        memcpy(p.was[e], end[e], sizeof p.was[e]);
+    }
+    return true;
+}
+void Knock(const double at[3], double lost) {
+    Pole* p = Near(at[0], at[2], 1.2);
+    if (!p || !p->state.Hit(lost)) return;
+    game::LetGo(p->m);
+    SayNear(p->at, "That knocked the pole loose");
+}
+void Tick() {
+    if (ticks % 15 == 0) Find();
+    game::KeepHeld(site);
+    const pole::Ground high = [](double x, double z) { return (double)game::Ground(site, x, z); };
+    for (size_t i = 0; i < all.size(); i++) {
+        Pole& p = all[i];
+        pole::Lie l;
+        if (!Read(p, &l)) continue;
+        if (p.state.firm ? (ticks + i) % 30 == 0 : (ticks + i) % 6 == 0) p.look = pole::At(l, high);      // a firm one does not run away
+        const bool was = p.state.firm;
+        if (!p.state.Tick(l, p.look)) continue;
+        if (p.state.firm) {
+            machine::Part b;
+            double mid[3];
+            const double middle[3] = { 0, .175, 0 };
+            if (machine::Body(p.m, "thing", &b)) machine::Place(b, middle, mid);
+            if (!game::Hold(site, p.m, mid, KG, DAMP)) { p.state.firm = false; p.state.still = 0; continue; }
+            SayNear(p.at, Says("The pole stands firm, %.1f m in the ground", p.look.deep));
+        } else if (was) {
+            game::LetGo(p.m);
+            SayNear(p.at, "The pole is loose: the ground round it is gone");
+        }
+    }
+    if (carried >= 0 || !foot) return;
+    if (const Pole* p = Near(me[0], me[2], 2.6); p && !p->state.firm && p->look.in) Card("Wood pole", pole::Says(p->look, false));
+}
+}

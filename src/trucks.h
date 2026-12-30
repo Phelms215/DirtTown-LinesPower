@@ -1,0 +1,27 @@
+// The trucks with a boom: who moves it, the hole its auger digs, its winch and its hook
+#pragma once
+#include "line/auger.h"
+#include "line/boom.h"
+#include <cstdint>
+#include <vector>
+
+namespace trucks {
+struct Truck {
+    uintptr_t m = 0;
+    uint32_t id = 0;
+    const boom::Rig* rig = nullptr;
+    const char* figures = "";                                      // its name in figures.toml
+    double at[3] = {};
+    boom::Boom boom;
+    boom::Read read;
+    boom::Ask ask;
+    auger::Hole hole;
+    bool dug = false;                                              // there is a hole of its own
+    double told = 0, stopped = 0;                                  // m that were told already; seconds the auger has met something hard
+    double was_speed = 0;
+};
+void Open();
+void Tick();
+void Draw();
+std::vector<Truck>& All();
+}

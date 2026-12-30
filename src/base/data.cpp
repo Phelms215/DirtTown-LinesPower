@@ -104,6 +104,22 @@ struct Reader {
                 if (At() == ',') i++; else if (At() != ']') return Fail("a , or ] was expected");
             }
         }
+        if (At() == '{') {                                         // { a = 1, b = 2 } becomes the list "a", 1, "b", 2
+            if (depth > 4) return Fail("lists too deep");
+            i++; Array a;
+            for (;;) {
+                Blank();
+                if (At() == '}') { i++; *v = a; return true; }
+                std::string k; Value x;
+                if (!Key(&k)) return false;
+                Blank();
+                if (At() != '=') return Fail("a = was expected");
+                i++;
+                if (!Val(&x, depth + 1)) return false;
+                a.push_back(k); a.push_back(x); Blank();
+                if (At() == ',') i++; else if (At() != '}') return Fail("a , or } was expected");
+            }
+        }
         std::string w; while (Bare(At()) || At() == '+') w += t[i++];
         if (w == "true" || w == "false") { *v = w == "true"; return true; }
         char* end = nullptr; const double d = std::strtod(w.c_str(), &end);
