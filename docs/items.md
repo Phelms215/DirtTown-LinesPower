@@ -693,6 +693,134 @@ A hall with a meter box and a breaker panel outside.
 
 Chains and hooks take hold at: lifting eye (7, 4.4, 0).
 
+## `lp_tower_base`: Tower Section 1, Base
+
+Lies along z with its top ahead. Its legs go 1.2 m into the ground.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 1100 |  | 27 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| foot | thing | (0, 1.29, -2.4) | the middle of its foot. The base: level with the ground |
+| head | thing | (0, 1.29, 3.6) | the foot of the next section comes here |
+| under_rear | thing | (0, 0.04, -3.6) | what it lies on, at the foot |
+| under_front | thing | (0, 0.29, 3.6) | what it lies on, at the top |
+| over_rear | thing | (0, 2.54, -2.4) | what lies on it, at the foot |
+| over_front | thing | (0, 2.29, 3.6) | what lies on it, at the top |
+| middle | thing | (0, 1.29, -0.15) | where its weight is |
+| eye | thing | (0, 1.29, 4.16) | the lifting eye |
+| tie_1 | thing | (1.052, 0.328, 2.1) | a tie-down goes on here |
+| tie_2 | thing | (1.177, 0.203, -0.9) | a tie-down goes on here |
+| tie_3 | thing | (-1.052, 0.328, 2.1) | a tie-down goes on here |
+| tie_4 | thing | (-1.177, 0.203, -0.9) | a tie-down goes on here |
+
+Chains and hooks take hold at: lifting eye (0, 1.29, 4.16), left front leg (1.052, 0.328, 2.1), left rear leg (1.177, 0.203, -0.9), right front leg (-1.052, 0.328, 2.1), right rear leg (-1.177, 0.203, -0.9).
+
+## `lp_tower_middle`: Tower Section 2, Middle
+
+Lies along z with its top ahead. The peg of the one below goes into its foot.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 800 |  | 27 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| foot | thing | (0, 1.04, -3) | the middle of its foot. The base: level with the ground |
+| head | thing | (0, 1.04, 3) | the foot of the next section comes here |
+| under_rear | thing | (0, 0.04, -3) | what it lies on, at the foot |
+| under_front | thing | (0, 0.3, 3) | what it lies on, at the top |
+| over_rear | thing | (0, 2.04, -3) | what lies on it, at the foot |
+| over_front | thing | (0, 1.78, 3) | what lies on it, at the top |
+| middle | thing | (0, 1.04, -0.15) | where its weight is |
+| eye | thing | (0, 1.04, 3.56) | the lifting eye |
+| tie_1 | thing | (0.795, 0.335, 1.5) | a tie-down goes on here |
+| tie_2 | thing | (0.925, 0.205, -1.5) | a tie-down goes on here |
+| tie_3 | thing | (-0.795, 0.335, 1.5) | a tie-down goes on here |
+| tie_4 | thing | (-0.925, 0.205, -1.5) | a tie-down goes on here |
+
+Chains and hooks take hold at: lifting eye (0, 1.04, 3.56), left front leg (0.795, 0.335, 1.5), left rear leg (0.925, 0.205, -1.5), right front leg (-0.795, 0.335, 1.5), right rear leg (-0.925, 0.205, -1.5).
+
+## `lp_tower_top`: Tower Section 3, Top
+
+The same, smaller.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 500 |  | 27 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| foot | thing | (0, 0.78, -2.5) | the middle of its foot. The base: level with the ground |
+| head | thing | (0, 0.78, 2.5) | the foot of the next section comes here |
+| under_rear | thing | (0, 0.04, -2.5) | what it lies on, at the foot |
+| under_front | thing | (0, 0.26, 2.5) | what it lies on, at the top |
+| over_rear | thing | (0, 1.52, -2.5) | what lies on it, at the foot |
+| over_front | thing | (0, 1.3, 2.5) | what lies on it, at the top |
+| middle | thing | (0, 0.78, -0.15) | where its weight is |
+| eye | thing | (0, 0.78, 3.06) | the lifting eye |
+| tie_1 | thing | (0.565, 0.305, 1.25) | a tie-down goes on here |
+| tie_2 | thing | (0.675, 0.195, -1.25) | a tie-down goes on here |
+| tie_3 | thing | (-0.565, 0.305, 1.25) | a tie-down goes on here |
+| tie_4 | thing | (-0.675, 0.195, -1.25) | a tie-down goes on here |
+
+Chains and hooks take hold at: lifting eye (0, 0.78, 3.06), left front leg (0.565, 0.305, 1.25), left rear leg (0.675, 0.195, -1.25), right front leg (-0.565, 0.305, 1.25), right rear leg (-0.675, 0.195, -1.25).
+
+## `lp_tower_arm`: Tower Section 4, Crossarm
+
+Lies as it stands, along z. It is hauled on its side.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 600 |  | 29 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| pin_1 | thing | (0, 2.16, -4.5) | a wire lies here, along x |
+| pin_2 | thing | (0, 2.16, 0) | a wire lies here, along x |
+| pin_3 | thing | (0, 2.16, 4.5) | a wire lies here, along x |
+| foot | thing | (0, 0, 0) | the middle of its foot |
+| under_rear | thing | (-0.47, 0.62, -1.2) | it is hauled on its side: what it lies on then |
+| under_front | thing | (-0.47, 0.62, 1.2) | the same, at its other end |
+| middle | thing | (0, 0.62, 0.2) | where its weight is |
+| eye | thing | (0, 1.93, 0.2) | the lifting eye |
+| tie_1 | thing | (0, 0.055, 1) | a tie-down goes on here |
+| tie_2 | thing | (0, 0.055, -1) | a tie-down goes on here |
+| tie_3 | thing | (0, 0.88, 1) | a tie-down goes on here |
+| tie_4 | thing | (0, 0.88, -1) | a tie-down goes on here |
+
+Chains and hooks take hold at: lifting eye (0, 1.93, 0.2), lower front beam (0, 0.055, 1), lower rear beam (0, 0.055, -1), upper front beam (0, 0.88, 1), upper rear beam (0, 0.88, -1).
+
+## `lp_flatbed`: Tower Flatbed
+
+Nine metres of deck for two sections of a tower.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| frame | 1900 |  | 4 |
+| jack_leg | 30 | frame | 1 |
+
+4 wheels of 28 kg each.
+
+| joint | does |  | at | axis | range | ram speed | ram force |
+|---|---|---|---|---|---|---|---|
+| jack | jack down | slides | (0, 0.6, 5.35) | (0, -1, 0) | 0 to 0.5 m | 0.1 m/s | 30000 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| deck | frame | (0, 0.99, 0.05) | the middle of its deck, on the wood |
+| tie_1 | frame | (1.15, 1.02, 3.6) | a tie-down goes on here |
+| tie_2 | frame | (1.15, 1.02, -3.4) | a tie-down goes on here |
+| tie_3 | frame | (-1.15, 1.02, 3.6) | a tie-down goes on here |
+| tie_4 | frame | (-1.15, 1.02, -3.4) | a tie-down goes on here |
+| tow_eye | frame | (0, 0.56, 7) | goes on the truck's hitch |
+
+Chains and hooks take hold at: left front tie-down (1.15, 1.02, 3.6), left rear tie-down (1.15, 1.02, -3.4), right front tie-down (-1.15, 1.02, 3.6), right rear tie-down (-1.15, 1.02, -3.4).
+
+Tow eye at (0, 0.56, 7); it goes on the hitch of any of the trucks.
+
 ## Plain models
 
 Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and where a hook takes them is there too.

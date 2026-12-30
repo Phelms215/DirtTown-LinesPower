@@ -26,6 +26,11 @@ static const double POLE[][3] = {                                  // its three 
 static const double BUNDLE[][3] = {
     { 0, .939, 0 }, { 0, .939, 1.2 }, { 0, .939, -1.2 }, { .574, .5345, 0 }, { .574, .5345, 1.2 }, { .574, .5345, -1.2 },
     { -.574, .5345, 0 }, { -.574, .5345, 1.2 }, { -.574, .5345, -1.2 }, { 0, .13, 0 }, { 0, .13, 1.2 }, { 0, .13, -1.2 } };
+static const double                                                // the sections of a tower: the lifting eye, then the four places where one is tied down
+    STEEL_BASE[][3] = { { 0, 1.29, 4.16 }, { 1.052, 0.3275, 2.1 }, { 1.177, 0.2025, -0.9 }, { -1.052, 0.3275, 2.1 }, { -1.177, 0.2025, -0.9 } },
+    STEEL_MIDDLE[][3] = { { 0, 1.04, 3.56 }, { 0.795, 0.335, 1.5 }, { 0.925, 0.205, -1.5 }, { -0.795, 0.335, 1.5 }, { -0.925, 0.205, -1.5 } },
+    STEEL_TOP[][3] = { { 0, 0.78, 3.06 }, { 0.565, 0.305, 1.25 }, { 0.675, 0.195, -1.25 }, { -0.565, 0.305, 1.25 }, { -0.675, 0.195, -1.25 } },
+    STEEL_ARM[][3] = { { 0, 1.93, 0.2 }, { 0, 0.055, 1 }, { 0, 0.055, -1 }, { 0, 0.88, 1 }, { 0, 0.88, -1 } };
 static const Kind KINDS[] = {
     { "lp_pole", "Wood pole", 450, { 0, .175, 0 }, { -.15, .02, -5.2 }, { .15, .33, 6.8 }, { POLE[0], POLE[1], POLE[2], POLE[3], POLE[4], POLE[5], POLE[6], POLE[7], POLE[8], POLE[9], POLE[10], POLE[11] } },
     { "lp_big_reel", "Big reel", 640, { 0, 1.02, 0 }, { -.62, .02, -.95 }, { .62, 2, .95 }, { REEL } },
@@ -33,6 +38,10 @@ static const Kind KINDS[] = {
     { "lp_pole_bundle", "Bundle of poles", 2740, { 0, .5345, 0 }, { -.5, .2, -5.9 }, { .5, .86, 5.9 }, { BUNDLE[0], BUNDLE[1], BUNDLE[2], BUNDLE[3], BUNDLE[4], BUNDLE[5], BUNDLE[6], BUNDLE[7], BUNDLE[8], BUNDLE[9], BUNDLE[10], BUNDLE[11] } },
     { "lp_supply", "Grid supply", 2200, { 0, .9, 0 }, { -1.3, 0, -.9 }, { 1.3, 2.2, .9 }, { SUPPLY } },
     { "lp_generator", "Generator", 1400, { 0, .7, 0 }, { -.55, 0, -1.3 }, { .55, 1.42, 1.3 }, { GENERATOR } },
+    { "lp_tower_base", "Tower section, base", 1100, { 0, 1.29, -0.15 }, { -1.15, 0.04, -3.6 }, { 1.15, 2.54, 3.6 }, { STEEL_BASE[0], STEEL_BASE[1], STEEL_BASE[2], STEEL_BASE[3], STEEL_BASE[4] } },
+    { "lp_tower_middle", "Tower section, middle", 800, { 0, 1.04, -0.15 }, { -0.9, 0.04, -3 }, { 0.9, 2.04, 3 }, { STEEL_MIDDLE[0], STEEL_MIDDLE[1], STEEL_MIDDLE[2], STEEL_MIDDLE[3], STEEL_MIDDLE[4] } },
+    { "lp_tower_top", "Tower section, top", 500, { 0, 0.78, -0.15 }, { -0.64, 0.04, -2.5 }, { 0.64, 1.52, 2.5 }, { STEEL_TOP[0], STEEL_TOP[1], STEEL_TOP[2], STEEL_TOP[3], STEEL_TOP[4] } },
+    { "lp_tower_arm", "Tower crossarm", 600, { 0, 0.62, 0.2 }, { -0.42, 0, -4.8 }, { 0.42, 0.85, 4.8 }, { STEEL_ARM[0], STEEL_ARM[1], STEEL_ARM[2], STEEL_ARM[3], STEEL_ARM[4] } },
 };
 constexpr double REACH = 2.3;                                      // m from the shoulders to an eye
 constexpr double CLOSE = 3.5;                                      // m from a hook to an eye that one can still span with a chain

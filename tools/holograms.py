@@ -2,7 +2,7 @@
 Metres, +x left, +y up, +z forward, as the thing stands. A pole's foot is DEEP in the ground, a transformer hangs with its origin at 0."""
 import math
 from meshkit import Part, write_mesh
-import goods, things
+import goods, things, towers
 
 DEEP = 1.8                                                                      # RIGHT_DEPTH in src/line/pole.h
 COLOR = 0xC77700                                                                # COLOR in src/net/layout.h. test/plan.cpp compares both
@@ -60,9 +60,23 @@ def building(T, doors, r):
     for x, w, y in doors: h.path([(x - w, 0, L + .02), (x - w, y, L + .02), (x + w, y, L + .02), (x + w, 0, L + .02)], r * .7)
     h.mast(T.points['service'][1]); return h
 
+def tower():                                                                    # a planned one stands on the ground, its arms to +x and -x
+    h, y = Holo(), 0
+    for _, _, L, h0, h1, _, _ in towers.SECTIONS:
+        lo, hi = ([(s * w, y + q, t * w) for s, t in ((1, 1), (1, -1), (-1, -1), (-1, 1))] for w, q in ((h0, 0), (h1, L))); h.path(lo, .03, True); h.path(hi, .03, True); n = 2
+        at = lambda i, k: tuple(a + (b - a) * k / n for a, b in zip(lo[i], hi[i]))
+        for i in range(4):
+            j = (i + 1) % 4; h.bar(lo[i], hi[i], .04); h.face(lo[i], lo[j], hi[j], hi[i])
+            for k in range(n): h.bar(at(i, k), at(j, k + 1), .018); h.bar(at(j, k), at(i, k + 1), .018)
+        y += L
+    for s in (1, -1):
+        for z in (towers.HW, -towers.HW): h.path([(0, y + towers.B0, z), (s * 1.2, y + towers.B0, z), (s * towers.ARM, y + .55, z * .4), (s * towers.ARM, y + towers.B1, z * .4), (0, y + towers.B1, z)], .025); h.face((0, y + towers.B0, z), (s * 1.2, y + towers.B0, z), (s * towers.ARM, y + .55, z * .4), (s * towers.ARM, y + towers.B1, z * .4), (0, y + towers.B1, z))
+    for x in towers.PINS: h.drum(x, 0, y + towers.B1, y + towers.SHOE, .13, .10, .014, 6, 3)
+    return h
+
 def make(out, made):
     T = {t.item: t for t in made}
-    for name, h in dict(pole=pole(), transformer=transformer(T['lp_transformer']), supply=supply(T['lp_supply']), generator=generator(T['lp_generator']),
+    for name, h in dict(pole=pole(), tower=tower(), transformer=transformer(T['lp_transformer']), supply=supply(T['lp_supply']), generator=generator(T['lp_generator']),
                         house=building(T['lp_house'], [(0, .48, 2.25)], .035), workshop=building(T['lp_workshop'], [(-2.6, 1.9, 3.5), (2, .5, 2.3)], .045)).items():
         write_mesh(f'{out}/lp_plan_{name}.mesh', [h.bars]); write_mesh(f'{out}/lp_plan_{name}_solid.mesh', [h.faces])
 def figures(): return '\n[plan]                        # lp_plan_*.mesh. deep: m of a planned pole that are in the ground; color: 0xRRGGBB of its section\ndeep = %g\ncolor = %d\n' % (DEEP, COLOR)

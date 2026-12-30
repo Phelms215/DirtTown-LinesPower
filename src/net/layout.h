@@ -20,7 +20,7 @@ constexpr double APART = 3;                                        // m: closer 
 constexpr int PLUGS = 3;                                           // of a generator
 constexpr unsigned COLOR = 0xC77700;
 
-enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, KINDS };
+enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, TOWER, KINDS };
 enum State { PLANNED, BUILT, DAMAGED };                            // numbered as Planner has them
 inline bool Carries(Kind k) { return k == POLE || k == SUPPLY; }   // the three wires
 inline bool Gives(Kind k) { return k == TRANSFORMER || k == GENERATOR; }      // power, to a cable
@@ -28,7 +28,7 @@ inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP; }
 
 // ---- where things are tied, in a frame that stands on the ground: +x left, +y up, +z ahead
 using At = const base::Point& (*)(const char* what, const char* name);
-struct Sizes { V pin[3], post[3], hung, low, plug[PLUGS], mast[2]; bool whole = false; };      // hung: a transformer, from its pole. low: its cable, from there. whole: figures.toml had all of it
+struct Sizes { V pin[3], post[3], hung, low, plug[PLUGS], mast[2], arm[3]; double tall = 0; bool whole = false; };      // hung: a transformer, from its pole. low: its cable, from there. arm: a tower's wires, tall: its head. whole: figures.toml had all of it
 Sizes Measure(At at);
 
 struct Thing {

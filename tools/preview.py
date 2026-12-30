@@ -89,6 +89,21 @@ if __name__ == '__main__':
         a = [g, s('pole')]; add('pole', [(a, (4.5, 3.2, 9.5), (0, .3, 1.5)), (a, (1.6, 1.5, 7.6), (0, .25, 5.2)), (a, (1.0, 1.0, 5.4), (0, .25, 4.2)), (a, (.9, .9, 3.2), (0, .25, 2.3))]); a = [g, s('pole_bundle')]; add('pole_bundle', [(a, (5.5, 3.6, 10), (0, .5, 1.0)), (a, (2.6, 1.7, 8.8), (0, .5, 5.6)), (a, (-4.5, 2.5, -8), (0, .5, -1)), (a, (2.2, 1.7, 1.6), (0, .7, 0))])
         up = lambda p, at=(0, 0, 0): (p[0] @ rot((1, 0, 0), -90).T + at, p[1]); H = 5.20; O = np.array(F['pole']['transformer']['at']); c = lambda q: rot((1, 0, 0), -90) @ np.array(q, float); top = [up(s('pole'))] + [put(m('insulator'), c(F['pole']['insulator_%d' % i]['at'])) for i in (1, 2, 3)] + [put(m('transformer_hung'), c(O), 180)] + [put(m('bolt'), c(F['pole']['transformer_bolt_%d' % i]['at']) + (0, 0, -.06), 180) for i in (1, 2)]
         add('pole_top', [(top, (2.4, 6.6, -3.2), (0, 5.1, 0)), (top, (-1.5, 4.0, -1.6), (0, 4.4, -.3)), (top, (2.2, 5.2, 2.4), (0, 5.1, 0)), (top, (0, 6.0, -2.6), (.4, 5.9, 0))])
+    if want('tower') or want('flatbed'):
+        P = lambda n, q: np.array(F[n][q]['at']); UP = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], float).T     # a section stood up: its z is up, its y looks back
+        def lay(n, rear, front, roll=0):                                        # with what it lies on along the line from rear to front, its middle over the middle of that
+            a, b = P(n, 'under_rear'), P(n, 'under_front'); Q = rot((0, 0, 1), roll); a, b = Q @ a, Q @ b; tilt = np.degrees(np.arctan2(front[1] - rear[1], front[2] - rear[2]) - np.arctan2(b[1] - a[1], b[2] - a[2]))
+            R = rot((1, 0, 0), -tilt) @ Q; m = R @ P(n, 'middle'); u = R @ P(n, 'under_rear'); z = (rear[2] + front[2]) / 2 - m[2]; y = rear[1] + (front[1] - rear[1]) * (z + u[2] - rear[2]) / (front[2] - rear[2]) - u[1]; return R, np.array([-m[0], y, z])
+        def at(n, R, o): T, C = s(n); return T @ R.T + o, C
+        d = P('flatbed', 'deck'); deck = (d - (0, 0, 4), d + (0, 0, 4)); it = Item(S, 'lp_flatbed')
+        def load_(n, on=None, roll=0):
+            R, o = lay(n, *(on or deck), roll); return at(n, R, o), None if n == 'tower_arm' else (R @ P(n, 'over_rear') + o, R @ P(n, 'over_front') + o)
+        fg = ground(-8, 8, -9, 10); fb = [fg, it.mesh(it.pose())]; b, over = load_('tower_base'); c, _ = load_('tower_arm', over, 90); m1, over = load_('tower_middle'); t, _ = load_('tower_top', over)
+        add('flatbed', [(fb, (6, 4, 8.5), (0, .8, 1.0)), (fb + [b, c], (9, 5, 10), (0, 1.8, 0)), (fb + [b, c], (-3, 3.2, -11), (0, 2.0, 0)), (fb + [m1, t], (9, 5, 10), (0, 1.8, 0))])
+        h, up = 0., []
+        for n in ('tower_base', 'tower_middle', 'tower_top'): up.append(at(n, UP, np.array([0, h, 0]) - UP @ P(n, 'foot'))); h += F[n]['tall']
+        up.append(at('tower_arm', rot((0, 1, 0), 90), np.array([0, h, 0]))); G = ground(-12, 12, -12, 12, 2.0); print('tower: head at %.2f m, wires at %.2f' % (h, h + F['tower_arm']['tall']))
+        add('tower', [([G] + up, (16, 13, 26), (0, 9.5, 0)), ([G] + up, (5, 7.5, 6), (0, 6.2, 0)), ([G] + up, (7, 21, 8), (0, 18, 0)), ([G] + [put(s(n), (x, 0, 0)) for n, x in (('tower_base', 4.5), ('tower_middle', 1.2), ('tower_top', -1.8), ('tower_arm', -4.2))], (7, 6, 11), (0, .6, 0))])
     if want('pole_chain'): b = [g, s('pole'), put(m('pole_chain'), (0, .165, 0))]; add('pole_chain', [(b, (1.6, 1.0, 1.4), (0, .2, 0)), (b, (-.9, .7, -.7), (0, .2, 0))])
     if want('bundle_chain'):                                                    # as it was made, and tipped onto its side
         b = [s('pole_bundle'), m('bundle_chain')]; tip = [((T @ rot((0, 0, 1), 90).T) + (.53, .5, 0), C) for T, C in b]; add('bundle_chain', [([g] + b, (3.2, 2.2, 3.4), (0, .5, 0)), ([g] + b, (1.3, 1.5, 1.0), (.1, .7, 0)), ([g] + tip, (3.2, 2.2, 3.4), (0, .5, 0)), ([g] + tip, (-3.0, 1.8, -2.6), (0, .5, 0))])

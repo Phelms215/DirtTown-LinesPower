@@ -13,6 +13,7 @@
 #include "pulls.h"
 #include "reels.h"
 #include "tags.h"
+#include "towers.h"
 #include "trucks.h"
 #include "wires.h"
 #include "work.h"
@@ -93,6 +94,7 @@ static Data Now() {
     api::Save(&d);
     for (const poles::Pole& p : poles::All()) if (p.state.grip && !p.state.firm) d.Add("half_filled").Set("id", (double)p.id);
     for (const poles::Pole& p : poles::All()) if (p.state.firm) d.Add("stands").Set("id", (double)p.id).Set("at", Three(p.at)).Set("up", Three(p.up)).Set("front", Three(p.front));
+    for (const towers::Saved& t : towers::Keep()) d.Add("tower").Set("id", (double)t.id).Set("on", (double)t.on).Set("at", Three(t.foot)).Set("yaw", t.yaw);
     for (const auto& [id, on] : fit::Ons()) d.Add("pins").Set("pole", (double)id).Set("pin", Array{ on.pin[0], on.pin[1], on.pin[2] });
     for (const auto& [id, rim] : bucket::Rims()) for (int i = 0; i < bucket::HOOKS; i++) if (const bucket::Hook& h = rim.hook[i]; h.has)
         d.Add("hook").Set("truck", (double)id).Set("hook", i).Set("tool", goods::Id(h.t));
@@ -126,11 +128,20 @@ static void Take(const Data& d) {
         for (tags::Saved& k : things) if (k.id == s.id) k.within = 15;
     }
     for (const Table* t : d.All("transformer")) for (tags::Saved& k : things) if (k.id == Id(*t)) k.within = 15;
+    std::vector<towers::Saved> steel;
+    for (const Table* t : d.All("tower")) if (const auto at = t->Numbers("at"); Id(*t) && Id(*t, "on") && at.size() == 3) {
+        towers::Saved s;
+        s.id = Id(*t); s.on = Id(*t, "on"); s.yaw = t->Number("yaw");
+        for (size_t i = 0; i < 3; i++) s.foot[i] = at[i];
+        steel.push_back(s);
+        for (tags::Saved& k : things) if (k.id == s.id) k.within = 15;
+    }
     tags::Open(things);
     api::Open(d);                                                  // before the cables and wires that are tied to what other mods brought
     std::vector<uint32_t> half;
     for (const Table* t : d.All("half_filled")) if (Id(*t)) half.push_back(Id(*t));
     poles::Open(half, std::move(stood));
+    towers::Open(std::move(steel));
     fit::All pins;
     for (const Table* t : d.All("pins")) if (const auto p = t->Numbers("pin"); p.size() == 3 && Id(*t, "pole"))
         for (int i = 0; i < 3; i++) pins[Id(*t, "pole")].pin[i] = p[i] == 1 ? fit::LOOSE : p[i] == 2 ? fit::TIGHT : fit::EMPTY;

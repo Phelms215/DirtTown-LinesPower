@@ -25,6 +25,19 @@ pole = { body = "thing", at = [0, 0.5, -0.5] }
 high_1 = { body = "thing", at = [-0.55, 2.78, -0.45] }
 high_2 = { body = "thing", at = [-0.55, 2.78, 0] }
 high_3 = { body = "thing", at = [-0.55, 2.78, 0.45] }
+[tower_base]
+foot = { body = "thing", at = [0, 1.29, -2.4] }
+head = { body = "thing", at = [0, 1.29, 3.6] }
+[tower_middle]
+foot = { body = "thing", at = [0, 1.04, -3] }
+head = { body = "thing", at = [0, 1.04, 3] }
+[tower_top]
+foot = { body = "thing", at = [0, 0.78, -2.5] }
+head = { body = "thing", at = [0, 0.78, 2.5] }
+[tower_arm]
+pin_1 = { body = "thing", at = [0, 2.16, -4.5] }
+pin_2 = { body = "thing", at = [0, 2.16, 0] }
+pin_3 = { body = "thing", at = [0, 2.16, 4.5] }
 [generator]
 plug_1 = { body = "thing", at = [0.6, 0.7, 0.62] }
 plug_2 = { body = "thing", at = [0.6, 0.7, 0.75] }
@@ -111,6 +124,9 @@ int main() {
         Plan p;
         const Thing a = *p.Of(Put(p, POLE, 10, 20));
         CHECK(Near(a.tie[0].x, 11.12) && Near(a.tie[0].y, 11.61 + .185 - 1.8) && Near(a.tie[0].z, 20.175) && Near(a.tie[1].x, 9.55) && Near(a.tie[2].x, 8.88));
+        const Thing steel = *p.Of(Put(p, TOWER, 40, 20));              // a tower's lie across its line, the first to the right
+        CHECK(Near(steel.tie[0].x, 35.5) && Near(steel.tie[2].x, 44.5) && Near(steel.tie[0].z, 20) && Near(steel.tie[1].x, 40));
+        CHECK(Near(steel.tie[0].y, 17 + 2.16) && Needs(p, TOWER, nullptr).size() == 4);
         const Thing b = *p.Of(Put(p, POLE, 10, 20, PI / 2));       // it looks along +x: its left is -z
         CHECK(Near(b.tie[0].x, 10.175) && Near(b.tie[0].z, 18.88));
         const Thing t = *p.Of(Hang(p, a.id));

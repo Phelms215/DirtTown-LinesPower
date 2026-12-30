@@ -22,6 +22,10 @@
 - [ ] With the loader's extended luau off
 - [ ] The setting "write the trucks' state into the log" back to no
 
+- [ ] Tower: sections from the shop, onto the flatbed (both loads), chained down, on the road, over a save, off again
+- [ ] Tower: base over its plan and without one, on a slope, each next section, the wrong one first, leaning; with Geländekran RT
+- [ ] Tower: stands again over a save, comes apart from the top, its plan turns into built
+
 ## Done
 - [x] Trucks bought and brought, driven, legs down on a slope, stowed
 - [x] A hole dug, a pole stood with the claws and with the hook, dirt back in, tamped

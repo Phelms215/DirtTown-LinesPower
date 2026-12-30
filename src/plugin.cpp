@@ -18,6 +18,7 @@
 #include "wires.h"
 #include "work.h"
 #include "company.h"
+#include "towers.h"
 #include <windows.h>
 #include <algorithm>
 #include <map>
@@ -35,7 +36,7 @@ static void OpenMap(uintptr_t s, const std::string& map, const std::string& save
 }
 static void CloseMap() {
     keep::Close();
-    if (site) poles::Close();
+    if (site) { towers::Close(); poles::Close(); }
     plan::Close();
     site = 0;
 }
@@ -91,10 +92,11 @@ static void Tick(uintptr_t s) {
     Look();
     tags::Tick();
     poles::Tick();
+    towers::Tick();
     pots::Tick();
     if (ticks < SETTLED) { loads::Wait(); return; }
     static constexpr struct { const char* of; void (*tick)(); } PARTS[] = {
-        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
+        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "flatbeds", towers::Loads }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
         { "mains", mains::Tick }, { "jobs", jobs::Tick }, { "plan", plan::Tick }, { "goods", goods::Tick }, { "work", work::Tick } };
     tick_clock.Lap("ground");
     for (const auto& part : PARTS) { part.tick(); tick_clock.Lap(part.of); }

@@ -25,6 +25,7 @@ Made for Dirt Town 0.2.0 (`8bc760ee0dcf`). On another version it stays off and s
 | **Cherry picker, 38 m** | a bucket for tall structures |
 | **Pole trailer** | carries six poles |
 | **Wire trailer** | carries the big reel, with a brake on its shaft |
+| **Tower flatbed** | carries two sections of a steel tower |
 
 No step asks for one certain truck. One person can do all of it alone, and several can work on one line without waiting for the same truck.
 
@@ -48,6 +49,17 @@ It needs at least 1.5 m of ground round its foot. Dig it free and it is loose ag
 
 **A bundle of six** comes strapped together. Wrap a tow chain round it (`2`), from whichever side you stand, and put the chain's other end on the crane's hook. Or bring the hook over it and press `E`.
 Chain it at its middle, or it hangs askew. Bring it close over the pole trailer, lying along it, and it goes onto it by itself, crossarms to the back, and the chains come off. On the ground, cut its straps and the poles lie side by side.
+
+## A steel tower
+Four sections: base, middle, top, crossarm. It is 19 m high, so it takes a real crane from another mod: any crane whose hook takes a tow chain will do.
+
+1. **Plan it** with Planner, if you have it: the crossarm lies across the line.
+2. **Haul it** on the tower flatbed, in two trips: base and crossarm, then middle and top. Bring a section close over the deck and it lies down there and is chained down.
+   When a crane lifts it again, the tie-downs come off by themselves.
+3. **Stand it.** Chain a section by the eye on its top, so it hangs upright. Bring the base close to its place and it goes into the ground. Without a plan it goes in where you set it down.
+4. **Bring the next one** close over it: it goes on, and the chain comes off. They only go on in their order, and the tower tells you which one is next.
+
+The one on top comes off again when a crane pulls it up.
 
 ## Pulling wire
 1. Bolt **three insulators** on each crossarm, from a bucket: take one out of the bag, put it on an empty hole, tighten it with the drill.

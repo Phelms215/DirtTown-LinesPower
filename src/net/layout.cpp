@@ -34,6 +34,12 @@ Sizes Measure(At at) {
     const V bracket = up("transformer"), back = get("transformer", "pole"), service = up("service");
     s.hung = { bracket.x - back.x, bracket.y - back.y, bracket.z - back.z };
     s.low = { service.x - s.hung.x, service.y - s.hung.y, service.z - s.hung.z };
+    for (const char* part : { "tower_base", "tower_middle", "tower_top" }) s.tall += get(part, "head").z - get(part, "foot").z;
+    for (int i = 0; i < 3; i++) {                                  // the crossarm lies along z; stood up, that is across the line
+        static const char* const ARM[] = { "pin_1", "pin_2", "pin_3" };
+        const V p = get("tower_arm", ARM[i]);
+        s.arm[i] = { p.z, p.y + s.tall, -p.x };
+    }
     s.mast[0] = get("house", "service"); s.mast[1] = get("workshop", "service");
     return s;
 }
@@ -43,7 +49,7 @@ V Out(const Thing& t, const V& l) {
     return { t.at.x + l.x * c + l.z * s, t.at.y + l.y, t.at.z - l.x * s + l.z * c };
 }
 void Stand(const Sizes& s, Thing* t) {
-    for (int i = 0; i < 3; i++) t->tie[i] = Out(*t, t->kind == POLE ? s.pin[i] : t->kind == SUPPLY ? s.post[i] : t->kind == GENERATOR ? s.plug[i] : t->kind == TRANSFORMER ? s.low : s.mast[t->kind == WORKSHOP]);
+    for (int i = 0; i < 3; i++) t->tie[i] = Out(*t, t->kind == POLE ? s.pin[i] : t->kind == SUPPLY ? s.post[i] : t->kind == GENERATOR ? s.plug[i] : t->kind == TOWER ? s.arm[i] : t->kind == TRANSFORMER ? s.low : s.mast[t->kind == WORKSHOP]);
 }
 V Middle(const Thing& t) { return { (t.tie[0].x + t.tie[1].x + t.tie[2].x) / 3, (t.tie[0].y + t.tie[1].y + t.tie[2].y) / 3, (t.tie[0].z + t.tie[1].z + t.tie[2].z) / 3 }; }
 const Thing* Holds(const Plan& p, const Thing& t) {
@@ -144,6 +150,7 @@ bool Askew(const Plan& p, const Thing& t, double* off) {
 std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run) {
     switch (kind) {
     case POLE: return { { "lp_pole", 1 }, { "lp_insulators", 3. / 24 } };      // a pack has two boxes of twelve
+    case TOWER: return { { "lp_tower_base", 1 }, { "lp_tower_middle", 1 }, { "lp_tower_top", 1 }, { "lp_tower_arm", 1 } };
     case SUPPLY: return { { "lp_supply", 1 } };
     case TRANSFORMER: return { { "lp_transformer", 1 } };
     case GENERATOR: return { { "lp_generator", 1 } };
@@ -172,7 +179,7 @@ grid::Grid Net(const Plan& p) {
         if (t.kind == POLE) m.poles.push_back(t.id);
         else if (t.kind == SUPPLY || t.kind == GENERATOR) m.sources.push_back({ t.id, t.kind == SUPPLY, true });
         else if (Uses(t.kind)) m.users.push_back({ t.id });
-        else { const Thing* on = Holds(p, t); m.pots.push_back({ t.id, on ? on->id : 0, true }); }
+        else if (t.kind == TRANSFORMER) { const Thing* on = Holds(p, t); m.pots.push_back({ t.id, on ? on->id : 0, true }); }
     }
     for (const Run& r : p.runs) {
         const Thing *a = p.Of(r.a), *b = p.Of(r.b);
@@ -253,7 +260,7 @@ Mark Read(const std::string& note) {
     m.found = note.find(" found") != std::string::npos; m.trailer = note.find(" trailer") != std::string::npos;
     return m;
 }
-static double Within(Kind k) { return k == POLE ? 2 : k == TRANSFORMER ? 3.2 : Uses(k) ? 5 : 2.5; }      // m beside its plan, and it is still the one that was planned there. A transformer goes as far off as its pole, and that may be turned round
+static double Within(Kind k) { return k == POLE ? 2 : k == TOWER ? 3.5 : k == TRANSFORMER ? 3.2 : Uses(k) ? 5 : 2.5; }      // m beside its plan, and it is still the one that was planned there. A transformer goes as far off as its pole, and that may be turned round
 constexpr double MOVED = 1.5, STIRS = .3;                          // m from where it stood: it is another one, or was set down anew; m that do not matter
 std::vector<Step> Match(const std::vector<Real>& things, const std::vector<Strung>& runs, const std::vector<Piece>& pieces, bool add) {
     std::vector<Step> out;

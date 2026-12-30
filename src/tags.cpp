@@ -7,7 +7,7 @@
 using namespace host;
 namespace tags {
 static const char* const ITEMS[] = { "lp_pole", "lp_pole_bundle", "lp_big_reel", "lp_transformer", "lp_wire_trailer", "lp_house", "lp_workshop", "lp_supply", "lp_generator", "lp_generator_trailer",
-    "lp_bucket_truck", "lp_bucket_crane", "lp_crane_digger", "lp_cherry_picker" };
+    "lp_bucket_truck", "lp_bucket_crane", "lp_crane_digger", "lp_cherry_picker", "lp_tower_base", "lp_tower_middle", "lp_tower_top", "lp_tower_arm", "lp_flatbed" };
 constexpr unsigned WAITS = 240;                                    // ticks: after that what was saved and did not turn up is gone
 static std::vector<Thing> all;
 static std::vector<Saved> waiting;

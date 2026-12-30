@@ -3,6 +3,10 @@
 # What can be planned, and all the sums, come from the mod itself: src/plan.cpp.
 [items]
 lp_pole = ["Wood pole, 12 m", 460]
+lp_tower_base = ["Tower section 1, base", 6800]
+lp_tower_middle = ["Tower section 2, middle", 4900]
+lp_tower_top = ["Tower section 3, top", 3200]
+lp_tower_arm = ["Tower section 4, crossarm", 5400]
 lp_insulators = ["Insulators, 2 boxes of 12", 310]
 lp_big_reel = ["Power wire, 1000 m on a big reel", 1650]
 lp_transformer = ["Pole transformer, 25 kVA", 1900]

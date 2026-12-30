@@ -9,6 +9,7 @@
 #include "poles.h"
 #include "pots.h"
 #include "tags.h"
+#include "towers.h"
 #include "wires.h"
 #include <algorithm>
 #include <cmath>
@@ -25,6 +26,7 @@ struct Sort { layout::Kind kind; const char *type, *title, *about; float w, l, h
 static const Sort SORTS[] = {
     { layout::SUPPLY, "power.supply", "Grid supply", "Where a line gets its power. Stand it within 25 m of the first pole.", 2.7f, 1.9f, 2.8f, 10, "supply" },
     { layout::POLE, "power.pole", "Wood pole, 12 m", "Carries the wire. Drag a row of them and the line hangs between. The long side of its box is the crossarm.", 2.5f, .4f, 10.2f, (float)layout::STEP, "pole" },
+    { layout::TOWER, "power.tower", "Steel tower, 19 m", "Goes up in four sections. A section that a crane brings close to its place here goes on by itself.", 9.6f, 2.6f, 19.3f, 100, "tower" },
     { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply.", .032f, 0, 0, 0, nullptr },
     { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and gives power to the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
     { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to a house or a workshop. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
@@ -56,6 +58,13 @@ static bool Really(uint32_t tag, layout::Thing* t) {               // where that
     machine::Part b;
     double p[3];
     if (!g) return false;
+    if (t->kind == layout::TOWER) {
+        const towers::Tower* o = towers::Of(tag);
+        if (!o) return false;
+        t->at = wires::Of(o->foot); t->yaw = o->yaw;
+        layout::Stand(sizes, t);
+        return true;
+    }
     if (t->kind == layout::POLE) {
         const poles::Pole* o = poles::Of(tag);
         if (!o || !wires::Pins(tag, t->tie)) return false;
@@ -185,6 +194,7 @@ static int Facts(const PlanPiece* p, PlanFact* out, int most) {
         l.Add("Crossarm", !layout::Askew(drawn, *t, &off) ? "no line yet" : std::fabs(off) < 5 ? "square to the line" : Says("turn it %.0f deg %s", std::fabs(off), off > 0 ? "left" : "right"));
         if (layout::On(drawn, *t)) l.Add("Carries", "a transformer");
         break;
+    case layout::TOWER: l.Add("Goes up in", "4 sections, with a crane"); break;
     case layout::SUPPLY: case layout::GENERATOR: break;            // these have it of themselves
     default: { const std::string no = Missing(t->id); l.Add("Power", no.empty() ? "yes" : no); }
     }
@@ -242,6 +252,7 @@ static std::vector<layout::Real> Standing() {
     static const struct { const char *item, *body; layout::Kind kind; } SET[] = { { "lp_supply", "thing", layout::SUPPLY }, { "lp_house", "thing", layout::HOUSE }, { "lp_workshop", "thing", layout::WORKSHOP },
         { "lp_generator", "thing", layout::GENERATOR }, { "lp_generator_trailer", "frame", layout::GENERATOR } };
     std::vector<layout::Real> v;
+    for (const towers::Tower& t : towers::All()) if (t.up == tower::PARTS) v.push_back({ t.id, layout::TOWER, wires::Of(t.foot), t.yaw, false });
     for (const poles::Pole& p : poles::All()) if (p.state.firm) {
         const double g = game::Ground(site, p.at[0], p.at[2]);
         v.push_back({ p.id, layout::POLE, { p.at[0], std::isfinite(g) ? g : p.at[1] + pole::RIGHT_DEPTH, p.at[2] }, std::atan2(p.front[0], p.front[2]), false });
@@ -317,6 +328,15 @@ void Tick() {
     if (!told) { told = true; Tell(); }
     if (ticks < AFTER || ticks % LOOKS != 23 || !sizes.whole || !*planner->Map() || !jobs::Keep().empty()) return;      // a contract's site is still being set up
     Follow();
+}
+bool Tower(double x, double z, double within, double at[3], double* turned) {
+    if (!planner) return false;
+    bool found = false;
+    for (const PlanPiece& p : Pieces()) if (!strcmp(p.type, "power.tower") && p.state != PLAN_BUILT) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) {
+        within = d; found = true; *turned = p.yaw;
+        for (int k = 0; k < 3; k++) at[k] = p.at[k];
+    }
+    return found;
 }
 void Close() { drawn = {}; net = {}; rests.clear(); fresh = worked = looked = false; }
 }
