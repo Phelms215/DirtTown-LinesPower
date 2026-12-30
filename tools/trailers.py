@@ -25,7 +25,7 @@ def finish(out, T, parts, wheels, mass, com, roll, shapes, eye_z, jack_z, track,
     M += '[[body]]\nname = "frame"\npart = "body"\nmass = %g\ncenter_of_mass = %s\nfriction = 0.8\nroll_mass = %g\nshape = [\n  %s,\n]\n\n' % (mass, vec(com), roll, ',\n  '.join(shapes))
     M += '[[body]]\nname = "jack_leg"\npart = "jack_leg"\norigin = %s\nmass = 30\nfriction = 0.9\nshape = [\n  %s,\n]\n\n' % (vec((0, .6, jack_z)), box((.12, .03, .10), (0, .09, jack_z)))
     M += joint('jack', 'slider', 'frame', 'jack_leg', (0, .6, jack_z), (0, -1, 0), 0, .5) + ram('jack', .1, 30000, deg=False)
-    M += '[tow_eye]\neye = [0, 0.56, %g]\nlike = "trailer"\njack = "jack"\nreach = 0.35\nreach_y = 0.54\ndraw_rate = 0.5\nyaw_max_deg = 70\npitch_max_deg = 26\nroll_max_deg = 18\n\n' % eye_z
+    M += '[tow_eye]\neye = [0, 0.56, %g]\nlike = "trailer"\njack = "jack"\nreach = 0.8\nreach_y = 0.95\ndraw_rate = 0.5\nyaw_max_deg = 70\npitch_max_deg = 26\nroll_max_deg = 18\n\n' % eye_z
     M += '[wheels]\nradius = 0.4\nwidth = 0.20\nrim_radius = 0.22\nmass = 28\ntyre_freq = 3.2\ntyre_pressure = %g\nfriction = 1.3\nwear = 2\ncompact_depth = 0.05\nbrake_torque = %g\n\n' % (pressure, brake)
     for n, z in axles: M += '[[axle]]\nname = "%s"\nbody = "frame"\nz = %g\ny = 0.4\ntrack = %g\nmount = "tyre"\n\n' % (n, z, track)
     if len(axles) > 1: M += '[[bogie]]\nname = "tandem"\naxles = [%s]\npitch_max_deg = 4\nrate = 0.6\n\n' % ', '.join('"%s"' % n for n, _ in axles)
