@@ -1,0 +1,39 @@
+#include "../src/net/rope.h"
+#include "check.h"
+using namespace rope;
+#define STR_(x) #x
+#define STR(x) STR_(x)
+#define CHECK(...) Check(__FILE__ ":" STR(__LINE__) " " #__VA_ARGS__, (__VA_ARGS__))
+#define CHECK_QUIET(...) do { if (!(__VA_ARGS__)) CHECK(__VA_ARGS__); } while (0)
+static double Zero(double, double) { return 0; }
+static double Most(const Line& l) { double m = 0; for (size_t i = 1; i < l.n.size(); i++) m = std::max(m, std::hypot(l.n[i].x - l.n[i - 1].x, l.n[i].z - l.n[i - 1].z)); return m; }
+int main() {
+    Line l; l.most = 400; l.Start(7, { 0, 1.2, 0 });
+    for (int i = 0; i <= 1200; i++) CHECK_QUIET(l.Carry(i * .1, 3 * std::sin(i * .01)));      // 120 m, a little to and fro
+    CHECK(l.Len() > 122 && l.Len() < 132); CHECK(Most(l) <= 1.0001);
+    auto s = l.Shape(Zero); CHECK(std::fabs(s[60].y - LIES) < 1e-9); CHECK(std::fabs(s[0].y - 1.2) < 1e-9); CHECK(s[1].y < 1.2 && s[1].y > .2);      // on the ground, up to its knot
+    // the middle is taken up 12 m to a pole at 40
+    const int g = l.Near({ 40, 1, 3 * std::sin(4.) }, 2, s); CHECK(g > 38 && g < 46); CHECK(l.Grab(g, { 40, 1, 0 }));
+    for (int i = 0; i <= 110; i++) { l.Of(HAND, 0)->at = { 40, 1 + i * .1, 0 }; CHECK_QUIET(l.Settle()); } CHECK(Most(l) <= 1.6);
+    CHECK(l.Hang(2, { 40, 12, 0 })); CHECK(!l.Of(HAND, 0)); s = l.Shape(Zero); const int r = l.Of(ROLLER, 2)->s; CHECK(std::fabs(s[(size_t)r].y - 12) < 1e-9); CHECK(s[(size_t)r + 1].y < 12 && s[(size_t)r + 30].y < .1);
+    CHECK(r >= std::hypot(40, 10.8)); 
+    // the next at 80, the last at 118: then it hangs free between them once there is little to spare
+    for (double x : { 80., 118. }) { s = l.Shape(Zero); const int k = l.Near({ x, 1, 0 }, 4, s); CHECK(k > 0 && l.Grab(k, { x, 1, 0 })); for (int i = 0; i <= 110; i++) { l.Of(HAND, 0)->at.y = 1 + i * .1; CHECK_QUIET(l.Settle()); } CHECK(l.Hang((uint32_t)x, { x, 12, 0 })); }
+    CHECK(l.holds.size() == 4); for (size_t i = 1; i < l.holds.size(); i++) CHECK_QUIET(l.holds[i].s - l.holds[i - 1].s >= Far(l.holds[i].at, l.holds[i - 1].at));
+    CHECK(!l.Grab(l.Len() + 5, { 0, 0, 0 }));
+    // the end is walked to the winch, and pulled at until it is tight: then it does not move
+    CHECK(l.Grab(l.Len(), l.End())); l.Of(HAND, 0)->at = { 135, 1, 0 }; CHECK(l.Settle()); l.Release(); l.reel = false;
+    { Line t = l; CHECK(t.Grab(t.Len(), t.End())); t.Of(HAND, 0)->at = { 300, 1, 0 }; const int n = t.Of(HAND, 0)->s; CHECK(!t.Settle()); CHECK(t.Of(HAND, 0)->s == n); }
+    { Line t; CHECK(t.Load(l.Save())); CHECK(t.Len() == l.Len() && t.holds.size() == l.holds.size() && std::fabs(t.n[50].x - l.n[50].x) < .01); CHECK(!t.Load("1 2")); CHECK(!t.Load("")); }
+    // reel on the ground pays out when the line is lifted beside it
+    { Line t; t.most = 100; t.Start(1, { 0, 1, 0 }); for (int i = 0; i < 300; i++) t.Carry(i * .1, 0); const int had = t.Len(); CHECK(t.Grab(had - 3, { 29, 1, 0 })); for (int i = 0; i < 110; i++) { t.Of(HAND, 0)->at.y = 1 + i * .1; CHECK_QUIET(t.Settle()); } CHECK(t.Len() > had && t.Len() <= 100); }
+    { Line t; t.most = 20; t.Start(1, { 0, 1, 0 }); bool ok = true; for (int i = 0; i < 300; i++) ok = t.Carry(i * .1, 0); CHECK(!ok); CHECK(t.Len() == 20); }
+    // drawing it through: slack first, then the coupling comes, slowly past the rollers
+    Through w; w.Begin({ { 0, 12, 0 }, { 40, 12, 0 }, { 80, 12, 0 }, { 118, 12, 0 }, { 135, 6, 0 } }, { 60, 48, 40, 24 });
+    CHECK(w.Slack() > 25); int k = 0; double t = 0; while (w.Slack() > 1e-6 && t < 200) { k = w.Draw(.8 / 60, 1 / 60.); t += 1 / 60.; } CHECK(k == 1 || k == 2); CHECK(w.front < .1); CHECK(w.Sag(0) > 1.5 && w.Sag(0) < 2); const double low = w.Pull(.8);
+    while (!w.There() && t < 400) { k = w.Draw(.8 / 60, 1 / 60.); CHECK_QUIET(k == 2); t += 1 / 60.; } CHECK(w.There()); CHECK(std::fabs(w.front - w.To(3)) < .06); CHECK(w.Pull(.8) > low + .5); CHECK(w.Draw(1, 1) == 0);
+    CHECK(std::fabs(w.Point(w.To(1)).y - 12) < 1e-6 && w.Point(w.To(1) / 2).y < 11);
+    // too fast: it jumps out at the first roller, and stays there until someone sets it right
+    w.Begin(w.at, { 41, 41, 39, 24 }); for (int i = 0; i < 6000 && k != 3; i++) k = w.Draw(2. / 60, 1 / 60.); CHECK(k == 3 && w.stuck == 1 && w.front < w.To(1)); CHECK(w.Draw(.01, .02) == 0); CHECK(w.Pull(0) > 12); w.stuck = -1; CHECK(w.Draw(.01, .02) == 2);
+    return Done();
+}
