@@ -24,6 +24,8 @@ extern float look, yaw;                                            // how far do
 extern bool foot;                                                  // on foot
 extern int carried;                                                // the loose piece in their arms, or -1
 extern bool work_pressed, work_held, smooth_pressed, smooth_held;  // Hand Tools' keys, whatever the player has set them to
+extern bool window;                                                // Planner's or the company's is open: the letters one types there work nothing of ours
+extern bool slow_pressed, stow_pressed, unhook_pressed;            // the boom's keys that count once, on foot
 extern base::Land& land;
 
 bool Join();                                                       // finds the other mods. false: Hand Tools is not there

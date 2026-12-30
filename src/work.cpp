@@ -62,7 +62,7 @@ void Tick() {
     if (full != (carried >= 0)) since = ticks;
     full = carried >= 0;
     if (!foot) pots::Tells();
-    if (!foot || full || (planner && planner->IsOpen())) return;
+    if (!foot || full || window) return;
     const bool pressed = work_pressed && Ready(), other = smooth_pressed && Ready();
     const bool held = work_held && Ready();
     if (held && loads::Holding() && loads::Empty(false, false, true)) return;      // the hands are on it: whatever else one looks at while one turns has to wait

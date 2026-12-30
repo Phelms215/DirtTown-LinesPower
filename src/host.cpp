@@ -1,5 +1,6 @@
 #include "host.h"
 #include "base/file.h"
+#include "company.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -59,6 +60,7 @@ bool Join() {
     ReadFigures();
     return hands != nullptr;
 }
+bool window = false, slow_pressed = false, stow_pressed = false, unhook_pressed = false;
 void Look() {
     static bool worked = false, turned = false;
     ml->PlayerPos(site, me);
@@ -71,7 +73,12 @@ void Look() {
     work_pressed = work_held && !worked;
     smooth_pressed = smooth_held && !turned;
     worked = work_held; turned = smooth_held;
-    if ((planner && planner->IsOpen()) || !foot) work_pressed = work_held = smooth_pressed = smooth_held = false;
+    slow_pressed = ml->KeyPressed(MOD, "slow and careful") != 0;      // asked always, or one pressed long ago counts when one climbs into a bucket
+    stow_pressed = ml->KeyPressed(MOD, "stow everything") != 0;
+    unhook_pressed = ml->KeyPressed(MOD, "open the hook") != 0;
+    window = (planner && planner->IsOpen()) || company::WindowOpen();
+    if (window || !foot) slow_pressed = stow_pressed = unhook_pressed = false;
+    if (window || !foot) work_pressed = work_held = smooth_pressed = smooth_held = false;
 }
 
 std::string Says(const char* format, ...) {

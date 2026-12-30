@@ -151,7 +151,7 @@ static void Moves(const Truck& t) {
 // What hangs on the hook comes off from the cab: a pole's eye is seven metres up once it stands. Only when nothing hangs on it any more
 constexpr double SLACK = 1200;                                     // N the hook may still carry: the chain itself
 static void Unhooks(const Truck& t) {
-    if (!t.rig->crane || !(machine::Occupied(t.m) ? machine::Pressed(t.m, "unhook") : bucket::Works(t) && ml->KeyPressed(MOD, "open the hook"))) return;
+    if (!t.rig->crane || !(machine::Occupied(t.m) ? machine::Pressed(t.m, "unhook") : bucket::Works(t) && unhook_pressed)) return;
     double at[3];
     game::Chain c;
     const bool there = World(t.m, host::At(t.figures, "hook"), at) && game::ChainAt(site, at, .6, &c);

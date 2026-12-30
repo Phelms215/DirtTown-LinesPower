@@ -16,7 +16,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define HAND_TOOLS_API 1
+#define HAND_TOOLS_API 2      // `version` in the table says which one the player has: ask it before you use what came later
 
 // Left, up, forward and place: the game's own layout. at[3] is at[2] again
 typedef struct HandPose { float x[4], y[4], z[4], pad[4]; double at[4]; } HandPose;
@@ -105,6 +105,10 @@ typedef struct HandToolsApi {
     uint32_t (*AddBarrow)(uintptr_t site, const double at[3], float yaw, const HandLoad* load);      // its id, or 0. load may be null
     int (*RemoveBarrow)(uintptr_t site, uint32_t id);             // 0 while it is being pushed
     int (*Way)(int (*way)(uintptr_t site, const HandSpot* spot)); // be asked whether a wheelbarrow can go somewhere. Return one of the HAND_ values
+
+    // ---- version 2 (Hand Tools 0.1.2). Only when version >= 2
+    // Call it each tick while a window of yours has the keyboard: what the player types there then works no tool
+    void (*Rest)(void);
 } HandToolsApi;
 
 typedef const HandToolsApi* (*HandToolsGetFn)(int version);
@@ -116,6 +120,6 @@ typedef const HandToolsApi* (*HandToolsGetFn)(int version);
 static inline const HandToolsApi* HandToolsBind(void) {
     HMODULE h = GetModuleHandleA("hand_tools.dll");
     HandToolsGetFn get = h ? (HandToolsGetFn)(void*)GetProcAddress(h, "HandToolsGet") : 0;
-    return get ? get(HAND_TOOLS_API) : 0;
+    return get ? get(1) : 0;             // an older one does as well: it lacks only what came later
 }
 #endif

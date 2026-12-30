@@ -140,7 +140,7 @@ bool Takes(bool pressed, bool other) {
 }
 
 // ---- its levers
-bool Lever(const char* name) { return ml->KeyHeld(MOD, name) != 0; }
+bool Lever(const char* name) { return !window && ml->KeyHeld(MOD, name) != 0; }
 bool Works(const trucks::Truck& t) { return foot && t.id && t.id == (ticks - remote_at < 3 ? remote : aboard); }      // with the remote in hand the levers of one's own bucket rest
 static const char *const OUTWARD = "upper boom up, bucket out", *const BACKWARD = "upper boom down, bucket back";
 std::string Keys(const trucks::Truck& t) {
@@ -153,14 +153,14 @@ std::string Keys(const trucks::Truck& t) {
 }
 boom::Wish Levers(const trucks::Truck& t) {
     boom::Wish w;
-    if (planner && planner->IsOpen()) return w;
+    if (window) return w;
     const auto axis = [](const char* more, const char* less) { return (double)(Lever(more) - Lever(less)); };
     const bool by_hand = t.id != aboard;
     w.slew = axis("boom left", "boom right"); w.lower = axis("boom up", "boom down"); w.reach = axis("boom longer", "boom shorter");
     if (t.rig->upper) w.upper = axis(OUTWARD, BACKWARD);
     if (t.rig->turn) w.turn = axis(OUTWARD, BACKWARD);
     if (by_hand) w.legs = axis("legs down", "legs up");
-    w.fine = ml->KeyPressed(MOD, "slow and careful") != 0; w.stow = ml->KeyPressed(MOD, "stow everything") != 0;
+    w.fine = slow_pressed; w.stow = stow_pressed;
     if (t.rig->crane) (t.line ? w.winch : w.hoist) = t.line ? axis("hook up", "hook down") : axis("hook down", "hook up");      // with a line on it these keys are the winch's
     return w;
 }
