@@ -1,6 +1,7 @@
 #include "pulls.h"
 #include "bucket.h"
 #include "fit.h"
+#include "mains.h"
 #include "poles.h"
 #include "reels.h"
 #include "trucks.h"
@@ -175,6 +176,7 @@ bool Held(const goods::Thing& t, HandHeld* h) {
     }
     if (pole && !j.guide.Of(rope::ROLLER, pole->id)) {
         if (!pole->ready) { Card(title, "This pole has to stand firm and have its three insulators first"); return true; }
+        if (mains::Live(pole->id)) { Card(title, "The line on this pole is live", nullptr, nullptr, "Switch the supply off first"); return true; }
         Card(title, work::Share() > 0 ? Says("Hanging the roller, %.0f%%", work::Share() * 100) : "A roller fits on this crossarm", "Hold to lay it in a roller");
         if (work::Takes(0x70000 + pole->id, 1.5, h->work_held != 0)) does(j.Lay(*pole), nullptr);
         return true;
@@ -226,6 +228,7 @@ bool Empty(bool pressed, bool other, bool held) {
                 return true;
             }
             if (j.clamped[k]) { Card("The wire", "It is clamped here", nullptr, nullptr, "On to the next pole"); return true; }
+            if (std::any_of(j.poles.begin(), j.poles.end(), mains::Live)) { Card("The wire", "The line it is clamped to is live", nullptr, nullptr, "Switch the supply off first"); return true; }
             const bool right = j.sag >= pull::SAG_LOW && j.sag <= pull::SAG_HIGH;
             Card("The wire", !right ? j.sag > pull::SAG_HIGH ? "It hangs too low" : "It is too tight" : work::Share() > 0 ? going : "Its sag is right", right ? "Hold to clamp the three wires" : nullptr, nullptr, right ? nullptr : "The winch has to set the sag before it is clamped");
             if (!right || !work::Takes(0x90000 + p->id, 3, held)) return true;

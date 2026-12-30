@@ -113,7 +113,7 @@ static bool Leads(bool held) {                                     // up at the 
         for (const auto& [id, title] : supplies) {
             if (wires::Between(p.id, id) || !wires::Pins(id, high, &from) || rope::Far(from, mid) > layout::LEADS) continue;
             const double d = rope::Far(from, mid);
-            const char* no = !wires::Ready(p.id) ? "This pole has to stand firm and have its three insulators first" : On(id) ? "Its breaker is on. Switch it off first" : nullptr;
+            const char* no = !wires::Ready(p.id) ? "This pole has to stand firm and have its three insulators first" : On(id) ? "Its breaker is on. Switch it off first" : Live(p.id) ? "The line on this pole is live. Switch its supply off first" : nullptr;
             Card(title, work::Share() > 0 ? Says("Tying its wires on, %.0f%%", work::Share() * 100) : no ? no : Says("It stands %.0f m from this pole", d), no ? nullptr : "Hold to pull up its three wires and tie them on");
             if (!no && work::Takes(0xE0000 + id, 5, held)) { wires::Add(id, p.id, d * layout::SLACK); ml->Toast("The line hangs on the supply now"); }
             return true;
