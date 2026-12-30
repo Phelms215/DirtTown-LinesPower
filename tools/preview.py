@@ -2,6 +2,7 @@
 usage: preview.py <models folder> <items folder> <folder for the pictures> [name ...]"""
 import os, struct, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
+from quiet import workers
 import tomllib
 import numpy as np
 sys.dont_write_bytecode = True
@@ -109,7 +110,7 @@ if __name__ == '__main__':
         row = [put(m(n), at) for n, at in (('reel', (-1.3, .28, 0)), ('reel_empty', (-.65, .28, 0)), ('guide_reel', (0, .28, 0)), ('guide_reel_empty', (.65, .28, 0)), ('insulator_box', (1.3, 0, 0)), ('roller', (1.8, .21, 0)), ('board', (-1.9, .05, 0)))]; add('line_things', [([g2] + row, (1.2, 1.4, 2.8), (0, .2, 0)), ([g2] + row, (1.9, .9, 1.3), (1.3, .15, 0), 2.4)])
         row = [put(m('meter'), (0, .6, .4)), put(m('panel'), (0, .6, -.3)), put(m('breaker'), (0, .6, .7))] + [put(m('panel_breaker'), np.array((0, .6, -.3)) + b) for b in F['panel']['breakers']]; add('wall_things', [(row, (1.2, .9, .5), (0, .6, .1), 2.4), (row, (1.0, .7, -.6), (0, .6, -.2), 2.4)])
     from functools import partial
-    with ProcessPoolExecutor() as X:
+    with ProcessPoolExecutor(workers()) as X:
         R = {}
         for name, views, across, k in JOBS: R[name] = ([X.submit(draw, v[0], v[1], v[2], 760, 540, v[3] if len(v) > 3 else 2.1) for v in views], across)
         for name, (v, across) in R.items(): sheet(f'{OUT}/{name}.png', [q.result() for q in v], across); print('drew', f'{OUT}/{name}.png', flush=True)

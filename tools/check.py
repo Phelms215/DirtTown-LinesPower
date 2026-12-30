@@ -2,6 +2,7 @@
 and the tipping moment. usage: check.py <models folder> <items folder>          Ends with 1 when something is wrong."""
 import collections, itertools, math, os, random, re, sys, tomllib
 from concurrent.futures import ProcessPoolExecutor
+from quiet import workers
 sys.dont_write_bytecode = True
 import numpy as np
 from overlap import boxes_meet, triangles_meet
@@ -65,7 +66,7 @@ def clash(n, q, pole=False, boxes=True):
     return out
 def job(a): return a, clash(a[0], a[1], **(a[2] if len(a) > 2 else {}))
 def run(jobs):
-    with ProcessPoolExecutor() as X: return list(X.map(job, jobs, chunksize=max(1, min(16, len(jobs) // 64))))
+    with ProcessPoolExecutor(workers()) as X: return list(X.map(job, jobs, chunksize=max(1, min(16, len(jobs) // 64))))
 def tell(R):
     by = collections.OrderedDict()
     for a, h in R:
