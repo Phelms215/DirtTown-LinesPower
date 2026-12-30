@@ -275,7 +275,7 @@ def crane(out, item, title, with_bucket):
     P('hook', 'block', BK - (0, .33, 0), 'middle of the hook'); P('hook_top', 'block', BK, 'top of the block: the line ends here'); P('line_end', 'hanger', BK, 'the mod draws the hook line from here to hook_top')
     P('line_drop', 'head', HT, 'where the line leaves the sheave, straight down'); P('line_drum', 'lower', WD + (0, .197, 0), 'where the line comes off the winch'); P('line_roller', 'tip', W(0, .385, 5.965), 'the line passes over this roller'); P('line_sheave', 'tip', H(0, .185, 0), 'and over the sheave')
     P('auger_tip', 'auger', tip, 'the point of the auger. It is this deep when auger_feed is this far out'); P('auger_pin', 'tip', AP, 'the auger hangs from here'); P('claw_middle', 'head', H(0, CLAW_Y, POLE_F), 'middle of a pole in the claws')
-    T.info.update(auger_length=AUG, auger_radius=RAD, claws_open_deg=OPEN, line_radius=.011, drum_radius=.197)
+    T.info.update(hook_number=4 + [e[4] for e in T.eyes].index('crane hook'), auger_length=AUG, auger_radius=RAD, claws_open_deg=OPEN, line_radius=.011, drum_radius=.197)
     T.finish(out, heavy.REAR, heavy.WHEELS, ['front', 'rear_a', 'rear_b'], heavy.RUNNING, True)
     return T
 

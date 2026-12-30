@@ -3,6 +3,7 @@
 #include "bucket.h"
 #include "fit.h"
 #include "host.h"
+#include "loads.h"
 #include "poles.h"
 #include "pulls.h"
 #include "reels.h"
@@ -88,6 +89,8 @@ static Data Now() {
         d.Add("hook").Set("truck", (double)id).Set("hook", i).Set("tool", goods::Id(h.t));
     for (const auto& [id, h] : trucks::Holes()) d.Add("hole").Set("truck", (double)id).Set("at", Array{ h.hole.x, h.hole.z }).Set("level", h.hole.level).Set("top", h.top)
         .Set("carries", h.hole.carries).Set("stuff", h.hole.stuff);
+    for (const loads::Slung& s : loads::Keep()) d.Add("hangs").Set("truck", (double)s.truck).Set("load", (double)s.load).Set("eye", s.eye).Set("length", s.length)
+        .Set("lies", Array{ s.lies.at[0], s.lies.at[1], s.lies.at[2], s.lies.turned[0], s.lies.turned[1], s.lies.turned[2], s.lies.turned[3] });
     for (const auto& [id, m] : reels::Metres()) d.Add("trailer").Set("id", (double)id).Set("metres", m);
     for (const wires::Span& s : wires::All()) {
         Table& t = d.Add("wire").Set("id", (double)s.id).Set("ends", Array{ (double)s.end[0], (double)s.end[1] }).Set("tied", Array{ s.tied[0], s.tied[1] }).Set("metres", s.metres);
@@ -121,6 +124,15 @@ static void Take(const Data& d) {
         holes[Id(*t, "truck")] = h;
     }
     trucks::Open(holes);
+    std::vector<loads::Slung> hung;
+    for (const Table* t : d.All("hangs")) if (const double l = t->Number("length"); Id(*t, "truck") && Id(*t, "load") && l >= .5 && l < 60) {
+        loads::Slung s{ Id(*t, "truck"), Id(*t, "load"), (int)std::clamp(t->Number("eye"), 0., 9.), l, {} };
+        const auto n = t->Numbers("lies");
+        if (n.size() == 7) for (size_t i = 0; i < 7; i++) if (i < 3) s.lies.at[i] = n[i]; else s.lies.turned[i - 3] = (float)n[i];
+        else s.lies.turned[3] = 0;
+        hung.push_back(s);
+    }
+    loads::Hang(hung);
     reels::All metres;
     for (const Table* t : d.All("trailer")) if (const double m = t->Number("metres", -1); Id(*t) && m >= 0) metres[Id(*t)] = m;
     reels::Open(metres);

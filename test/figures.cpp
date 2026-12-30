@@ -19,6 +19,7 @@ int main() {
         { "generator", "plug_1", "breaker", "start" }, { "generator_trailer", "plug_1", "breaker", "start" }, { "pole_bundle", "pole_1", "pole_6" } };
     for (const auto& row : all) for (int i = 1; i < 16 && row[i]; i++) Check((std::string(row[0]) + " " + row[i]).c_str(), !f.At(row[0], row[i]).body.empty());
     for (const char* n : { "drill.grip", "cutters.cuts", "insulator.groove", "roller.groove" }) Check(n, f.points.count(n) == 1);
+    Check("the hook's number", f.Number("bucket_crane", "hook_number", 0) == 8 && f.Number("crane_digger", "hook_number", 0) == 8);
     Check("rows", f.rows["panel.breakers"].size() > 6 && f.Number("pole", "eye_up", 0) == 9.2 && !f.At("pole", "nothing").there);
     return Done();
 }

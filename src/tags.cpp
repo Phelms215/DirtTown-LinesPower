@@ -6,7 +6,7 @@
 
 using namespace host;
 namespace tags {
-static const char* const ITEMS[] = { "lp_pole", "lp_transformer", "lp_wire_trailer", "lp_house", "lp_workshop", "lp_supply", "lp_generator", "lp_generator_trailer",
+static const char* const ITEMS[] = { "lp_pole", "lp_pole_bundle", "lp_big_reel", "lp_transformer", "lp_wire_trailer", "lp_house", "lp_workshop", "lp_supply", "lp_generator", "lp_generator_trailer",
     "lp_bucket_truck", "lp_bucket_crane", "lp_crane_digger", "lp_cherry_picker" };
 constexpr unsigned WAITS = 240;                                    // ticks: after that what was saved and did not turn up is gone
 constexpr double NEAR_TO = 1.2;                                    // m it may have rolled or sunk since

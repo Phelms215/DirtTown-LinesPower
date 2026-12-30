@@ -149,18 +149,28 @@ boom::Wish Levers(const trucks::Truck& t) {
     if (t.rig->crane) (t.line ? w.winch : w.hoist) = t.line ? axis("hook up", "hook down") : axis("hook down", "hook up");      // with a line on it these keys are the winch's
     return w;
 }
-void Remote(HandHeld*) {
+static const char* Called(const trucks::Truck& t) {
+    const std::string i = t.rig->item;
+    return i == "lp_bucket_truck" ? "Bucket truck" : i == "lp_bucket_crane" ? "Bucket and crane truck" : t.rig->crane ? "Crane truck" : "Cherry picker";
+}
+void Remote(HandHeld* h) {                                         // it stays with the truck it works until one switches it over
+    std::vector<trucks::Truck*> near_by;
+    for (trucks::Truck& t : trucks::All()) if (std::hypot(t.at[0] - me[0], t.at[2] - me[2]) < REMOTE) near_by.push_back(&t);
+    const auto far_ = [](const trucks::Truck* t) { return std::hypot(t->at[0] - me[0], t->at[2] - me[2]); };
+    std::sort(near_by.begin(), near_by.end(), [&](const auto* a, const auto* b) { return far_(a) < far_(b); });
     trucks::Truck* best = Aboard();
-    double d = REMOTE;
-    if (!best) for (trucks::Truck& t : trucks::All()) {
-        const double l = std::hypot(t.at[0] - me[0], t.at[2] - me[2]) + (t.id == remote ? -4 : 0);      // it stays with the one it works
-        if (l < d) { d = l; best = &t; }
-    }
+    if (!best) for (trucks::Truck* t : near_by) if (t->id == remote) best = t;
+    if (!best && !near_by.empty()) best = near_by[0];
     if (!best) { Card("Remote control", "There is no truck with a boom within 45 m"); return; }
+    const bool more = !aboard && near_by.size() > 1;
+    if (more && h->work_pressed) {                                 // the next in the order they were bought, so that each has its turn
+        trucks::Truck *next = nullptr, *first = near_by[0];
+        for (trucks::Truck* t : near_by) { if (t->id < first->id) first = t; if (t->id > best->id && (!next || t->id < next->id)) next = t; }
+        best = next ? next : first;
+    }
     remote = best->id; remote_at = ticks;
-    const bool stands = best->boom.Bears();
-    Card("Remote control", best->rig->item == std::string("lp_bucket_truck") ? "Bucket truck" : best->rig->crane ? "Crane truck" : "Cherry picker", nullptr, near_ && !aboard ? "Climb into the bucket" : nullptr,
-        stands ? Keys(*best).c_str() : (Key("legs down") + " puts its legs down").c_str());
+    Card("Remote control", aboard ? std::string(Called(*best)) : Says("%s, %.0f m away", Called(*best), far_(best)), more ? "Next truck" : nullptr, near_ && !aboard ? "Climb into the bucket" : nullptr,
+        best->boom.Bears() ? Keys(*best).c_str() : (Key("legs down") + " puts its legs down").c_str());
 }
 
 void Tick() {

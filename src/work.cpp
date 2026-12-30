@@ -1,6 +1,7 @@
 #include "work.h"
 #include "bucket.h"
 #include "fit.h"
+#include "loads.h"
 #include "pulls.h"
 #include "reels.h"
 #include "wires.h"
@@ -17,7 +18,7 @@ static double done = 0;
 
 bool Ready() { return ticks - since >= MOMENT; }
 void Changed() { since = ticks; done = 0; }
-void Open() { since = last = touched = 0; held_kind = -1; spot = 0; done = 0; }
+void Open() { loads::Open(); since = last = touched = 0; held_kind = -1; spot = 0; done = 0; }
 void LetGo() { since = ticks; done = 0; }
 double Far(const double p[3]) { return std::hypot(p[0] - me[0], p[1] - me[1] - .35, p[2] - me[2]); }
 double Off(const double p[3]) {
@@ -64,6 +65,7 @@ void Tick() {
         return;
     }
     if (bucket::Takes(pressed, other)) return;
+    if (loads::Empty(pressed, other && !bucket::Near(), held)) { if (other && bucket::Near()) bucket::Climb(); return; }
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
     if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held)) return;
     if (fit::Empty(pressed)) return;

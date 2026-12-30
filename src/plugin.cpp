@@ -3,6 +3,7 @@
 #include "fit.h"
 #include "host.h"
 #include "keep.h"
+#include "loads.h"
 #include "poles.h"
 #include "pulls.h"
 #include "reels.h"
@@ -63,6 +64,7 @@ static void Tick(uintptr_t s) {
     if (ticks < SETTLED) return;
     bucket::Tick();
     trucks::Tick();
+    loads::Tick();
     reels::Tick();
     pulls::Tick();
     wires::Tick();

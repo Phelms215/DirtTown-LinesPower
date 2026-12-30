@@ -1,6 +1,7 @@
 #include "trucks.h"
 #include "bucket.h"
 #include "host.h"
+#include "loads.h"
 #include "tags.h"
 #include "game/chain.h"
 #include "game/hold.h"
@@ -114,9 +115,9 @@ static void Unhooks(const Truck& t) {
     double at[3];
     game::Chain c;
     const bool there = World(t.m, host::At(t.figures, "hook"), at) && game::ChainAt(site, at, .6, &c);
-    ml->Log(MOD, "hook at %.2f %.2f %.2f: chain %u, pull %.0f N", at[0], at[1], at[2], c.id, c.pull);
+    ml->Log(MOD, "hook at %.2f %.2f %.2f: chain %u, pull %.0f N", at[0], at[1], at[2], c.id, loads::Pull(c.id));
     if (!there) { SayNear(t.at, "There is no chain on the hook"); return; }
-    if (c.pull > SLACK) { SayNear(t.at, "Something hangs on it. Let the hook down until the rope is slack"); return; }
+    if (loads::Pull(c.id) > SLACK) { SayNear(t.at, "Something hangs on it. Let the hook down until the rope is slack"); return; }
     SayNear(t.at, game::ChainOff(site, c.id) ? "The hook is open. The chain is off" : "The hook does not open");
 }
 
