@@ -6,7 +6,9 @@
 #include "mains.h"
 #include "poles.h"
 #include "reels.h"
+#include "net/station.h"
 #include "tags.h"
+#include "towers.h"
 #include "work.h"
 #include <algorithm>
 #include <cmath>
@@ -19,7 +21,7 @@ static std::vector<Span> all;
 static uint32_t next = 1, mine = 0;                                // mine: the one whose end the player holds
 static unsigned changes = 0;
 static V good{};
-static int models[3] = { -1, -1, -1 };
+static int models[4] = { -1, -1, -1, -1 };
 
 std::vector<Span>& All() { return all; }
 unsigned Changes() { return changes; }
@@ -123,7 +125,34 @@ void ToHands(Sort s, const V& at) {
 }
 
 // ---- the three wires
-bool Pins(uint32_t id, V out[3], V* middle) {
+static bool Triple(uintptr_t m, const char* what, const char* const at[3], V out[3], V* middle) {
+    for (int i = 0; i < 3; i++) {
+        double p[3];
+        if (!World(m, host::At(what, at[i]), p)) return false;
+        out[i] = Of(p);
+    }
+    if (middle) *middle = { (out[0].x + out[1].x + out[2].x) / 3, (out[0].y + out[1].y + out[2].y) / 3, (out[0].z + out[1].z + out[2].z) / 3 };
+    return true;
+}
+static const station::Piece* Piece(uint32_t id) { const tags::Thing* t = tags::Of(id); return t ? station::Of(t->item) : nullptr; }
+static bool Steel(uint32_t id) { const tags::Thing* t = tags::Of(id); return t && t->item == "lp_tower_base"; }
+bool Strong(uint32_t id) { const station::Piece* p = Piece(id); return p ? p->role != station::HOUSE : Steel(id); }
+int Sides(uint32_t id) { const station::Piece* p = Piece(id); return p && p->two ? 2 : 1; }
+int SideTo(uint32_t id, uint32_t to) {
+    const station::Piece* p = Piece(id);
+    const tags::Thing *t = tags::Of(id), *o = tags::Of(to);
+    machine::Part b;
+    if (!p || !p->two) return 0;
+    if (p->role == station::STEP) return !Strong(to);
+    return o && machine::Body(t->m, "thing", &b) && (o->at[0] - b.at[0]) * b.forward[0] + (o->at[2] - b.at[2]) * b.forward[2] > 0;
+}
+uint32_t Place(uint32_t id, int side) { return side ? id | station::BACK : id; }
+const char* No(uint32_t a, uint32_t b) {
+    const auto step = [](uint32_t id) { const station::Piece* p = Piece(id); return p && p->role == station::STEP; };
+    if (Strong(a) == Strong(b)) return nullptr;
+    return step(a) || step(b) ? nullptr : "High voltage and the street's wires do not go together. A substation transformer goes between them";
+}
+bool Pins(uint32_t id, V out[3], V* middle, int side) {
     if (const guests::Thing* g = api::Guests().Of(id); g && g->kind == guests::LINE) {      // also one whose mod has not come back yet: its line stays up
         for (int i = 0; i < 3; i++) out[i] = g->End(i);
         if (middle) *middle = { (out[0].x + out[1].x + out[2].x) / 3, (out[0].y + out[1].y + out[2].y) / 3, (out[0].z + out[1].z + out[2].z) / 3 };
@@ -131,6 +160,15 @@ bool Pins(uint32_t id, V out[3], V* middle) {
     }
     const tags::Thing* t = tags::Of(id);
     if (!t) return false;
+    if (t->item == "lp_tower_base") {
+        static const char* const ARM[] = { "pin_1", "pin_2", "pin_3" };
+        const uintptr_t m = towers::Arm(id);
+        return m && Triple(m, "tower_arm", ARM, out, middle);
+    }
+    if (const station::Piece* p = station::Of(t->item)) {
+        static const char* const ENDS[2][3] = { { "a_1", "a_2", "a_3" }, { "b_1", "b_2", "b_3" } };
+        return p->role != station::HOUSE && Triple(t->m, t->item.c_str() + 3, ENDS[side && p->two], out, middle);
+    }
     const bool pole = t->item == "lp_pole";
     if (!pole && t->item != "lp_supply") return false;
     static const char* const ON[2][3] = { { "high_1", "high_2", "high_3" }, { "insulator_1", "insulator_2", "insulator_3" } };
@@ -148,7 +186,10 @@ bool Pins(uint32_t id, V out[3], V* middle) {
 bool Ready(uint32_t id) {
     if (const poles::Pole* p = poles::Of(id)) return p->state.firm && fit::Ready(id);
     if (const guests::Thing* g = api::Guests().Of(id)) return g->here && g->kind == guests::LINE;
+    if (towers::Arm(id)) return true;
     const tags::Thing* t = tags::Of(id);
+    machine::Part b;
+    if (t && Strong(id) && !Steel(id)) return machine::Body(t->m, "thing", &b) && b.up[1] > .96f;      // it stands, and is not on its side
     return t && t->item == "lp_supply";
 }
 static bool Flipped(const V p[3], const V q[3]) { return (p[2].x - p[0].x) * (q[2].x - q[0].x) + (p[2].z - p[0].z) * (q[2].z - q[0].z) < 0; }
@@ -163,13 +204,15 @@ std::vector<V> Wire(const Span& s, const V a[3], const V b[3], int j) {
 void Open(std::vector<Span> was) {
     all = std::move(was); next = 1; mine = 0; changes++;
     for (const Span& s : all) next = std::max(next, s.id + 1);
-    static const char* const FILES[] = { "lp_guide_line.mesh", "lp_wire.mesh", "lp_cable.mesh" };
-    for (int i = 0; i < 3; i++) models[i] = Model(FILES[i]);
+    static const char* const FILES[] = { "lp_guide_line.mesh", "lp_wire.mesh", "lp_cable.mesh", "lp_hv_wire.mesh" };
+    for (int i = 0; i < 4; i++) models[i] = Model(FILES[i]);
 }
+static bool Heavy(const Span& s) { return Strong(s.end[0]) && Strong(s.end[1]); }
 bool Between(uint32_t a, uint32_t b) { return std::any_of(all.begin(), all.end(), [&](const Span& s) { return (s.end[0] == a && s.end[1] == b) || (s.end[0] == b && s.end[1] == a); }); }
 void Add(uint32_t a, uint32_t b, double metres) {
     Span s;
     s.id = next++; s.end[0] = a; s.end[1] = b; s.metres = metres;
+    s.side[0] = SideTo(a, b); s.side[1] = SideTo(b, a);
     all.push_back(s);
     changes++;
 }
@@ -199,7 +242,7 @@ void Cut(Span& s, int end) {
     V p[3], here{}, other{};
     if (!s.tied[end]) return;
     const bool both = s.Up();
-    if (both && !(Pins(s.end[end], p, &here) && Pins(s.end[1 - end], p, &other))) return;
+    if (both && !(Pins(s.end[end], p, &here, s.side[end]) && Pins(s.end[1 - end], p, &other, s.side[1 - end]))) return;
     Loosen(s, end, here, both ? &other : nullptr);
 }
 
@@ -207,12 +250,12 @@ void Cut(Span& s, int end) {
 void LetGo() { if (Span* s = Get(mine)) { s->loose.Release(); s->moves = true; } mine = 0; }
 bool Holds() { return mine != 0; }
 void Tick() {
-    if (ticks % 10 == 0) for (Span& s : all) for (int e = 0; e < 2; e++) {
+    if (ticks % 10 == 0 && !towers::Waits()) for (Span& s : all) for (int e = 0; e < 2; e++) {
         if (!s.tied[e]) continue;
         V p[3], here{}, there{};
-        const bool is = Pins(s.end[e], p, &here);
+        const bool is = Pins(s.end[e], p, &here, s.side[e]);
         if (s.Up()) {
-            const bool other = Pins(s.end[1 - e], p, &there);
+            const bool other = Pins(s.end[1 - e], p, &there, s.side[1 - e]);
             if (is && other && rope::Far(here, there) < s.metres + .6) continue;
             if (!other) continue;                                  // its turn comes with the other end
             if (is) SayNear(&here.x, "The wire tore off its insulators", 120);
@@ -228,7 +271,7 @@ void Tick() {
         s->moves = true;
     }
     for (Span& s : all) if (!s.Up() && (s.moves || ticks % 120 == s.id % 120)) { s.loose.Fall(High); s.shape = s.loose.Shape(High); s.moves = false; }
-        else if (s.Up() && ticks % 120 == s.id % 120) { V p[3], a, b; if (Pins(s.end[0], p, &a) && Pins(s.end[1], p, &b)) s.shape = { a, b }; }
+        else if (s.Up() && ticks % 120 == s.id % 120) { V p[3], a, b; if (Pins(s.end[0], p, &a, s.side[0]) && Pins(s.end[1], p, &b, s.side[1])) s.shape = { a, b }; }
 }
 
 // ---- drawn
@@ -236,16 +279,16 @@ void Draw() {
     for (const Span& s : all) {
         if (s.Up()) {
             V a[3], b[3];
-            if (!Pins(s.end[0], a) || !Pins(s.end[1], b)) continue;
+            if (!Pins(s.end[0], a, nullptr, s.side[0]) || !Pins(s.end[1], b, nullptr, s.side[1])) continue;
             const double far_ = std::min(rope::Flat(a[1], Of(me)), rope::Flat(b[1], Of(me)));
             if (far_ > 600) continue;
-            for (int j = 0; j < 3; j++) Strand(WIRE, Wire(s, a, b, j));
+            for (int j = 0; j < 3; j++) Strand(Heavy(s) ? HEAVY : WIRE, Wire(s, a, b, j));
             continue;
         }
         const std::vector<V>& v = s.shape;
         if (v.size() < 2 || (rope::Flat(v.front(), Of(me)) > 500 && rope::Flat(v.back(), Of(me)) > 500)) continue;
         V p[3], mid{};
-        const bool tied = s.tied[s.first] && Pins(s.end[s.first], p, &mid);
+        const bool tied = s.tied[s.first] && Pins(s.end[s.first], p, &mid, s.side[s.first]);
         const rope::Hold* hand = nullptr;
         for (const rope::Hold& h : s.loose.holds) if (h.kind == rope::HAND) hand = &h;
         for (int j = 0; j < 3; j++) {
@@ -257,19 +300,23 @@ void Draw() {
                 V q{ c.x - dz / d * side + (tied ? (p[j].x - mid.x) * k : 0), c.y + (tied ? (p[j].y - mid.y) * k : 0), c.z + dx / d * side + (tied ? (p[j].z - mid.z) * k : 0) };
                 l.push_back(q);
             }
-            Strand(WIRE, l);
+            Strand(Heavy(s) ? HEAVY : WIRE, l);
         }
-        if (hand && s.id == mine) ToHands(WIRE, hand->at);
+        if (hand && s.id == mine) ToHands(Heavy(s) ? HEAVY : WIRE, hand->at);
     }
 }
 
 // ---- by hand
-static uint32_t PoleHere(V* at) {                                  // whose wires are at hand
+static uint32_t PoleHere(V* at, int* side, uint32_t to = 0) {      // whose wires are at hand. to: where the one goes that is in the hands
+    *side = 0;
     uint32_t best = 0;
     double d = REACH;
     V p[3], m;
     for (const poles::Pole& k : poles::All()) if (std::hypot(k.at[0] - me[0], k.at[2] - me[2]) < 6 && Pins(k.id, p, &m)) for (const V& q : { p[0], p[1], p[2], m }) if (const double f = work::Far(&q.x); f < d) { d = f; best = k.id; *at = m; }
     for (const tags::Thing& t : tags::All()) if (t.item == "lp_supply" && Pins(t.id, p, &m)) if (const double f = work::Far(&m.x); f < d + 1) { d = f; best = t.id; *at = m; }
+    const auto near_ = [&](uint32_t id, int s) { if (Pins(id, p, &m, s)) for (const V& q : { p[0], p[1], p[2], m }) if (const double f = work::Far(&q.x); f < d) { d = f; best = id; *at = m; *side = s; } };
+    for (const towers::Tower& t : towers::All()) if (std::hypot(t.foot[0] - me[0], t.foot[2] - me[2]) < 9) near_(t.id, 0);
+    for (const tags::Thing& t : tags::All()) if (Strong(t.id) && !Steel(t.id) && std::hypot(t.at[0] - me[0], t.at[2] - me[2]) < 9) for (int s = 0; s < Sides(t.id); s++) if (!to || SideTo(t.id, to) == s) near_(t.id, s);
     for (const guests::Thing& g : api::Guests().All()) if (g.here && g.kind == guests::LINE && Pins(g.id, p, &m)) if (const double f = work::Far(&m.x); f < d + 1) { d = f; best = g.id; *at = m; }
     return best;
 }
@@ -279,23 +326,29 @@ bool Held(HandHeld* h) {
     const pull::Grip g = pull::Follow(s->loose, Hands(s->loose), &good);
     if (g == pull::SLIPPED) { LetGo(); goods::UseUp(); work::Changed(); ml->Toast("It is tight: it slipped out of your hands"); return true; }
     V at{};
-    const uint32_t pole = PoleHere(&at), other = s->end[s->first];
-    if (g == pull::TIGHT && (!pole || pole == other)) { Card("Power wire", "It is tight", nullptr, nullptr, "It is not long enough to go any farther"); return true; }      // beside the insulators it is drawn tight anyway
+    int side = 0;
+    const uint32_t other = s->end[s->first], pole = PoleHere(&at, &side, other);
+    const char* const what = Heavy(*s) ? "High-voltage wire" : "Power wire";
+    if (g == pull::TIGHT && (!pole || pole == other)) { Card(what, "It is tight", nullptr, nullptr, "It is not long enough to go any farther"); return true; }      // beside the insulators it is drawn tight anyway
     if (!pole || pole == other) {
-        Card("Power wire", Says("%.0f m of it, tied at the other end", s->metres), nullptr, bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr, bucket::Aboard() ? "Bring the bucket up to the crossarm it goes to" : "Take it to the supply, or up in a bucket to the pole it goes to");
+        Card(what, Says("%.0f m of it, tied at the other end", s->metres), nullptr, bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr, bucket::Aboard() ? "Bring the bucket up to the crossarm it goes to" : "Take it to the supply, or up in a bucket to the pole it goes to");
         return true;
     }
     V p[3], there{};
     if (!Ready(pole)) { Card("Power wire", "This pole has to stand firm and have its three insulators first"); return true; }
-    if (Between(pole, other) && s->end[1 - s->first] != pole) { Card("Power wire", "There is a wire between these two already"); return true; }
-    if (!Pins(other, p, &there)) return true;
+    if (Between(pole, other) && s->end[1 - s->first] != pole) { Card(what, "There is a wire between these two already"); return true; }
+    if (!Pins(other, p, &there, s->side[s->first])) return true;
+    if (const char* no = No(pole, other)) { Card(what, no); return true; }
+    if (SideTo(other, pole) != s->side[s->first]) { Card(what, "Its other end is tied on the far side there", nullptr, nullptr, "Cut it loose there, and tie it on the side that looks here"); return true; }
     const double d = rope::Far(at, there);
-    if (d * 1.0005 > s->metres) { Card("Power wire", "It is too short to reach this pole", nullptr, nullptr, "Cut it at its other end, wind it up and draw a new one"); return true; }
-    if (mains::Live(other) && !mains::Live(pole)) { Card("Power wire", "The line at its other end is live", nullptr, nullptr, "Switch the supply off first"); return true; }
-    if (mains::Live(pole)) { const poles::Pole* on = poles::Of(pole); Card("Power wire", on ? "The line on this pole is live" : "The supply is on", nullptr, nullptr, on ? "Switch the supply off first" : "Switch its breaker off first"); return true; }
-    Card("Power wire", work::Share() > 0 ? Says("Tying the wires on, %.0f%%", work::Share() * 100) : "Beside its insulators", "Hold to tie on the three wires");
+    if (d * 1.0005 > s->metres) { Card(what, "It is too short to reach this pole", nullptr, nullptr, "Cut it at its other end, wind it up and draw a new one"); return true; }
+    const bool hot = mains::Live(Place(pole, side));
+    if (mains::Live(Place(other, s->side[s->first])) && !hot) { Card("Power wire", "The line at its other end is live", nullptr, nullptr, "Switch the supply off first"); return true; }
+    if (hot && Strong(pole)) { Card(what, "The wires here are live", nullptr, nullptr, "Switch the off-map power source off first, or open the breaker before it"); return true; }
+    if (hot) { const poles::Pole* on = poles::Of(pole); Card("Power wire", on ? "The line on this pole is live" : "The supply is on", nullptr, nullptr, on ? "Switch the supply off first" : "Switch its breaker off first"); return true; }
+    Card(what, work::Share() > 0 ? Says("Tying the wires on, %.0f%%", work::Share() * 100) : "Beside its insulators", "Hold to tie on the three wires");
     if (!work::Takes(0x10000 + pole, 3, h->work_held != 0)) return true;
-    s->end[1 - s->first] = pole; s->tied[1 - s->first] = true; s->loose = {};
+    s->end[1 - s->first] = pole; s->side[1 - s->first] = side; s->tied[1 - s->first] = true; s->loose = {};
     const double c = pull::SAG_HIGH * .9;                          // it is drawn as tight as it should be, and the rest is cut off
     s->metres = std::min(s->metres, d + 8. / 3 * c * c * d * d * d);
     mine = 0; changes++;
@@ -305,20 +358,21 @@ bool Held(HandHeld* h) {
 }
 bool Cutters(HandHeld* h) {
     V at{};
-    const uint32_t pole = PoleHere(&at);
+    int side = 0;
+    const uint32_t pole = PoleHere(&at, &side);
     if (!pole) return false;
     Span* best = nullptr;
     int end = 0;
     double off = 9;
     for (Span& s : all) for (int e = 0; e < 2; e++) {
-        if (s.end[e] != pole || !s.tied[e]) continue;
+        if (s.end[e] != pole || s.side[e] != side || !s.tied[e]) continue;
         V p[3], o = s.shape.size() > 3 ? s.shape[3] : at;
-        if (s.Up()) Pins(s.end[1 - e], p, &o);
+        if (s.Up()) Pins(s.end[1 - e], p, &o, s.side[1 - e]);
         const double d = std::max(.1, rope::Flat(at, o)), to[3] = { at.x + (o.x - at.x) / d * 1.5, at.y, at.z + (o.z - at.z) / d * 1.5 };
         if (const double a = work::Off(to); a < off) { off = a; best = &s; end = e; }
     }
     if (!best) return false;
-    if (mains::Live(pole)) { Card("Wire cutters", "The line is live", nullptr, nullptr, "Switch the supply off first"); return true; }
+    if (mains::Live(Place(pole, side))) { Card("Wire cutters", "The line is live", nullptr, nullptr, Strong(pole) ? "Switch the off-map power source off first, or open the breaker before it" : "Switch the supply off first"); return true; }
     Card("Wire cutters", work::Share() > 0 ? Says("Cutting, %.0f%%", work::Share() * 100) : Says("The wire you look along, %.0f m of it", best->metres), "Hold to cut its three strands", nullptr, best->Up() ? "It falls down on this side, and stays tied at the other" : "It falls down altogether");
     if (work::Takes(0x20000 + best->id * 2 + (uint32_t)end, 1.2, h->work_held != 0)) { Cut(*best, end); ml->Toast("The wire is down on this side"); }
     return true;
@@ -349,6 +403,7 @@ bool Empty(bool pressed, bool held) {
         if (s.loose.Near(Of(me), NEAR_LINE, s.shape) < 0) continue;
         double at[3] = { me[0], me[1], me[2] };
         reels::Trailer* t = reels::Near(at, 12);
+        if (t && t->high != Heavy(s)) t = nullptr;
         Card("Power wire", work::Share() > 0 ? Says("Winding it up, %.0f%%", work::Share() * 100) : Says("%.0f m of it lie here", s.metres), "Hold to wind it up", nullptr, t && t->metres >= 0 ? "It goes on the reel of the trailer beside you" : "With a wire trailer beside you it would go back on its reel");
         if (work::Takes(0x30000 + s.id, 2.5, held)) { if (t && t->metres >= 0) reels::Use(t->id, -std::max(0., s.metres - SLIPS)); all.erase(all.begin() + (ptrdiff_t)i); changes++; }
         return true;

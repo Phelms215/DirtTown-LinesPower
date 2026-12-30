@@ -21,7 +21,7 @@ static std::vector<uintptr_t> big;
 static std::vector<Bundle> bundles;
 static std::vector<uintptr_t> cradles;                             // the pole trailers
 static std::set<uintptr_t> sits;                                   // bundles that lie on one, and have not been lifted clear of it since
-static int full = -1, empty = -1, bar = -1;
+static int full = -1, steel_full = -1, empty = -1, bar = -1;
 
 std::vector<Trailer>& Trailers() { return all; }
 Trailer* Of(uint32_t id) { for (Trailer& t : all) if (id && t.id == id) return &t; return nullptr; }
@@ -32,11 +32,11 @@ Trailer* Near(const double at[3], double within) {
 }
 void Open(const All& was) {
     all.clear(); big.clear(); bundles.clear(); cradles.clear(); sits.clear(); were = was;
-    full = Model("lp_trailer_reel.mesh"); empty = Model("lp_trailer_reel_empty.mesh"); bar = Model("lp_trailer_bar.mesh");
+    full = Model("lp_trailer_reel.mesh"); steel_full = Model("lp_trailer_reel_hv.mesh"); empty = Model("lp_trailer_reel_empty.mesh"); bar = Model("lp_trailer_bar.mesh");
 }
 All Metres() {
     All a = were;
-    for (const Trailer& t : all) if (t.metres >= 0) a[t.id] = t.metres; else a.erase(t.id);
+    for (const Trailer& t : all) if (t.metres >= 0) a[t.id] = { t.metres, t.high }; else a.erase(t.id);
     return a;
 }
 static double Thick(double metres) {                               // the radius of the wire that is on it
@@ -54,7 +54,7 @@ static void Find() {
     for (const tags::Thing& g : tags::All()) if (g.item == "lp_wire_trailer") {
         Trailer t;
         if (const Trailer* was = Of(g.id)) t = *was;
-        else if (const auto m = were.find(g.id); m != were.end()) { t.metres = m->second; were.erase(m); }
+        else if (const auto m = were.find(g.id); m != were.end()) { t.metres = m->second.metres; t.high = m->second.high; were.erase(m); }
         t.id = g.id; t.m = g.m;
         now.push_back(t);
     }
@@ -63,7 +63,7 @@ static void Find() {
     for (size_t i = 0; i < game::Machines(site); i++) {
         const uintptr_t m = game::Machine(site, i);
         if (!m) continue;
-        if (machine::Is(m, "lp_big_reel")) big.push_back(m);
+        if (machine::Is(m, "lp_big_reel") || machine::Is(m, "lp_hv_reel")) big.push_back(m);
         else if (machine::Is(m, "lp_pole_trailer")) cradles.push_back(m);
         else if (Bundle b{ m, {} }; machine::Is(m, "lp_pole_bundle") && game::Where(m, b.at)) bundles.push_back(b);
     }
@@ -154,11 +154,12 @@ static void Lands() {                                              // a full ree
         const Point top{ "thing", { 0, 2.02, 0 }, true };
         game::Chain c;
         if (World(r, top, eye) && game::ChainAt(site, eye, .6, &c)) game::ChainOff(site, c.id);
+        const bool steel = machine::Is(r, "lp_hv_reel");
         const size_t i = Place(r);
         if (i == (size_t)-1 || !game::SendBack(site, i)) return;
-        t.metres = Number("big_reel", "metres", 1000); t.turn = 0; t.set = 1;
+        t.metres = Number("big_reel", "metres", 1000); t.turn = 0; t.set = 1; t.high = steel;
         for (int k = 0; k < 3; k++) t.from[k] = p[k] - q[k];
-        SayNear(q, Says("The reel is on the trailer: %.0f m of wire", t.metres));
+        SayNear(q, Says("The reel is on the trailer: %.0f m of %swire", t.metres, t.high ? "high-voltage " : ""));
         Find();
         return;
     }
@@ -193,7 +194,7 @@ void Draw() {
         for (int k = 0; k < 3; k++) { q.x[k] = b.left[k]; q.y[k] = (float)(b.up[k] * c + b.forward[k] * s); q.z[k] = (float)(b.forward[k] * c - b.up[k] * s); q.at[k] = p[k]; }
         q.at[3] = q.at[2];
         game::Draw(site, bar, q);
-        if (t.metres >= 0) game::Draw(site, t.metres > 20 ? full : empty, q);
+        if (t.metres >= 0) game::Draw(site, t.metres > 20 ? t.high ? steel_full : full : empty, q);
     }
 }
 

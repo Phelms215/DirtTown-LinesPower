@@ -5,7 +5,9 @@
 #include "loads.h"
 #include "plan.h"
 #include "setdown.h"
+#include "pulls.h"
 #include "tags.h"
+#include "wires.h"
 #include "work.h"
 #include <algorithm>
 #include <cmath>
@@ -27,6 +29,12 @@ static std::map<uint32_t, int> pulled;                             // ticks a cr
 
 const std::vector<Tower>& All() { return stand; }
 const Tower* Of(uint32_t id) { for (const Tower& t : stand) if (t.id == id) return &t; return nullptr; }
+uintptr_t Arm(uint32_t id) {
+    const Tower* t = Of(id);
+    if (t && t->up == tower::PARTS) for (const Section& s : all) if (s.on == id && s.part == tower::ARM) return s.m;
+    return 0;
+}
+bool Waits() { return !waits.empty(); }
 bool Fixed(uintptr_t m) { for (const Section& s : all) if (s.m == m) return s.on != 0; return false; }
 void Open(std::vector<Saved> was) { all.clear(); stand.clear(); leaves.clear(); pulled.clear(); waits = std::move(was); }
 void Close() { Open({}); }
@@ -107,7 +115,7 @@ static void GoesUp(Section& s, Tower t) {
 static void Base(Section& s, const tower::Place& p) {
     double place[3], at[3], turned = 0;
     tower::Out(p, host::At(Fig(tower::BASE), "foot").at, place);
-    const bool planned = plan::Tower(place[0], place[2], tower::PLANNED, at, &turned);
+    const bool planned = plan::Planned("power.tower", place[0], place[2], tower::PLANNED, at, &turned);
     if (!planned) { memcpy(at, place, sizeof at); turned = std::atan2(-p.axis[1][0], -p.axis[1][2]); }
     for (const Tower& t : stand) if (std::hypot(t.foot[0] - at[0], t.foot[2] - at[2]) < 6) return;
     at[1] = game::Ground(site, at[0], at[2]);
@@ -145,6 +153,11 @@ static void ComesOff(Section& s) {                                 // the one on
     game::Chain c;
     if (!t || s.part != t->up - 1 || !Chained(s, &c) || c.pull < 1.4 * 9.81 * Kg(s.part)) { pulled.erase(s.id); return; }
     if ((pulled[s.id] += 6) < 45) return;
+    const std::vector<wires::Span>& spans = wires::All();
+    if (pulls::Uses(t->id) || std::any_of(spans.begin(), spans.end(), [&](const wires::Span& w) { return (w.end[0] == t->id && w.tied[0]) || (w.end[1] == t->id && w.tied[1]); })) {
+        if (ticks % 240 < 6) SayNear(t->foot, "It carries wire. Cut that off first", 80);
+        return;
+    }
     pulled.erase(s.id);
     game::LetGo(s.m);
     s.on = 0; leaves.insert(s.id);

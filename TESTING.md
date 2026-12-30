@@ -25,6 +25,11 @@
 - [ ] Tower: sections from the shop, onto the flatbed (both loads), chained down, on the road, over a save, off again
 - [ ] Tower: base over its plan and without one, on a slope, each next section, the wrong one first, leaning; with Geländekran RT
 - [ ] Tower: stands again over a save, comes apart from the top, its plan turns into built
+- [ ] High-voltage wire: its reel onto the wire trailer, guide line over two and three towers, drawn, sagged, clamped; over a save; cut, tied on again, wound up; not over poles, and wood pole wire not over towers
+- [ ] Substation: each piece from the shop, by crane onto its plan and without one
+- [ ] Substation: wires tied from the bucket between all pieces, both sides of a breaker, tower to frame, transformer to pole; over a save
+- [ ] Substation: source, disconnect (its blades go up), breaker; a house far down the street gets light; each card names what is missing; the control house switches the breaker
+- [ ] Substation: a piece pulled away with wires on it: they tear off, the street goes dark
 
 ## Done
 - [x] Trucks bought and brought, driven, legs down on a slope, stowed

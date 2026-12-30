@@ -110,6 +110,18 @@ if __name__ == '__main__':
     if want('wire_trailer'):
         it = Item(S, 'lp_wire_trailer'); a = [g, it.mesh(it.pose()), put(m('trailer_bar'), F['wire_trailer']['shaft']['at'])]; b = a + [put(m('trailer_reel'), F['wire_trailer']['shaft']['at'])]; add('wire_trailer', [(a, (4, 3, 5), (0, 1, .6)), (b, (4, 3, 5), (0, 1.1, .6)), (b, (3.0, 2.6, -4.2), (0, 1.2, 0)), (b, (2.6, 2.5, 1.2), (.7, 1.8, 0))])
     if want('generator'): it = Item(S, 'lp_generator_trailer'); a = [g, it.mesh(it.pose())]; add('generator_trailer', [(a, (4, 2.6, 4.4), (0, 1, .7)), (a, (-3.4, 2.4, -3.6), (0, 1, .4))]); a = [g, s('generator'), put(m('breaker'), F['generator']['breaker']['at'])]; add('generator', [(a, (3, 2, 2.6), (0, .8, 0)), (a, (-2.8, 1.8, -2.4), (0, .8, 0)), (a, (1.8, 1.2, 1.3), (.5, .85, .75)), (a, (0, 3.6, 2.2), (0, .8, 0))])
+    if want('station'):                                                         # each by itself, and all of them in a row as one builds it
+        def piece(n):
+            v = [s(n)]
+            if 'breaker' in F[n]: v.append(put(m('breaker'), F[n]['breaker']['at']))
+            if n == 'hv_switch': v += [put(m('hv_blade'), F[n]['blade_%d' % i]['at']) for i in (1, 2, 3)]
+            return v
+        G = ground(-7, 7, -7, 7)
+        for n in ('hv_source', 'hv_switch', 'hv_breaker', 'hv_transformer', 'hv_bus', 'hv_house'): a = [G] + piece(n); add('station_' + n[3:], [(a, (6.4, 4.2, 6.0), (0, 1.8, 0)), (a, (-5.5, 3.2, -6.4), (0, 1.8, 0))])
+        a = [G, s('hv_frame')]; add('station_frame', [(a, (9, 8, 13), (0, 4.6, 0)), (a, (3, 6.6, 6), (0, 8.6, 0))]); a = [g, s('hv_reel')]; add('station_reel', [(a, (3, 2.4, 2.8), (0, 1, 0)), (a, (-3.6, 1.2, .8), (0, 1, 0))])
+        row = [ground(-10, 14, -4, 34, 2.0)]
+        for n, z in (('hv_frame', 0), ('hv_switch', 7), ('hv_bus', 13), ('hv_breaker', 19), ('hv_transformer', 26)): row += [(T + (0, 0, z), C) for T, C in piece(n)]
+        row += [put(s('hv_house'), (8, 0, 20))]; add('station_all', [(row, (24, 11, -6), (0, 2.5, 14)), (row, (17, 8, 36), (0, 2, 16))])
     if want('supply'): a = [g, s('supply'), put(m('breaker'), F['supply']['breaker']['at'])]; add('supply', [(a, (3.4, 3.0, 3.6), (0, 1.3, 0)), (a, (-3.6, 3.4, 2.2), (0, 1.3, 0))])
     if want('transformer'): a = [g, s('transformer')]; add('transformer', [(a, (1.5, 1.5, 1.7), (0, .7, 0)), (a, (-1.4, 1.2, -1.7), (0, .7, 0))])
     if want('big_reel'): a = [g, s('big_reel')]; add('big_reel', [(a, (3, 2.4, 2.8), (0, 1, 0)), (a, (-3.6, 1.2, .8), (0, 1, 0))])

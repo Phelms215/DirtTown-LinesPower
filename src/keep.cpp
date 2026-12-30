@@ -102,9 +102,10 @@ static Data Now() {
         .Set("carries", h.hole.carries).Set("stuff", h.hole.stuff);
     for (const loads::Slung& s : loads::Keep()) d.Add("hangs").Set("truck", (double)s.truck).Set("load", (double)s.load).Set("eye", s.eye).Set("length", s.length)
         .Set("lies", Array{ s.lies.at[0], s.lies.at[1], s.lies.at[2], s.lies.turned[0], s.lies.turned[1], s.lies.turned[2], s.lies.turned[3] });
-    for (const auto& [id, m] : reels::Metres()) d.Add("trailer").Set("id", (double)id).Set("metres", m);
+    for (const auto& [id, r] : reels::Metres()) { Table& t = d.Add("trailer").Set("id", (double)id).Set("metres", r.metres); if (r.high) t.Set("high", true); }
     for (const wires::Span& s : wires::All()) {
         Table& t = d.Add("wire").Set("id", (double)s.id).Set("ends", Array{ (double)s.end[0], (double)s.end[1] }).Set("tied", Array{ s.tied[0], s.tied[1] }).Set("metres", s.metres);
+        if (s.side[0] || s.side[1]) t.Set("sides", Array{ (double)s.side[0], (double)s.side[1] });
         if (!s.Up()) { rope::Line l = s.loose; l.Release(); t.Set("first", s.first).Set("lies", l.Save()); }
     }
     for (const pots::Pot& p : pots::All()) d.Add("transformer").Set("id", (double)p.id).Set("pole", (double)p.pole).Set("bolts", Array{ p.bolt[0], p.bolt[1] }).Set("joined", p.joined).Set("wire", p.wire);
@@ -169,7 +170,7 @@ static void Take(const Data& d) {
     }
     loads::Hang(hung);
     reels::All metres;
-    for (const Table* t : d.All("trailer")) if (const double m = t->Number("metres", -1); Id(*t) && m >= 0) metres[Id(*t)] = m;
+    for (const Table* t : d.All("trailer")) if (const double m = t->Number("metres", -1); Id(*t) && m >= 0) metres[Id(*t)] = { m, t->Flag("high") };
     reels::Open(metres);
     std::vector<wires::Span> spans;
     for (const Table* t : d.All("wire")) {
@@ -180,6 +181,7 @@ static void Take(const Data& d) {
         s.id = Id(*t); s.metres = t->Number("metres");
         if (!s.id || ends.size() != 2 || !(ends[0] >= 1) || !(ends[1] >= 1) || !on || on->size() != 2 || !(s.metres > 0) || s.metres > 2000) continue;
         for (int e = 0; e < 2; e++) { s.end[e] = (uint32_t)ends[(size_t)e]; const bool* b = std::get_if<bool>(&(*on)[(size_t)e].v); s.tied[e] = b && *b; }
+        if (const auto sides = t->Numbers("sides"); sides.size() == 2) for (size_t e = 0; e < 2; e++) s.side[e] = sides[e] == 1;
         s.first = t->Number("first") == 1;
         if (!s.Up() && !s.loose.Load(t->Text("lies"))) continue;
         spans.push_back(std::move(s));

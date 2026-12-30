@@ -79,6 +79,7 @@ def arm(out):
         h = q + 1.22; p.box((0, h, z), (.17, .02, .07), GALV); sh += [((.10, .60, .10), V(0, q + .60, z)), ((.17, .02, .07), V(0, h, z))]
         for s in (1, -1): p.box((0, h + .058, z + s * .055), (.165, .05, .010), GALV2); sh.append(((.17, .05, .010), V(0, h + .06, z + s * .055)))
         T.point('pin_%d' % i, (0, SHOE, z), 'a wire lies here, along x')
+    T.point('roller', (0, B1, 1.0), 'a roller stands here while a wire is pulled')
     top = V(0, B1 + 1.10, .20); eye(p, top, .07); rod(p, (0, B1 + .02, .20), top, .03, GALV2); E = [('lifting eye', 'front', top)]
     for y, n in ((B0, 'lower'), (B1 + .05, 'upper')):                             # hauled on its side these two are its left and its right
         for z, e in ((1.0, 'front'), (-1.0, 'rear')): E.append(('%s %s beam' % (n, e), e, V(0, y, z), (0, 0, 1)))

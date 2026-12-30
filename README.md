@@ -72,6 +72,32 @@ The one on top comes off again when a crane pulls it up.
 
 Poles stand 80 m apart at most.
 
+## High voltage
+The wire for the steel towers goes up in the same way as that of the poles, with the same tools:
+
+- It comes on its own reel, **high-voltage wire**, for the same wire trailer. The guide line, the winch, the sag and the clamping are the same. Spans are 15 to 120 m.
+- One line goes over poles or over towers, not over both.
+
+## A substation
+It turns the high voltage of the towers into what the wood poles carry. The smallest one that works: **off-map power source**, **circuit breaker**, **substation transformer**, and a pole beside that.
+
+1. **Set the pieces down** with a crane. All of them weigh less than 3 t. Over its place on the plan a piece goes there by itself.
+2. **Tie them together.** Go up in a bucket beside one of them, look at the next one, and hold to pull its three wires over. They reach 40 m, and 25 m from the transformer to the first pole.
+   A breaker, a disconnect switch, a bus and the transformer have two sides: what comes in on one goes out on the other.
+3. **Switch it on:** the source, the disconnect switch, the breaker. Each has its lever on its side.
+
+| | |
+|---|---|
+| **Off-map power source** | where the power comes from. It can also stand far off, with a line of towers to the substation |
+| **Disconnect switch** | three blades: up is open |
+| **Circuit breaker** | switches the line |
+| **Substation transformer** | high side in, street side out |
+| **Dead-end frame** | the line from the towers comes down here |
+| **Bus stand** | carries the power on between two pieces |
+| **Control house** | the board on its wall says what is still missing, and switches the breaker |
+
+It works or it does not, and each card says which piece is missing.
+
 ## Power
 - **Grid supply:** stands within 25 m of the first pole. Its wires are tied from a bucket. Its breaker has to be off for that.
 - **Transformer:** a crane holds it before its bracket, and you drill in two bolts from a bucket. Clamp its lead to one of the wires, take the hook off, then shut its fuse.

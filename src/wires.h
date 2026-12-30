@@ -9,8 +9,8 @@
 
 namespace wires {
 using rope::V;
-enum Sort { GUIDE, WIRE, CABLE };
-inline constexpr double THICK[] = { .011, .016, .015 };
+enum Sort { GUIDE, WIRE, CABLE, HEAVY };                           // HEAVY: from tower to tower
+inline constexpr double THICK[] = { .011, .016, .015, .022 };
 
 // ---- lines, whatever they are
 V Of(const double p[3]);
@@ -20,12 +20,19 @@ void Strand(Sort s, const std::vector<V>& line);                   // drawn, rou
 void ToHands(Sort s, const V& at);                                 // from there into the player's hands
 std::vector<V> Hang(const V& a, const V& b, double metres, int parts);      // so much line between two points; what would hang lower lies on the ground
 
-// ---- the three wires. An end is a pole's number, or that of the grid's supply
-bool Pins(uint32_t id, V out[3], V* middle = nullptr);             // where they are tied there. false: it is gone
+// ---- the three wires. An end is the number of a pole, of the grid's supply, of a tower or of a piece of a substation. Some of those
+// have two sides, 0 and 1: see net/station.h
+bool Pins(uint32_t id, V out[3], V* middle = nullptr, int side = 0);      // where they are tied there. false: it is gone
+bool Strong(uint32_t id);                                          // it carries the high voltage. A substation transformer does on side 0
+int Sides(uint32_t id);
+int SideTo(uint32_t id, uint32_t to);                              // the one that a wire to that one goes to
+uint32_t Place(uint32_t id, int side);                             // its number in the grid
+const char* No(uint32_t a, uint32_t b);                            // why no wire goes from one to the other. null: it may
 bool Ready(uint32_t id);                                           // they can be tied there: it stands firm, with its three insulators
 bool Flipped(uint32_t a, uint32_t b);                              // its first wire goes to the third place of the other
 struct Span {
     uint32_t id = 0, end[2] = {};
+    int side[2] = {};                                              // of its ends
     bool tied[2] = { true, true };
     double metres = 0;
     // while one end is loose, or both: how it lies. Its start is the end that is tied
@@ -33,6 +40,7 @@ struct Span {
     int first = 0;                                                 // which end that is
     std::vector<V> shape; bool moves = true;                       // where each metre of it is, and whether that has to be worked out again
     bool Up() const { return tied[0] && tied[1]; }
+    uint32_t At(int e) const { return Place(end[e], side[e]); }
 };
 void Open(std::vector<Span> was);
 std::vector<Span>& All();

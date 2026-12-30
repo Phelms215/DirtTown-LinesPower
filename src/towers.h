@@ -20,6 +20,8 @@ void Tick();                                                       // early, as 
 void Loads();                                                      // once all is in its place
 const std::vector<Tower>& All();
 const Tower* Of(uint32_t id);                                      // null: there is none, or its base is gone
+uintptr_t Arm(uint32_t id);                                        // its crossarm, where the wires are. 0: it is not up yet
+bool Waits();                                                      // the map was just opened, and not all stand again
 bool Fixed(uintptr_t m);                                           // it is part of a tower
 bool Tells();                                                      // the card of the one the player stands at
 }

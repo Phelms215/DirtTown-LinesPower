@@ -1,5 +1,6 @@
 #include "layout.h"
 #include "../line/pole.h"
+#include "station.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -40,6 +41,9 @@ Sizes Measure(At at) {
         const V p = get("tower_arm", ARM[i]);
         s.arm[i] = { p.z, p.y + s.tall, -p.x };
     }
+    static const char* const YARD[] = { "hv_source", "hv_switch", "hv_breaker", "hv_transformer", "hv_frame", "hv_bus" };
+    static const char* const ENDS[2][3] = { { "a_1", "a_2", "a_3" }, { "b_1", "b_2", "b_3" } };
+    for (int k = SOURCE; k <= BUS; k++) for (int b = 0; b < (Two((Kind)k) ? 2 : 1); b++) for (int i = 0; i < 3; i++) s.side[k - SOURCE][b][i] = get(YARD[k - SOURCE], ENDS[b][i]);
     s.mast[0] = get("house", "service"); s.mast[1] = get("workshop", "service");
     return s;
 }
@@ -49,9 +53,16 @@ V Out(const Thing& t, const V& l) {
     return { t.at.x + l.x * c + l.z * s, t.at.y + l.y, t.at.z - l.x * s + l.z * c };
 }
 void Stand(const Sizes& s, Thing* t) {
+    if (t->kind == CONTROL) return;
+    if (t->kind >= SOURCE && t->kind <= BUS) { for (int i = 0; i < 3; i++) { t->tie[i] = Out(*t, s.side[t->kind - SOURCE][0][i]); if (Two(t->kind)) t->back[i] = Out(*t, s.side[t->kind - SOURCE][1][i]); } return; }
     for (int i = 0; i < 3; i++) t->tie[i] = Out(*t, t->kind == POLE ? s.pin[i] : t->kind == SUPPLY ? s.post[i] : t->kind == GENERATOR ? s.plug[i] : t->kind == TOWER ? s.arm[i] : t->kind == TRANSFORMER ? s.low : s.mast[t->kind == WORKSHOP]);
 }
-V Middle(const Thing& t) { return { (t.tie[0].x + t.tie[1].x + t.tie[2].x) / 3, (t.tie[0].y + t.tie[1].y + t.tie[2].y) / 3, (t.tie[0].z + t.tie[1].z + t.tie[2].z) / 3 }; }
+const V* Tie(const Thing& t, const Thing& to) {
+    if (!Two(t.kind)) return t.tie;
+    if (t.kind == STEPDOWN) return Carries(to.kind) ? t.back : t.tie;
+    return (to.at.x - t.at.x) * std::sin(t.yaw) + (to.at.z - t.at.z) * std::cos(t.yaw) < 0 ? t.tie : t.back;      // side a is behind it
+}
+V Middle(const Thing& t, const Thing& to) { const V* p = Tie(t, to); return { (p[0].x + p[1].x + p[2].x) / 3, (p[0].y + p[1].y + p[2].y) / 3, (p[0].z + p[1].z + p[2].z) / 3 }; }
 const Thing* Holds(const Plan& p, const Thing& t) {
     const Thing* best = nullptr;
     double within = 1.2;                                           // it hangs half a metre from the pole's middle
@@ -66,22 +77,25 @@ const Thing* Pole(const Plan& p, double x, double z, double within) {
 }
 
 // ---- wires. They hang as src/wires.cpp and src/cables.cpp draw them
-int Strands(const Thing& a, const Thing& b) { return Carries(a.kind) && Carries(b.kind) ? 3 : 1; }
+static bool Bears(Kind k) { return Carries(k) || High(k); }
+static bool Leads(const Thing& a, const Thing& b) { const auto own = [](Kind k) { return k == SUPPLY || (k >= SOURCE && k <= BUS); }; return own(a.kind) || own(b.kind); }      // wires that come with one of the two
+int Strands(const Thing& a, const Thing& b) { return Bears(a.kind) && Bears(b.kind) ? 3 : 1; }
 static double Sag(double flat, double spare) { return std::sqrt(3 * std::max(flat, .5) * std::max(spare, 0.) / 8); }
-static double Spare(const Thing& a, const Thing& b, double metres) { return metres - (Strands(a, b) == 3 ? rope::Far(a.tie[1], b.tie[1]) : rope::Far(a.tie[0], b.tie[0])); }      // the same for all three strands
+static double Spare(const Thing& a, const Thing& b, double metres) { return metres - (Strands(a, b) == 3 ? rope::Far(Tie(a, b)[1], Tie(b, a)[1]) : rope::Far(a.tie[0], b.tie[0])); }      // the same for all three strands
 static bool Lies(const Thing& a, const Thing& b) { return a.kind == GENERATOR || b.kind == GENERATOR; }
 static std::pair<V, V> Ends(const Thing& a, const Thing& b, int n) {
     if (Strands(a, b) == 1) return { a.tie[0], b.tie[0] };
-    const bool flip = (a.tie[2].x - a.tie[0].x) * (b.tie[2].x - b.tie[0].x) + (a.tie[2].z - a.tie[0].z) * (b.tie[2].z - b.tie[0].z) < 0;      // its first wire goes to the third place of the other
-    return { a.tie[n], b.tie[flip ? 2 - n : n] };
+    const V *p = Tie(a, b), *q = Tie(b, a);
+    const bool flip = (p[2].x - p[0].x) * (q[2].x - q[0].x) + (p[2].z - p[0].z) * (q[2].z - q[0].z) < 0;      // its first wire goes to the third place of the other
+    return { p[n], q[flip ? 2 - n : n] };
 }
 static V Point(const std::pair<V, V>& e, double sag, double t) { const auto& [a, b] = e; return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t), a.z + (b.z - a.z) * t }; }
 double Metres(const Thing& a, const Thing& b) {
-    if (Strands(a, b) == 3) return rope::Far(Middle(a), Middle(b)) * SLACK;
+    if (Strands(a, b) == 3) return rope::Far(Middle(a, b), Middle(b, a)) * SLACK;
     const double far_ = rope::Far(a.tie[0], b.tie[0]);
     return Lies(a, b) ? std::max(rope::Flat(a.tie[0], b.tie[0]) / rope::PAID, far_ * 1.01) : far_ * TIGHT;
 }
-double Apart(const Thing& a, const Thing& b) { return a.kind == SUPPLY || b.kind == SUPPLY ? rope::Far(Middle(a), Middle(b)) : rope::Flat(a.at, b.at); }
+double Apart(const Thing& a, const Thing& b) { return Leads(a, b) ? rope::Far(Middle(a, b), Middle(b, a)) : rope::Flat(a.at, b.at); }
 std::vector<V> Strand(const Thing& a, const Thing& b, double metres, int n, int parts, const rope::Ground& g) {
     std::vector<V> v;
     if (n < 0 || n >= Strands(a, b)) return v;
@@ -118,13 +132,19 @@ Hung Look(const Thing& a, const Thing& b, double metres, const rope::Ground& g) 
 static double Reach(const Thing& a, const Thing& b) { return std::max(Metres(a, b), rope::Far(a.tie[0], b.tie[0]) * 1.01); }      // of the reel, as the one who carries it is told
 static int Cables(const Plan& p, uint32_t id) { return (int)std::count_if(p.runs.begin(), p.runs.end(), [&](const Run& r) { return r.kind == CABLE && (r.a == id || r.b == id); }); }
 std::string May(const Plan& p, Kind kind, const Thing* from, const Thing& to) {
-    if (kind == LINE) {
-        if (!Carries(to.kind)) return "A power line goes from pole to pole, or to a grid supply";
+    if (kind == LINE || kind == HIGHLINE) {
+        if (kind == LINE && !Carries(to.kind) && to.kind != STEPDOWN) return High(to.kind) ? "That is for high-voltage lines. The street's wires begin at a substation transformer" : "A power line goes from pole to pole, or to a grid supply";
+        if (kind == HIGHLINE && !High(to.kind)) return "A high-voltage line goes from tower to tower, or to a piece of a substation";
         if (!from) return "";
-        if (from->kind == SUPPLY && to.kind == SUPPLY) return "A line goes from a supply to a pole";
-        for (const Run& r : p.runs) if (r.kind == LINE && ((r.a == from->id && r.b == to.id) || (r.a == to.id && r.b == from->id))) return "There is a line between these two already";
+        const auto feeds = [](Kind k) { return k == SUPPLY || k == STEPDOWN; };
+        if (kind == LINE && feeds(from->kind) && feeds(to.kind)) return "A line goes from a supply to a pole";
+        for (const Run& r : p.runs) if (r.kind == kind && ((r.a == from->id && r.b == to.id) || (r.a == to.id && r.b == from->id))) return "There is a line between these two already";
         const double d = Apart(*from, to);
-        if (from->kind == SUPPLY || to.kind == SUPPLY) return d > LEADS ? Say("That is %s m. The supply's wires reach %.0f m", Num(d, LEADS).c_str(), LEADS) : "";
+        if (kind == HIGHLINE) {
+            if (Leads(*from, to)) return d > HIGH_LEADS ? Say("That is %s m. These wires reach %.0f m", Num(d, HIGH_LEADS).c_str(), HIGH_LEADS) : "";
+            return d > HIGH_SPAN ? Say("That is %s m. The most is %.0f m. Put a tower between them", Num(d, HIGH_SPAN).c_str(), HIGH_SPAN) : d < HIGH_SHORT ? Say("That is %s m. The least is %.0f m", Num(d, HIGH_SHORT).c_str(), HIGH_SHORT) : "";
+        }
+        if (Leads(*from, to)) return d > LEADS ? Say("That is %s m. The %s's wires reach %.0f m", Num(d, LEADS).c_str(), from->kind == STEPDOWN || to.kind == STEPDOWN ? "transformer" : "supply", LEADS) : "";
         return d > SPAN ? Say("That is %s m. The most is %.0f m. Put a pole between them", Num(d, SPAN).c_str(), SPAN) : d < SHORT ? Say("That is %s m. The least is %.0f m", Num(d, SHORT).c_str(), SHORT) : "";
     }
     if (!Gives(to.kind) && !Uses(to.kind)) return "A cable goes from a transformer or a generator to a house or a workshop";
@@ -137,7 +157,7 @@ std::string May(const Plan& p, Kind kind, const Thing* from, const Thing& to) {
 }
 bool Askew(const Plan& p, const Thing& t, double* off) {
     std::vector<pole::Other> to;
-    for (const Run& r : p.runs) if (r.kind == LINE && (r.a == t.id || r.b == t.id)) if (const Thing* o = p.Of(r.a == t.id ? r.b : r.a)) if (const double x = o->at.x - t.at.x, z = o->at.z - t.at.z; std::hypot(x, z) > .1) to.push_back({ x, z });
+    for (const Run& r : p.runs) if ((r.kind == LINE || r.kind == HIGHLINE) && (r.a == t.id || r.b == t.id)) if (const Thing* o = p.Of(r.a == t.id ? r.b : r.a)) if (const double x = o->at.x - t.at.x, z = o->at.z - t.at.z; std::hypot(x, z) > .1) to.push_back({ x, z });
     if (to.size() == 2) {                                          // however sharp the corner is
         const double a = std::hypot(to[0].x, to[0].z), b = std::hypot(to[1].x, to[1].z), x = to[0].x / a - to[1].x / b, z = to[0].z / a - to[1].z / b;
         if (std::hypot(x, z) < .2) return false;                   // both go the same way
@@ -156,19 +176,27 @@ std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run) {
     case GENERATOR: return { { "lp_generator", 1 } };
     case HOUSE: return { { "lp_house", 1 } };
     case WORKSHOP: return { { "lp_workshop", 1 } };
+    case SOURCE: return { { "lp_hv_source", 1 } };
+    case OPENER: return { { "lp_hv_switch", 1 } };
+    case BREAKER: return { { "lp_hv_breaker", 1 } };
+    case STEPDOWN: return { { "lp_hv_transformer", 1 } };
+    case FRAME: return { { "lp_hv_frame", 1 } };
+    case BUS: return { { "lp_hv_bus", 1 } };
+    case CONTROL: return { { "lp_hv_house", 1 } };
     case CABLE: return { { "lp_cables", .5 } };                    // a pack has two reels, and each cable takes a whole one, however short it is
     default: break;
     }
     const Thing *a = run ? p.Of(run->a) : nullptr, *b = run ? p.Of(run->b) : nullptr;
-    if (!a || !b || a->kind == SUPPLY || b->kind == SUPPLY) return {};      // a supply brings its own wire
-    return { { "lp_big_reel", Metres(*a, *b) / 1000 } };
+    if (!a || !b || Leads(*a, *b)) return {};                      // these bring their own wire
+    return { { kind == HIGHLINE ? "lp_hv_reel" : "lp_big_reel", Metres(*a, *b) / 1000 } };
 }
 
 // ---- what is wrong
+static uint32_t Place(const Thing& t, Kind run) { return t.kind == STEPDOWN && run == LINE ? t.id | station::BACK : t.id; }      // in the grid. All switches are shut in a plan, so only a transformer has two
 static grid::Lines Together(const Plan& p) {
     grid::Lines l;
-    for (const Thing& t : p.things) if (Carries(t.kind)) l.Add(t.id);
-    for (const Run& r : p.runs) if (r.kind == LINE) l.Join(r.a, r.b);
+    for (const Thing& t : p.things) { if (Bears(t.kind)) l.Add(t.id); if (t.kind == STEPDOWN) l.Add(t.id | station::BACK); }
+    for (const Run& r : p.runs) { const Thing *a = p.Of(r.a), *b = p.Of(r.b); if (a && b && r.kind != CABLE) l.Join(Place(*a, r.kind), Place(*b, r.kind)); }
     return l;
 }
 grid::Grid Net(const Plan& p) {
@@ -179,12 +207,13 @@ grid::Grid Net(const Plan& p) {
         if (t.kind == POLE) m.poles.push_back(t.id);
         else if (t.kind == SUPPLY || t.kind == GENERATOR) m.sources.push_back({ t.id, t.kind == SUPPLY, true });
         else if (Uses(t.kind)) m.users.push_back({ t.id });
+        else if (High(t.kind)) { if (t.kind == SOURCE) m.sources.push_back({ t.id, true, true }); else m.poles.push_back(t.id); if (t.kind == STEPDOWN) m.steps.push_back({ t.id, t.id, t.id | station::BACK }); }
         else if (t.kind == TRANSFORMER) { const Thing* on = Holds(p, t); m.pots.push_back({ t.id, on ? on->id : 0, true }); }
     }
     for (const Run& r : p.runs) {
         const Thing *a = p.Of(r.a), *b = p.Of(r.b);
         if (!a || !b) continue;
-        if (r.kind == LINE) m.wires.push_back({ r.a, r.b });
+        if (r.kind != CABLE) m.wires.push_back({ Place(*a, r.kind), Place(*b, r.kind) });
         else if (Gives(a->kind) && Uses(b->kind)) m.cables.push_back({ r.a, r.b });
         else if (Uses(a->kind) && Gives(b->kind)) m.cables.push_back({ r.b, r.a });
     }
@@ -196,11 +225,16 @@ grid::Grid Net(const Plan& p) {
 std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
     std::vector<Warning> out;
     const auto warn = [&](uint32_t id, std::string text) { out.push_back({ id, std::move(text) }); };
-    struct Line { uint32_t open = 0, thing = 0; bool supply = false, runs = false, pot = false; };      // open: a stretch that is not built yet
+    struct Line { uint32_t open = 0, thing = 0; bool supply = false, runs = false, pot = false, high = false; };      // open: a stretch that is not built yet
     std::map<uint32_t, Line> all;
     grid::Lines lines = Together(p);
     for (const Thing& t : p.things) {
-        if (Carries(t.kind)) { Line& l = all[lines.Of(t.id)]; l.supply |= t.kind == SUPPLY; if (t.state != BUILT) l.thing = t.id; }
+        if (High(t.kind)) {
+            Line& l = all[lines.Of(t.id)];
+            l.high = true; l.supply |= t.kind == SOURCE; l.pot |= t.kind == STEPDOWN;
+            if (t.state != BUILT) l.thing = t.id;
+            if (t.kind == STEPDOWN) all[lines.Of(t.id | station::BACK)].supply = true;
+        } else if (Carries(t.kind)) { Line& l = all[lines.Of(t.id)]; l.supply |= t.kind == SUPPLY; if (t.state != BUILT) l.thing = t.id; }
         else if (t.kind == TRANSFORMER) if (const Thing* on = Holds(p, t)) all[lines.Of(on->id)].pot = true;
     }
     for (const uint32_t id : p.guests) if (const Thing* on = p.Of(id); on && on->kind == POLE) all[lines.Of(on->id)].supply = true;
@@ -208,17 +242,21 @@ std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
     for (const Run& r : p.runs) {
         const Thing *a = p.Of(r.a), *b = p.Of(r.b);
         if (!a || !b) continue;
-        if (r.kind == LINE) { Line& l = all[lines.Of(r.a)]; l.runs = true; if (r.state != BUILT) l.open = r.id; }
+        if (r.kind != CABLE) { Line& l = all[lines.Of(Place(*a, r.kind))]; l.runs = true; if (r.state != BUILT) l.open = r.id; }
         if (r.state == BUILT) continue;
         const Hung h = Look(*a, *b, r.metres, g);
-        const bool leads = a->kind == SUPPLY || b->kind == SUPPLY;
-        if (r.kind == LINE) {
+        const bool leads = Leads(*a, *b), high = r.kind == HIGHLINE;
+        if (high) {
+            const double d = Apart(*a, *b), most = leads ? HIGH_LEADS : HIGH_SPAN;
+            if (d > most) warn(r.id, Say("Span too long: %s m. The most is %.0f m", Num(d, most).c_str(), most));
+            if (!leads && d < HIGH_SHORT) warn(r.id, Say("Span too short: %s m. The least is %.0f m", Num(d, HIGH_SHORT).c_str(), HIGH_SHORT));
+        } else if (r.kind == LINE) {
             const double d = Apart(*a, *b);
-            if (leads && d > LEADS) warn(r.id, Say("Too far from the supply: %s m. Its wires reach %.0f m", Num(d, LEADS).c_str(), LEADS));
+            if (leads && d > LEADS) warn(r.id, Say("Too far from the %s: %s m. Its wires reach %.0f m", a->kind == STEPDOWN || b->kind == STEPDOWN ? "transformer" : "supply", Num(d, LEADS).c_str(), LEADS));
             if (!leads && d > SPAN) warn(r.id, Say("Span too long: %s m. The most is %.0f m", Num(d, SPAN).c_str(), SPAN));
             if (!leads && d < SHORT) warn(r.id, Say("Span too short: %s m. The least is %.0f m", Num(d, SHORT).c_str(), SHORT));
         } else if (const double d = Reach(*a, *b); d > REEL) warn(r.id, Say("Cable too long: %s m. A reel has %.0f m", Num(d, REEL).c_str(), REEL));
-        const double least = r.kind == CABLE ? CABLE_LOW : leads ? LEADS_LOW : WIRE_LOW;
+        const double least = r.kind == CABLE ? CABLE_LOW : leads ? LEADS_LOW : high ? HIGH_LOW : WIRE_LOW;
         const char* what = r.kind == CABLE ? "Cable" : "Wire";
         if (h.low < .1) warn(r.id, Say("%s on the ground here. Keep it %.1f m up", what, least));
         else if (h.low < least) warn(r.id, Say("%s too low: %.1f m over the ground. Keep it %.1f m up", what, std::min(h.low, least - .1), least));
@@ -227,17 +265,25 @@ std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
     for (const auto& [id, l] : all) {
         if (l.runs && (l.open || l.thing)) {
             const uint32_t at = l.open ? l.open : l.thing;
-            if (!l.supply) warn(at, "This line has no grid supply");
-            else if (!l.pot) warn(at, "This line feeds nothing: no transformer hangs on it");
-        } else if (!l.runs && l.thing) warn(l.thing, l.supply ? "No line goes from this supply" : "No line goes to this pole");
+            if (!l.supply) warn(at, l.high ? "This line has no off-map power source" : "This line has no grid supply");
+            else if (!l.pot) warn(at, l.high ? "This line feeds nothing: no substation transformer is joined to it" : "This line feeds nothing: no transformer hangs on it");
+        } else if (!l.runs && l.thing) {
+            const Thing* t = p.Of(l.thing & ~station::BACK);
+            if (t && t->kind != STEPDOWN && !Two(t->kind)) warn(l.thing, t->kind == TOWER ? "No line goes to this tower" : l.supply ? "No line goes from this supply" : l.high ? "No line goes to this one" : "No line goes to this pole");
+        }
     }
     // each thing that is still to be built
     for (const Thing& t : p.things) {
         if (t.state == BUILT) continue;
         const bool cable = Cables(p, t.id) || std::count(p.guests.begin(), p.guests.end(), t.id);
         double off = 0;
-        if (t.kind == POLE) {
-            if (Askew(p, t, &off) && std::fabs(off) > pole::ASKEW) warn(t.id, Say("Turn this pole %.0f degrees to the %s, so its crossarm is square to the line", std::fabs(off), off > 0 ? "left" : "right"));
+        if (Two(t.kind)) {                                         // each of its sides
+            bool on[2] = {};
+            for (const Run& r : p.runs) if (r.kind != CABLE && (r.a == t.id || r.b == t.id)) if (const Thing* o = p.Of(r.a == t.id ? r.b : r.a)) on[Tie(t, *o) == t.back] = true;
+            if (t.kind == STEPDOWN) { if (!on[0]) warn(t.id, "No high-voltage line goes to this transformer"); if (!on[1]) warn(t.id, "No line goes from this transformer to the street's poles"); }
+            else if (!on[0] || !on[1]) warn(t.id, on[0] || on[1] ? "Only one of its two sides is joined to something" : "Nothing is joined to it");
+        } else if (t.kind == POLE || t.kind == TOWER) {
+            if (Askew(p, t, &off) && std::fabs(off) > pole::ASKEW) warn(t.id, Say("Turn this %s %.0f degrees to the %s, so its crossarm is square to the line", t.kind == TOWER ? "tower" : "pole", std::fabs(off), off > 0 ? "left" : "right"));
         } else if (t.kind == TRANSFORMER) {
             const Thing* on = Holds(p, t);
             if (!on) warn(t.id, "This transformer hangs on no pole");
@@ -267,7 +313,7 @@ std::vector<Step> Match(const std::vector<Real>& things, const std::vector<Strun
     struct Now { const Piece* p; Mark m; const Real* is = nullptr; State state = PLANNED; bool gone = false; };
     std::vector<Now> all, lines;
     std::set<const Real*> taken;
-    for (const Piece& p : pieces) { Now n{ &p, Read(p.note) }; n.state = p.state; (p.kind == LINE || p.kind == CABLE ? lines : all).push_back(n); }
+    for (const Piece& p : pieces) { Now n{ &p, Read(p.note) }; n.state = p.state; (Joins(p.kind) ? lines : all).push_back(n); }
     const auto flat = [](const V& a, double x, double z) { return std::hypot(a.x - x, a.z - z); };
     const auto does = [&](Step::Do what, Piece p) { out.push_back({ what, std::move(p) }); };
     const auto turn = [&](Now& n, State to) { if (n.state == to) return; n.state = to; Piece p = *n.p; p.state = to; does(Step::TURN, p); };

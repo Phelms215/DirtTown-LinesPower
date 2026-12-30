@@ -1,6 +1,6 @@
 // Who has power. A thing has it or it has not: a line is live when it is joined to a grid supply that is switched on, a transformer gives
 // power from a live line when its fuse is shut, a generator when it runs, and a building has it when a cable comes from one of those and its
-// main breaker is on. The caller says what there is and what is switched on. No calls into the game: test/grid.cpp tries it.
+// main breaker is on. A substation's transformer makes the street's line live from the high one. The caller says what there is and what is switched on. No calls into the game: test/grid.cpp tries it.
 #pragma once
 #include "../base/data.h"
 #include <cstdint>
@@ -31,6 +31,13 @@ struct Source {
     std::string title = "The generator";                           // for Why
     bool operator==(const Source&) const = default;
 };
+struct Link {                                                      // a breaker, a disconnect switch, a bus: its two sides are one line while it is shut
+    uint32_t a = 0, b = 0;
+    bool on = true;
+    std::string title;                                             // for Why
+    bool operator==(const Link&) const = default;
+};
+struct Step { uint32_t id = 0, high = 0, low = 0; bool operator==(const Step&) const = default; };      // a substation transformer: the line on low is live when that on high is
 struct Map {
     std::vector<uint32_t> poles;
     std::vector<Wire> wires;
@@ -38,6 +45,8 @@ struct Map {
     std::vector<Cable> cables;
     std::vector<User> users;
     std::vector<Source> sources;
+    std::vector<Link> links;
+    std::vector<Step> steps;
     bool operator==(const Map&) const = default;
 };
 
@@ -46,11 +55,13 @@ public:
     void Set(Map m);                                               // worked out again only when something is different
     bool Live(uint32_t id) const { return live.count(id) != 0; }   // a pole's or a supply's wires, a transformer's cable side, a generator's plugs, a building's cable
     bool Has(uint32_t building) const;                             // it has power, behind its main breaker
-    std::string Why(uint32_t id);                                  // of a building or a transformer that has none: what is missing, for its card. "": nothing is
+    std::string Why(uint32_t id);                                  // of a building, a transformer or a substation transformer that has none: what is missing, for its card. "": nothing is
 private:
+    std::string Dead(uint32_t line, std::set<uint32_t>* seen);     // why that line is not live. "": nothing it hangs together with could feed it
+    std::string Dead(const Step& s, std::set<uint32_t>* seen);
     Map map;
     Lines lines;
-    std::set<uint32_t> live;
+    std::set<uint32_t> live, fed;                                  // fed: lines
 };
 
 // What was switched by hand, or by another mod. Whatever is not in here is as it usually is: a building's main breaker on, all else off

@@ -38,6 +38,42 @@ head = { body = "thing", at = [0, 0.78, 2.5] }
 pin_1 = { body = "thing", at = [0, 2.16, -4.5] }
 pin_2 = { body = "thing", at = [0, 2.16, 0] }
 pin_3 = { body = "thing", at = [0, 2.16, 4.5] }
+[hv_source]
+a_1 = { body = "thing", at = [-1.6, 3.98, 0] }
+a_2 = { body = "thing", at = [0, 3.98, 0] }
+a_3 = { body = "thing", at = [1.6, 3.98, 0] }
+[hv_switch]
+a_1 = { body = "thing", at = [-1.6, 3.76, -0.88] }
+a_2 = { body = "thing", at = [0, 3.76, -0.88] }
+a_3 = { body = "thing", at = [1.6, 3.76, -0.88] }
+b_1 = { body = "thing", at = [-1.6, 3.76, 0.88] }
+b_2 = { body = "thing", at = [0, 3.76, 0.88] }
+b_3 = { body = "thing", at = [1.6, 3.76, 0.88] }
+[hv_breaker]
+a_1 = { body = "thing", at = [-1.6, 3.3884, -0.94502] }
+a_2 = { body = "thing", at = [0, 3.3884, -0.94502] }
+a_3 = { body = "thing", at = [1.6, 3.3884, -0.94502] }
+b_1 = { body = "thing", at = [-1.6, 3.3884, 0.94502] }
+b_2 = { body = "thing", at = [0, 3.3884, 0.94502] }
+b_3 = { body = "thing", at = [1.6, 3.3884, 0.94502] }
+[hv_transformer]
+a_1 = { body = "thing", at = [-1, 4.075, -0.45] }
+a_2 = { body = "thing", at = [0, 4.075, -0.45] }
+a_3 = { body = "thing", at = [1, 4.075, -0.45] }
+b_1 = { body = "thing", at = [-1, 3.175, 0.52] }
+b_2 = { body = "thing", at = [0, 3.175, 0.52] }
+b_3 = { body = "thing", at = [1, 3.175, 0.52] }
+[hv_frame]
+a_1 = { body = "thing", at = [-2.6, 7.62, 0] }
+a_2 = { body = "thing", at = [0, 7.62, 0] }
+a_3 = { body = "thing", at = [2.6, 7.62, 0] }
+[hv_bus]
+a_1 = { body = "thing", at = [-1.6, 3.73, -2.95] }
+a_2 = { body = "thing", at = [0, 3.73, -2.95] }
+a_3 = { body = "thing", at = [1.6, 3.73, -2.95] }
+b_1 = { body = "thing", at = [-1.6, 3.73, 2.95] }
+b_2 = { body = "thing", at = [0, 3.73, 2.95] }
+b_3 = { body = "thing", at = [1.6, 3.73, 2.95] }
 [generator]
 plug_1 = { body = "thing", at = [0.6, 0.7, 0.62] }
 plug_2 = { body = "thing", at = [0.6, 0.7, 0.75] }
@@ -203,6 +239,28 @@ int main() {
         q = p; q.guests = { 500 }; CHECK(Quiet(Wrong(q)));
         CHECK(Quiet(Wrong({})) && !Net({}).Has(1));
         q = p; q.runs.push_back({ 77, LINE, PLANNED, 500, 501, 0 }); q.runs.push_back({ 78, CABLE, PLANNED, h, h, 0 }); Wrong(q); CHECK(Net(q).Has(h));      // what is not there does no harm
+    }
+    {   // from off the map over two towers into a substation, and down to the street
+        Plan p;
+        const uint32_t src = Put(p, SOURCE, 0, -30), t1 = Put(p, TOWER, 0, 0), t2 = Put(p, TOWER, 0, 110), f = Put(p, FRAME, 0, 135), sw = Put(p, OPENER, 0, 143), bus = Put(p, BUS, 0, 150), br = Put(p, BREAKER, 0, 157), tr = Put(p, STEPDOWN, 0, 165);
+        const uint32_t a = Put(p, POLE, 0, 180), b = Put(p, POLE, 0, 230), pot = Hang(p, b), h = Put(p, HOUSE, 25, 230, PI), c0 = Put(p, CONTROL, 12, 150);
+        const auto may = [&](Kind k, uint32_t from, uint32_t to) { return May(p, k, from ? p.Of(from) : nullptr, *p.Of(to)); };
+        CHECK(may(HIGHLINE, src, t1).empty() && may(HIGHLINE, t1, t2).empty() && may(HIGHLINE, t2, f).empty() && may(HIGHLINE, br, tr).empty() && may(LINE, tr, a).empty() && may(LINE, a, tr).empty());
+        CHECK(!may(LINE, 0, t1).empty() && !may(HIGHLINE, 0, a).empty() && !may(HIGHLINE, tr, a).empty() && !may(LINE, 0, br).empty() && !may(HIGHLINE, 0, c0).empty());
+        CHECK(may(HIGHLINE, t2, tr).find("These wires reach 40 m") != std::string::npos && may(LINE, tr, b).find("The transformer's wires reach 25 m") != std::string::npos);
+        CHECK(Tie(*p.Of(br), *p.Of(bus)) == p.Of(br)->tie && Tie(*p.Of(br), *p.Of(tr)) == p.Of(br)->back && Tie(*p.Of(tr), *p.Of(a)) == p.Of(tr)->back && Tie(*p.Of(tr), *p.Of(br)) == p.Of(tr)->tie);
+        CHECK(p.Of(br)->tie[0].z < 157 && p.Of(br)->back[0].z > 157);
+        const uint32_t l0 = Tie(p, HIGHLINE, src, t1), l1 = Tie(p, HIGHLINE, t1, t2); Tie(p, HIGHLINE, t2, f); Tie(p, HIGHLINE, f, sw); Tie(p, HIGHLINE, sw, bus); Tie(p, HIGHLINE, bus, br); Tie(p, HIGHLINE, br, tr);
+        const uint32_t down = Tie(p, LINE, tr, a); Tie(p, LINE, a, b); Tie(p, CABLE, pot, h);
+        CHECK(Quiet(Wrong(p)) && Net(p).Has(h) && Lacks(p, tr).empty());
+        CHECK(Needs(p, HIGHLINE, p.runs.data()).empty() && !strcmp(Needs(p, HIGHLINE, &p.runs[1])[0].item, "lp_hv_reel") && Near(Needs(p, HIGHLINE, &p.runs[1])[0].amount, .1107, .0003) && Needs(p, LINE, &p.runs[7]).empty());
+        const Hung hangs = Look(*p.Of(t1), *p.Of(t2), 0, Flat); CHECK(Near(hangs.low, 19.16 - hangs.sag, .02) && hangs.low > HIGH_LOW);
+        Plan q = p; q.runs.erase(q.runs.begin()); { const auto x = Wrong(q); CHECK(Says(x, l1, "") || Says(x, down, "") || x.size()); CHECK(Says(x, src, "No line goes from this supply") && !Net(q).Has(h) && Lacks(q, h) == "No off-map power source feeds the substation transformer"); }
+        q = p; q.runs.erase(q.runs.begin() + 6); { const auto x = Wrong(q); CHECK(Says(x, tr, "No high-voltage line goes to this transformer") && Says(x, br, "Only one of its two sides") && Lacks(q, h) == "The substation transformer has no wire on its high side"); }
+        q = p; q.runs.erase(q.runs.begin() + 7); { const auto x = Wrong(q); CHECK(Says(x, tr, "No line goes from this transformer to the street") && Lacks(q, tr).empty() && !Net(q).Has(h)); }
+        q = p; q.things[1].yaw = .5; Stand(sizes, &q.things[1]); CHECK(Says(Wrong(q), t1, "Turn this tower 29 degrees to the right"));
+        q = p; q.things[0].at.z = -60; Stand(sizes, &q.things[0]); CHECK(Says(Wrong(q), l0, "Span too long"));
+        CHECK(Says(Wrong(p, [](double, double z) { return z > 40 && z < 70 ? 9. : 0.; }), l1, "Keep it 7.0 m up"));
     }
     {   // what it takes, by the ids our shop sells
         Plan p;

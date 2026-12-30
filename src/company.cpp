@@ -17,7 +17,7 @@ static int Take(uintptr_t, const EconomyTruck* t, char* out, int room) {
     std::ostringstream s;
     const bucket::Rim rim = bucket::Strip(g->id);
     for (int i = 0; i < bucket::HOOKS; i++) if (rim.hook[i].has) s << "hook " << i << ' ' << goods::Id(rim.hook[i].t) << '\n';
-    if (reels::Trailer* r = reels::Of(g->id); r && r->metres >= 0) { s << "reel " << r->metres << '\n'; r->metres = -1; }
+    if (reels::Trailer* r = reels::Of(g->id); r && r->metres >= 0) { s << (r->high ? "high_reel " : "reel ") << r->metres << '\n'; r->metres = -1; }
     const std::string text = s.str();
     if (text.empty() || (int)text.size() >= room) return 0;
     memcpy(out, text.c_str(), text.size() + 1);
@@ -27,7 +27,7 @@ static void Put(uintptr_t, const EconomyTruck* t, const char* text) {
     const tags::Thing* g = tags::OfMachine(t->machine);
     std::istringstream s(text);
     for (std::string what; g && s >> what;) {
-        if (what == "reel") { double metres = 0; if (s >> metres) if (reels::Trailer* r = reels::Of(g->id)) r->metres = metres; }
+        if (what == "reel" || what == "high_reel") { double metres = 0; if (s >> metres) if (reels::Trailer* r = reels::Of(g->id)) { r->metres = metres; r->high = what == "high_reel"; } }
         else if (what == "hook") { int i = 0; std::string id; goods::Thing k; if (s >> i >> id && goods::Named(id, &k)) bucket::Hang(g->id, i, k); }
         else break;
     }

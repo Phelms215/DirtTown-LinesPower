@@ -3,7 +3,7 @@ The first gets what the mod's DLL loads and figures.toml, the second the items o
 name. Metres, +x left, +y up, +z forward."""
 import os, re, sys, tomllib
 sys.dont_write_bytecode = True
-import goods, holograms, sounds, things, towers, trailers, trucks
+import goods, holograms, sounds, station, things, towers, trailers, trucks
 MOD = 'format = 2\nid = "%s"\nname = "Lines & Power"\nauthor = "Phelms215"\nversion = 1\n'
 
 def val(a):
@@ -35,7 +35,7 @@ def figures(made, store):
 
 def build(mod, store):
     for d in (mod, store): os.makedirs(d, exist_ok=True)
-    goods.make(mod); made = trucks.make(store) + trailers.make(store) + things.make(store, mod) + towers.make(store); holograms.make(mod, made); sounds.make(store)
+    goods.make(mod); made = trucks.make(store) + trailers.make(store) + things.make(store, mod) + towers.make(store) + station.make(store, mod); holograms.make(mod, made, store); sounds.make(store)
     with open(os.path.join(mod, 'figures.toml'), 'w') as f: f.write(figures(made, store))
     with open(os.path.join(store, 'mod.toml'), 'w') as f: f.write(MOD % os.path.basename(os.path.abspath(store)) + ''.join('\n[[item]]\nid = "%s"\nfile = "%s.toml"\n' % (T.item, T.item) for T in made))
     return made

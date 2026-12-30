@@ -19,6 +19,7 @@
 #include "work.h"
 #include "company.h"
 #include "towers.h"
+#include "yard.h"
 #include <windows.h>
 #include <algorithm>
 #include <map>
@@ -32,6 +33,7 @@ static void OpenMap(uintptr_t s, const std::string& map, const std::string& save
     site = s; ticks = 0;
     const float cell = game::CellSize(site);
     land.cell = cell > 0 ? cell : .25f;
+    yard::Open();
     keep::Open(map, save);
 }
 static void CloseMap() {
@@ -96,7 +98,7 @@ static void Tick(uintptr_t s) {
     pots::Tick();
     if (ticks < SETTLED) { loads::Wait(); return; }
     static constexpr struct { const char* of; void (*tick)(); } PARTS[] = {
-        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "flatbeds", towers::Loads }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
+        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "flatbeds", towers::Loads }, { "yard", yard::Tick }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
         { "mains", mains::Tick }, { "jobs", jobs::Tick }, { "plan", plan::Tick }, { "goods", goods::Tick }, { "work", work::Tick } };
     tick_clock.Lap("ground");
     for (const auto& part : PARTS) { part.tick(); tick_clock.Lap(part.of); }

@@ -77,7 +77,7 @@ typedef struct PowerPole {
 // The three wires from one pole to the next.
 typedef struct PowerWire {
     uint32_t id;
-    uint32_t ends[2];    // the poles or sources
+    uint32_t ends[2];    // the poles or sources. Of a high-voltage wire: steel towers and pieces of a substation, that are in no list here
     double a[3], b[3];   // where its middle wire is tied, or where it lies when it has come down
     double metres;
     int up;              // 0: it is down, at one end or at both

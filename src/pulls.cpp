@@ -4,6 +4,7 @@
 #include "mains.h"
 #include "poles.h"
 #include "reels.h"
+#include "towers.h"
 #include "trucks.h"
 #include "wires.h"
 #include "work.h"
@@ -60,9 +61,20 @@ static bool Roller(const poles::Pole& p, double at[3]) {           // between tw
     q.at[0] = -.335; q.at[2] -= host::Number("roller", "foot", -.2);
     return World(p.m, q, at);
 }
+// What a line runs over: a wood pole, or a steel tower that is up
+struct Mast { uint32_t id = 0; bool firm = false, steel = false; V knot{}; };      // knot: where a line is tied to its foot, at the height of one's chest
+static bool Steel(const pull::Job& j) {                            // it is for the towers
+    for (const rope::Hold& h : j.guide.holds) if (h.id && towers::Of(h.id)) return true;
+    return !j.poles.empty() && towers::Of(j.poles[0]);
+}
 static void See() {
     world = {};
     double at[3];
+    for (const towers::Tower& t : towers::All()) if (const uintptr_t m = towers::Arm(t.id)) {
+        Point q = host::At("tower_arm", "roller");
+        q.at[1] -= host::Number("roller", "foot", -.2);
+        if (World(m, q, at)) world.poles.push_back({ t.id, Of(at), true });
+    }
     for (const poles::Pole& p : poles::All()) if (Roller(p, at)) world.poles.push_back({ p.id, Of(at), wires::Ready(p.id) });
     for (const reels::Trailer& t : reels::Trailers()) if (t.metres >= 0) world.reels.push_back({ t.id, Of(t.mouth), t.metres });
     for (trucks::Truck& t : trucks::All()) {
@@ -122,20 +134,26 @@ static const pull::Pole* PoleHere(double d = REACH) {              // whose cros
     for (const pull::Pole& p : world.poles) if (const double f = work::Far(&p.roller.x); f < d) { d = f; best = &p; }
     return best;
 }
-static const poles::Pole* FootHere() {
-    const poles::Pole* p = poles::Near(me[0], me[2], FOOT);
-    return p && p->state.firm && !bucket::Aboard() ? p : nullptr;
+static Mast Foot() {                                               // the one whose foot one stands at. id 0: none
+    Mast f;
+    if (const poles::Pole* p = poles::Near(me[0], me[2], FOOT)) f = { p->id, p->state.firm, false, Knot(*p) };
+    else for (const towers::Tower& t : towers::All()) if (std::hypot(t.foot[0] - me[0], t.foot[2] - me[2]) < FOOT + 1.2) {
+        const double c = std::cos(t.yaw), s = std::sin(t.yaw);     // round one of its legs
+        f = { t.id, towers::Arm(t.id) != 0, true, { t.foot[0] + 1.12 * (c + s), t.foot[1] + 1.2, t.foot[2] + 1.12 * (c - s) } };
+    }
+    return f;
 }
+static Mast FootHere() { const Mast f = Foot(); return f.firm && !bucket::Aboard() ? f : Mast{}; }
 static const char* Up() { return bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr; }
 static bool Reel(const goods::Thing& t, HandHeld* h) {             // the guide line's reel in the arms
-    const poles::Pole* p = FootHere();
+    const Mast p = FootHere();
     if (t.kind == goods::GUIDE) {
-        const poles::Pole* near_ = poles::Near(me[0], me[2], FOOT);
-        Card("Guide line, 500 m", p ? "This is the first pole of the new line" : near_ && !near_->state.firm ? "This pole does not stand firm yet" : "Go up to the first pole of the new line", p ? "Tie it to this pole" : nullptr, nullptr, "Then walk it past the others and put the reel down at the last one");
-        if (!p || !h->work_pressed) return true;
+        const Mast near_ = Foot();
+        Card("Guide line, 500 m", p.id ? p.steel ? "This is the first tower of the new line" : "This is the first pole of the new line" : near_.id && !near_.firm ? near_.steel ? "This tower is not whole yet" : "This pole does not stand firm yet" : "Go up to the first pole of the new line", p.id ? p.steel ? "Tie it to this tower" : "Tie it to this pole" : nullptr, nullptr, "Then walk it past the others and put the reel down at the last one");
+        if (!p.id || !h->work_pressed) return true;
         Line l;
         l.job.id = next++;
-        l.job.Begin(p->id, Knot(*p));
+        l.job.Begin(p.id, p.knot);
         all.push_back(std::move(l));
         goods::Swap({ goods::GUIDE_OUT, 0 });
         work::Changed();
@@ -146,7 +164,7 @@ static bool Reel(const goods::Thing& t, HandHeld* h) {             // the guide 
     for (Line& k : all) if (k.job.stage == pull::LAY && k.job.guide.reel && !k.job.winch) if (const double f = rope::Flat(k.job.guide.End(), Of(me)); f < d) { d = f; l = &k; }
     if (!l) { if (!goods::Swapping()) goods::Swap({ goods::GUIDE, 0 }); return true; }
     const bool more = l->job.Carry(me[0], me[2]);
-    Card("Guide line", more ? Says("%d of %d m laid", l->job.guide.Len(), pull::GUIDE) : "That is all of it", nullptr, nullptr, p && l->job.guide.Len() > 8 ? "Go on to the last pole. Put the reel down there" : "Walk past the poles and put the reel down at the last one");
+    Card("Guide line", more ? Says("%d of %d m laid", l->job.guide.Len(), pull::GUIDE) : "That is all of it", nullptr, nullptr, p.id && l->job.guide.Len() > 8 ? "Go on to the last pole. Put the reel down there" : "Walk past the poles and put the reel down at the last one");
     if (ticks % 2 == 0) l->guide = l->job.guide.Shape(wires::High);
     return true;
 }
@@ -156,7 +174,7 @@ bool Held(const goods::Thing& t, HandHeld* h) {
     Line* l = Get(mine);
     if (!l) return false;
     pull::Job& j = l->job;
-    const char* title = heavy ? "Power wire" : "Guide line";
+    const char* title = heavy ? Steel(j) ? "High-voltage wire" : "Power wire" : "Guide line";
     if (j.stage != pull::LAY || !j.Held()) { Drop(true); return true; }
     const pull::Grip g = j.Hold(heavy, wires::Hands(heavy ? j.wire : j.guide));
     if (g == pull::SLIPPED) { Drop(true); ml->Toast("It is tight: it slipped out of your hands"); return true; }
@@ -175,8 +193,9 @@ bool Held(const goods::Thing& t, HandHeld* h) {
         return true;
     }
     if (pole && !j.guide.Of(rope::ROLLER, pole->id)) {
+        if (Steel(j) != (towers::Of(pole->id) != nullptr)) { Card(title, "One line goes over poles or over towers, not over both"); return true; }
         if (!pole->ready) { Card(title, "This pole has to stand firm and have its three insulators first"); return true; }
-        if (mains::Live(pole->id)) { Card(title, "The line on this pole is live", nullptr, nullptr, "Switch the supply off first"); return true; }
+        if (mains::Live(pole->id)) { Card(title, Steel(j) ? "The line on this tower is live" : "The line on this pole is live", nullptr, nullptr, Steel(j) ? "Switch the off-map power source off first" : "Switch the supply off first"); return true; }
         Card(title, work::Share() > 0 ? Says("Hanging the roller, %.0f%%", work::Share() * 100) : "A roller fits on this crossarm", "Hold to lay it in a roller");
         if (work::Takes(0x70000 + pole->id, 1.5, h->work_held != 0)) does(j.Lay(*pole), nullptr);
         return true;
@@ -228,7 +247,7 @@ bool Empty(bool pressed, bool other, bool held) {
                 return true;
             }
             if (j.clamped[k]) { Card("The wire", "It is clamped here", nullptr, nullptr, "On to the next pole"); return true; }
-            if (std::any_of(j.poles.begin(), j.poles.end(), mains::Live)) { Card("The wire", "The line it is clamped to is live", nullptr, nullptr, "Switch the supply off first"); return true; }
+            if (std::any_of(j.poles.begin(), j.poles.end(), mains::Live)) { Card("The wire", "The line it is clamped to is live", nullptr, nullptr, Steel(j) ? "Switch the off-map power source off first" : "Switch the supply off first"); return true; }
             const bool right = j.sag >= pull::SAG_LOW && j.sag <= pull::SAG_HIGH;
             Card("The wire", !right ? j.sag > pull::SAG_HIGH ? "It hangs too low" : "It is too tight" : work::Share() > 0 ? going : "Its sag is right", right ? "Hold to clamp the three wires" : nullptr, nullptr, right ? nullptr : "The winch has to set the sag before it is clamped");
             if (!right || !work::Takes(0x90000 + p->id, 3, held)) return true;
@@ -238,8 +257,8 @@ bool Empty(bool pressed, bool other, bool held) {
             return true;
         }
         if (j.stage != pull::LAY) {
-            const poles::Pole* p = on_foot ? FootHere() : nullptr;
-            if (!p || (p->id != j.poles.front() && p->id != j.poles.back())) continue;
+            const Mast p = on_foot ? FootHere() : Mast{};
+            if (!p.id || (p.id != j.poles.front() && p.id != j.poles.back())) continue;
             Card("The wire", j.stage == pull::DRAW ? "It is being drawn through" : "It is through, and is clamped on every pole now", nullptr, "Wind all of it back on its reel");
             if (other) { reels::Use(j.reel, -j.paid); all.erase(all.begin() + (ptrdiff_t)i); work::Changed(); ml->Toast("The wire is wound back on its reel"); }
             return true;
@@ -263,8 +282,9 @@ bool Empty(bool pressed, bool other, bool held) {
         double d = 1e9;
         for (Line& l : all) if (l.job.stage == pull::LAY && !l.job.out && !l.job.guide.holds.empty()) if (const double f = rope::Flat(l.job.guide.holds[0].at, at); f < d) { d = f; to = &l; }
         const bool taken = std::any_of(all.begin(), all.end(), [&](const Line& l) { return l.job.out && l.job.reel == t->id; });
-        const std::string has = Says("%.0f m on its reel", t->metres);
+        const std::string has = Says("%.0f m of %s on its reel", t->metres, t->high ? "high-voltage wire" : "wire");
         if (!to || taken) { Card("Wire trailer", has, nullptr, nullptr, taken ? "Its wire is out already" : "First a guide line is laid over the poles. The wire is drawn in with that"); return true; }
+        if (Steel(to->job) != t->high) { Card("Wire trailer", has, nullptr, nullptr, t->high ? "That is for steel towers. The guide line here goes over poles" : "That is for wood poles. The guide line here goes over towers"); return true; }
         Card("Wire trailer", has, "Pull the end of the wire off", nullptr, "Bring it up to the guide line's first roller");
         if (!pressed) return true;
         const V hand = wires::Hands(to->job.guide);
@@ -279,6 +299,18 @@ bool Empty(bool pressed, bool other, bool held) {
 
 // ---- drawn
 static void Over(uint32_t id) {                                    // the roller on a crossarm
+    if (const uintptr_t arm = towers::Arm(id)) {
+        Point r = host::At("tower_arm", "roller");
+        r.at[1] -= host::Number("roller", "foot", -.2);
+        double up[3];
+        machine::Part a;
+        if (!World(arm, r, up, &a) || std::hypot(up[0] - me[0], up[2] - me[2]) > 200) return;
+        Pose t{};
+        for (int k = 0; k < 3; k++) { t.x[k] = a.forward[k]; t.y[k] = a.up[k]; t.z[k] = -a.left[k]; t.at[k] = up[k]; }
+        t.at[3] = t.at[2];
+        game::Draw(site, roller, t);
+        return;
+    }
     const poles::Pole* p = poles::Of(id);
     machine::Part b;
     double at[3];
@@ -291,6 +323,7 @@ static void Over(uint32_t id) {                                    // the roller
 void Draw() {
     for (const Line& l : all) {
         const pull::Job& j = l.job;
+        const wires::Sort thick = Steel(j) ? wires::HEAVY : wires::WIRE;
         if (j.stage == pull::LAY) for (const rope::Hold& h : j.guide.holds) if (h.kind == rope::ROLLER) Over(h.id);
         if (j.stage != pull::LAY) for (size_t i = 0; i < j.poles.size(); i++) if (j.stage != pull::SAG || !j.clamped[i]) Over(j.poles[i]);
         if (const trucks::Truck* t = TruckOf(j.winch)) {           // from the sheave down the boom to the drum
@@ -310,10 +343,10 @@ void Draw() {
                 const int n = (int)std::min<size_t>(v.size() - 1, (size_t)std::max(1., up * 1.3 + 1.2));
                 v.back() = q;
                 for (int i = 1; i < n; i++) { V& b = v[v.size() - 1 - (size_t)i]; const double k = 1 - (double)i / n; b.y = std::max(b.y, b.y + up * k * k); }
-                if (double top[3]; World(t->m, host::At("wire_trailer", "reel_top"), top)) wires::Strand(wires::WIRE, { q, Of(top) });
+                if (double top[3]; World(t->m, host::At("wire_trailer", "reel_top"), top)) wires::Strand(thick, { q, Of(top) });
             }
-            wires::Strand(wires::WIRE, v);
-            if (const rope::Hold* h = const_cast<rope::Line&>(j.wire).Of(rope::HAND, 0)) wires::ToHands(wires::WIRE, h->at);
+            wires::Strand(thick, v);
+            if (const rope::Hold* h = const_cast<rope::Line&>(j.wire).Of(rope::HAND, 0)) wires::ToHands(thick, h->at);
         }
         if (j.stage == pull::LAY) continue;
         const rope::Through& r = j.run;
@@ -338,7 +371,7 @@ void Draw() {
                         v.z += near_ * ((wa.z - r.at[i].z) * (1 - u) + (wb.z - r.at[i + 1].z) * u);
                         g.push_back(v);
                     }
-                    wires::Strand(wires::WIRE, g);
+                    wires::Strand(thick, g);
                 }
                 if (till < L) {
                     const V q = P(till), q2 = P(std::min(L, till + .4));

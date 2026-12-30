@@ -31,6 +31,7 @@ static const double                                                // the sectio
     STEEL_MIDDLE[][3] = { { 0, 1.04, 3.56 }, { 0.795, 0.335, 1.5 }, { 0.925, 0.205, -1.5 }, { -0.795, 0.335, 1.5 }, { -0.925, 0.205, -1.5 } },
     STEEL_TOP[][3] = { { 0, 0.78, 3.06 }, { 0.565, 0.305, 1.25 }, { 0.675, 0.195, -1.25 }, { -0.565, 0.305, 1.25 }, { -0.675, 0.195, -1.25 } },
     STEEL_ARM[][3] = { { 0, 1.93, 0.2 }, { 0, 0.055, 1 }, { 0, 0.055, -1 }, { 0, 0.88, 1 }, { 0, 0.88, -1 } };
+static const double HV_SOURCE[] = { 0.8, 2.7, 0 }, HV_SWITCH[] = { 0.8, 2.7, 0 }, HV_BREAKER[] = { 0.8, 2.12, 0 }, HV_TRANSFORMER[] = { 0.5, 3.62, 0.04 }, HV_FRAME[] = { 0, 9.78, 0 }, HV_BUS[] = { 0.8, 2.76, 0 }, HV_HOUSE[] = { 0, 3.03, 0 }, HV_REEL[] = { 0, 2.02, 0 };
 static const Kind KINDS[] = {
     { "lp_pole", "Wood pole", 450, { 0, .175, 0 }, { -.15, .02, -5.2 }, { .15, .33, 6.8 }, { POLE[0], POLE[1], POLE[2], POLE[3], POLE[4], POLE[5], POLE[6], POLE[7], POLE[8], POLE[9], POLE[10], POLE[11] } },
     { "lp_big_reel", "Big reel", 640, { 0, 1.02, 0 }, { -.62, .02, -.95 }, { .62, 2, .95 }, { REEL } },
@@ -42,6 +43,14 @@ static const Kind KINDS[] = {
     { "lp_tower_middle", "Tower section, middle", 800, { 0, 1.04, -0.15 }, { -0.9, 0.04, -3 }, { 0.9, 2.04, 3 }, { STEEL_MIDDLE[0], STEEL_MIDDLE[1], STEEL_MIDDLE[2], STEEL_MIDDLE[3], STEEL_MIDDLE[4] } },
     { "lp_tower_top", "Tower section, top", 500, { 0, 0.78, -0.15 }, { -0.64, 0.04, -2.5 }, { 0.64, 1.52, 2.5 }, { STEEL_TOP[0], STEEL_TOP[1], STEEL_TOP[2], STEEL_TOP[3], STEEL_TOP[4] } },
     { "lp_tower_arm", "Tower crossarm", 600, { 0, 0.62, 0.2 }, { -0.42, 0, -4.8 }, { 0.42, 0.85, 4.8 }, { STEEL_ARM[0], STEEL_ARM[1], STEEL_ARM[2], STEEL_ARM[3], STEEL_ARM[4] } },
+    { "lp_hv_source", "Off-map power source", 1500, { 0, 1, 0 }, { -2.1, 0, -0.85 }, { 2.15, 3.96, 0.85 }, { HV_SOURCE } },
+    { "lp_hv_switch", "Disconnect switch", 900, { 0, 1.7, 0 }, { -2, 0, -0.95 }, { 2, 3.71, 0.95 }, { HV_SWITCH } },
+    { "lp_hv_breaker", "Circuit breaker", 1800, { 0, 1.1, 0 }, { -1.95, 0, -0.9768 }, { 2.03, 3.326, 0.9768 }, { HV_BREAKER } },
+    { "lp_hv_transformer", "Substation transformer", 2900, { 0, 1.25, 0 }, { -1.55, 0.04, -1.3 }, { 1.78, 4.045, 1.3 }, { HV_TRANSFORMER } },
+    { "lp_hv_frame", "Dead-end frame", 2200, { 0, 2.6, 0 }, { -4.95, 0, -1.25 }, { 4.95, 9.6, 1.25 }, { HV_FRAME } },
+    { "lp_hv_bus", "Bus stand", 520, { 0, 1.7, 0 }, { -1.9, 0, -3 }, { 1.9, 3.72, 3 }, { HV_BUS } },
+    { "lp_hv_house", "Control house", 2800, { 0, 1.25, 0 }, { -1.39, 0, -2.8 }, { 1.43, 2.9, 2.54 }, { HV_HOUSE } },
+    { "lp_hv_reel", "Reel of high-voltage wire", 780, { 0, 1.02, 0 }, { -0.62, 0, -0.7 }, { 0.62, 2.02, 0.7 }, { HV_REEL } },
 };
 constexpr double REACH = 2.3;                                      // m from the shoulders to an eye
 constexpr double CLOSE = 3.5;                                      // m from a hook to an eye that one can still span with a chain

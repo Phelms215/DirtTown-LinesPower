@@ -27,7 +27,15 @@ static const Sort SORTS[] = {
     { layout::SUPPLY, "power.supply", "Grid supply", "Where a line gets its power. Stand it within 25 m of the first pole.", 2.7f, 1.9f, 2.8f, 10, "supply" },
     { layout::POLE, "power.pole", "Wood pole, 12 m", "Carries the wire. Drag a row of them and the line hangs between. The long side of its box is the crossarm.", 2.5f, .4f, 10.2f, (float)layout::STEP, "pole" },
     { layout::TOWER, "power.tower", "Steel tower, 19 m", "Goes up in four sections. A section that a crane brings close to its place here goes on by itself.", 9.6f, 2.6f, 19.3f, 100, "tower" },
-    { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply.", .032f, 0, 0, 0, nullptr },
+    { layout::HIGHLINE, "power.hvline", "High-voltage line", "Three wires from tower to tower, 120 m at most, and between the pieces of a substation, 40 m at most.", .044f, 0, 0, 0, nullptr },
+    { layout::SOURCE, "power.hv_source", "Off-map power source", "Where the power comes from. Begins a substation, or a line of towers. It stands within 40 m of the first tower.", 4.3f, 1.7f, 4.0f, 10, "hv_source" },
+    { layout::OPENER, "power.hv_switch", "Disconnect switch", "Opens so far that one sees it. Goes before a breaker.", 4.0f, 1.9f, 3.7f, 10, "hv_switch" },
+    { layout::BREAKER, "power.hv_breaker", "Circuit breaker", "Switches the high-voltage line on and off. One side to the source, the other to the transformer.", 4.1f, 2.0f, 3.3f, 10, "hv_breaker" },
+    { layout::STEPDOWN, "power.hv_transformer", "Substation transformer", "Turns the power of the towers into what the wood poles carry. Its arrow looks to the street.", 3.6f, 2.6f, 4.0f, 10, "hv_transformer" },
+    { layout::FRAME, "power.hv_frame", "Dead-end frame", "Where the line from the towers comes down.", 9.9f, 2.5f, 9.6f, 10, "hv_frame" },
+    { layout::BUS, "power.hv_bus", "Bus stand", "Three tubes, 6 m long. Carries the power on between two pieces.", 3.8f, 6.0f, 3.7f, 10, "hv_bus" },
+    { layout::CONTROL, "power.hv_house", "Control house", "Its board says what the substation still wants, and switches the breaker.", 2.9f, 5.6f, 2.9f, 10, "hv_house" },
+    { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply or a substation transformer.", .032f, 0, 0, 0, nullptr },
     { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and gives power to the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
     { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to a house or a workshop. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
     { layout::HOUSE, "power.house", "House, 8 x 6 m", "Wants power. The cable goes to the mast on its side.", 8, 6, 4.8f, 20, "house" },
@@ -36,7 +44,7 @@ static const Sort SORTS[] = {
 };
 static const Sort* Of(const char* type) { for (const Sort& s : SORTS) if (!strcmp(s.type, type)) return &s; return nullptr; }
 static const Sort& Of(layout::Kind k) { for (const Sort& s : SORTS) if (s.kind == k) return s; return SORTS[0]; }
-static bool Joins(layout::Kind k) { return k == layout::LINE || k == layout::CABLE; }
+using layout::Joins;
 
 static layout::Sizes sizes;
 static layout::Plan drawn;                                         // the plan, as it was when `seen`
@@ -74,7 +82,8 @@ static bool Really(uint32_t tag, layout::Thing* t) {               // where that
     }
     if (!machine::Body(g->m, g->item == "lp_generator_trailer" ? "frame" : "thing", &b)) return false;
     t->at = wires::Of(b.at); t->yaw = Yaw(b.forward);
-    if (t->kind == layout::SUPPLY) return wires::Pins(tag, t->tie);
+    if (t->kind == layout::CONTROL) return true;
+    if (t->kind == layout::SUPPLY || layout::High(t->kind)) return wires::Pins(tag, t->tie) && (!layout::Two(t->kind) || wires::Pins(tag, t->back, nullptr, 1));
     if (t->kind == layout::TRANSFORMER) {
         const pots::Pot* o = pots::Of(tag);
         if (!o || !pots::Low(*o, p)) return false;
@@ -109,7 +118,7 @@ static void Read() {
     if (tag.empty()) return;
     for (layout::Run& r : drawn.runs) if (r.state == layout::BUILT && tag.count(r.a) && tag.count(r.b)) {
         const uint32_t a = tag[r.a], b = tag[r.b];
-        if (r.kind == layout::LINE) { for (const wires::Span& s : wires::All()) if (s.Up() && ((s.end[0] == a && s.end[1] == b) || (s.end[0] == b && s.end[1] == a))) r.metres = s.metres; }
+        if (r.kind != layout::CABLE) { for (const wires::Span& s : wires::All()) if (s.Up() && ((s.end[0] == a && s.end[1] == b) || (s.end[0] == b && s.end[1] == a))) r.metres = s.metres; }
         else for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && ((from == a && to == b) || (from == b && to == a))) r.metres = c.metres;
     }
     // what other mods brought, where it is joined to one of these
@@ -131,6 +140,11 @@ static int PlacePole(PlanPiece* p, char* why, int n) {
     Read();
     return layout::Pole(drawn, p->at[0], p->at[2], layout::APART) ? No(why, n, "There is a pole already. To go on from it, draw a line") : 1;
 }
+static int PlaceTower(PlanPiece* p, char* why, int n) {
+    Read();
+    for (const layout::Thing& t : drawn.things) if (t.kind == layout::TOWER && std::hypot(t.at.x - p->at[0], t.at.z - p->at[2]) < 6) return No(why, n, "There is a tower already. To go on from it, draw a high-voltage line");
+    return 1;
+}
 static int PlaceTransformer(PlanPiece* p, char* why, int n) {
     Read();
     const layout::Thing* on = layout::Pole(drawn, p->at[0], p->at[2], 4);
@@ -145,7 +159,7 @@ static int Join(const char* type, const PlanPiece* from, const PlanPiece* to, ch
     const Sort* s = Of(type);
     const layout::Thing *a = from ? drawn.Of(from->id) : nullptr, *b = drawn.Of(to->id);
     if (!s || (from && !a)) return No(why, n, "It cannot begin there");
-    if (!b) return No(why, n, s->kind == layout::LINE ? "A power line goes from pole to pole, or to a grid supply" : "A cable goes from a transformer or a generator to a house or a workshop");
+    if (!b) return No(why, n, s->kind == layout::HIGHLINE ? "A high-voltage line goes from tower to tower, or to a piece of a substation" : s->kind == layout::LINE ? "A power line goes from pole to pole, or to a grid supply" : "A cable goes from a transformer or a generator to a house or a workshop");
     const std::string no = layout::May(drawn, s->kind, a, *b);
     return no.empty() ? 1 : No(why, n, no);
 }
@@ -176,7 +190,7 @@ static int RunFacts(const PlanPiece* p, PlanFact* out, int most) {
     const Sort* s = Of(p->type);
     if (!s || !Ends(p, &a, &b, &metres)) return 0;
     const layout::Hung h = layout::Look(*a, *b, metres, Ground);
-    l.Add(s->kind == layout::LINE ? "Wire" : "Cable", Says(s->kind == layout::LINE ? "%.0f m" : "%.0f of 60 m", h.metres));
+    l.Add(s->kind != layout::CABLE ? "Wire" : "Cable", Says(s->kind != layout::CABLE ? "%.0f m" : "%.0f of 60 m", h.metres));
     if (h.low > 1e8) { if (s->kind == layout::CABLE) l.Add("It lies", "on the ground"); return l.n; }
     l.Add("Sag", Says("%.1f m", h.sag));
     l.Add("Lowest", h.low < .1 ? "on the ground" : Says("%.1f m over the ground", h.low));
@@ -194,7 +208,12 @@ static int Facts(const PlanPiece* p, PlanFact* out, int most) {
         l.Add("Crossarm", !layout::Askew(drawn, *t, &off) ? "no line yet" : std::fabs(off) < 5 ? "square to the line" : Says("turn it %.0f deg %s", std::fabs(off), off > 0 ? "left" : "right"));
         if (layout::On(drawn, *t)) l.Add("Carries", "a transformer");
         break;
-    case layout::TOWER: l.Add("Goes up in", "4 sections, with a crane"); break;
+    case layout::TOWER:
+        l.Add("Goes up in", "4 sections, with a crane");
+        l.Add("Crossarm", !layout::Askew(drawn, *t, &off) ? "no line yet" : std::fabs(off) < 5 ? "square to the line" : Says("turn it %.0f deg %s", std::fabs(off), off > 0 ? "left" : "right"));
+        break;
+    case layout::STEPDOWN: { const std::string no = Missing(t->id); l.Add("Weight", "2.9 t"); l.Add("Power", no.empty() ? "yes" : no); break; }
+    case layout::SOURCE: case layout::OPENER: case layout::BREAKER: case layout::FRAME: case layout::BUS: case layout::CONTROL: break;
     case layout::SUPPLY: case layout::GENERATOR: break;            // these have it of themselves
     default: { const std::string no = Missing(t->id); l.Add("Power", no.empty() ? "yes" : no); }
     }
@@ -227,6 +246,7 @@ static void Tell() {
         if (Joins(s.kind)) { k.shape = PLAN_LINE; k.join = Join; k.path = Path; k.facts = RunFacts; }
         else { k.shape = PLAN_THING; k.facts = Facts; k.model = bars.c_str(); k.solid = solid.c_str(); }
         if (s.kind == layout::POLE) { k.link = "power.line"; k.place = PlacePole; }
+        if (s.kind == layout::TOWER) { k.link = "power.hvline"; k.place = PlaceTower; }
         if (s.kind == layout::TRANSFORMER) k.place = PlaceTransformer;
         if (!planner->Tell(&k)) ml->Log(MOD, "Planner did not take %s: its own lines in this log say why", s.type);
     }
@@ -250,7 +270,8 @@ static bool Rests(const tags::Thing& t, const char* body, double* yaw_) {      /
 }
 static std::vector<layout::Real> Standing() {
     static const struct { const char *item, *body; layout::Kind kind; } SET[] = { { "lp_supply", "thing", layout::SUPPLY }, { "lp_house", "thing", layout::HOUSE }, { "lp_workshop", "thing", layout::WORKSHOP },
-        { "lp_generator", "thing", layout::GENERATOR }, { "lp_generator_trailer", "frame", layout::GENERATOR } };
+        { "lp_generator", "thing", layout::GENERATOR }, { "lp_generator_trailer", "frame", layout::GENERATOR },
+        { "lp_hv_source", "thing", layout::SOURCE }, { "lp_hv_switch", "thing", layout::OPENER }, { "lp_hv_breaker", "thing", layout::BREAKER }, { "lp_hv_transformer", "thing", layout::STEPDOWN }, { "lp_hv_frame", "thing", layout::FRAME }, { "lp_hv_bus", "thing", layout::BUS }, { "lp_hv_house", "thing", layout::CONTROL } };
     std::vector<layout::Real> v;
     for (const towers::Tower& t : towers::All()) if (t.up == tower::PARTS) v.push_back({ t.id, layout::TOWER, wires::Of(t.foot), t.yaw, false });
     for (const poles::Pole& p : poles::All()) if (p.state.firm) {
@@ -264,7 +285,7 @@ static std::vector<layout::Real> Standing() {
 }
 static std::vector<layout::Strung> Hanging() {
     std::vector<layout::Strung> v;
-    for (const wires::Span& s : wires::All()) if (s.Up()) v.push_back({ layout::LINE, s.end[0], s.end[1] });
+    for (const wires::Span& s : wires::All()) if (s.Up()) v.push_back({ wires::Strong(s.end[0]) && wires::Strong(s.end[1]) ? layout::HIGHLINE : layout::LINE, s.end[0], s.end[1] });
     for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to)) v.push_back({ layout::CABLE, from, to });
     return v;
 }
@@ -329,10 +350,16 @@ void Tick() {
     if (ticks < AFTER || ticks % LOOKS != 23 || !sizes.whole || !*planner->Map() || !jobs::Keep().empty()) return;      // a contract's site is still being set up
     Follow();
 }
-bool Tower(double x, double z, double within, double at[3], double* turned) {
-    if (!planner) return false;
+const char* TypeOf(const char* item) {
+    static const std::string head = "lp_";
+    if (!strncmp(item, "lp_tower_", 9)) return "power.tower";
+    for (const Sort& s : SORTS) if (s.model && item == head + s.model) return s.type;
+    return "";
+}
+bool Planned(const char* type, double x, double z, double within, double at[3], double* turned) {
+    if (!planner || !*type) return false;
     bool found = false;
-    for (const PlanPiece& p : Pieces()) if (!strcmp(p.type, "power.tower") && p.state != PLAN_BUILT) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) {
+    for (const PlanPiece& p : Pieces()) if (!strcmp(p.type, type) && p.state != PLAN_BUILT) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) {
         within = d; found = true; *turned = p.yaw;
         for (int k = 0; k < 3; k++) at[k] = p.at[k];
     }

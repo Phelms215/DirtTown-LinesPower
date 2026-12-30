@@ -97,5 +97,28 @@ int main() {
       Grid g; g.Set(m); Check("a burnt transformer works again, a blown fuse is a good one that is open", g.Has(HOUSE) && Dark(g, SHOP, "The transformer's fuse is open"));
       s.Put(POT2, true); m.pots[1].on = s.On(POT2, false); g.Set(m); Check("until somebody shuts it", g.Has(SHOP));
       s.Save(&after, usual); Check("the rest is not written again", after.All("switch").size() == 3 && base::Write(after).find("blown") == std::string::npos && base::Write(after).find("heat") == std::string::npos); }
+    // ---- a substation: from off the map over two towers, through a switch and a breaker, down to the street
+    { enum : uint32_t { SRC = 100, T1, T2, SW, BR, BUS, TR, B = 0x80000000 };
+      const auto station = [&](auto change) {
+          Map m = Whole();
+          m.sources[0] = { SRC, true, true, "The off-map power source" };
+          m.poles.insert(m.poles.end(), { T1, T2 });
+          m.links = { { SW, SW | B, true, "The disconnect switch" }, { BR, BR | B, true, "The circuit breaker" }, { BUS, BUS | B, true, "The bus stand" } };
+          m.steps = { { TR, TR, TR | B } };
+          m.wires = { { SRC, T1 }, { T1, T2 }, { T2, SW }, { SW | B, BUS }, { BUS | B, BR }, { BR | B, TR }, { TR | B, P1 }, { P1, P2 }, { P2, P3 } };
+          change(m);
+          Grid g; g.Set(m); return g; };
+      { Grid g = station([](Map&) {}); Check("the street has power from off the map", g.Has(HOUSE) && g.Why(HOUSE).empty() && g.Why(TR).empty() && g.Live(T2) && g.Live(BR | B) && g.Live(TR | B) && g.Live(P1)); }
+      { Grid g = station([](Map& m) { m.sources[0].on = false; }); Check("the source off", Dark(g, HOUSE, "The off-map power source is switched off") && !g.Live(T1)); }
+      { Grid g = station([](Map& m) { m.links[1].on = false; }); Check("the breaker open", Dark(g, HOUSE, "The circuit breaker is open") && g.Live(BR) && !g.Live(BR | B) && !g.Live(TR) && g.Why(TR) == "The circuit breaker is open"); }
+      { Grid g = station([](Map& m) { m.links[0].on = m.links[1].on = false; }); Check("both open: the one nearer to the power first", Dark(g, HOUSE, "The disconnect switch is open")); }
+      { Grid g = station([](Map& m) { m.links[1].on = false; m.sources[0].on = false; }); Check("open, and nothing behind it", Dark(g, HOUSE, "The off-map power source is switched off")); }
+      { Grid g = station([](Map& m) { m.wires.erase(m.wires.begin() + 5); }); Check("no wire on the high side", Dark(g, HOUSE, "The substation transformer has no wire on its high side")); }
+      { Grid g = station([](Map& m) { m.wires.erase(m.wires.begin() + 1); }); Check("a span is missing", Dark(g, HOUSE, "No off-map power source feeds the substation transformer")); }
+      { Grid g = station([](Map& m) { m.wires.erase(m.wires.begin() + 6); }); Check("nothing to the street", Dark(g, HOUSE, "Its line is not tied to a grid supply") && g.Why(TR).empty()); }
+      { Grid g = station([](Map& m) { m.links[1].on = false; m.sources.push_back({ SUPPLY2, true, true, "The supply" }); m.wires.push_back({ SUPPLY2, P1 }); });
+        Check("the street's own power does not go up", g.Has(HOUSE) && g.Live(TR | B) && !g.Live(TR) && !g.Live(BR | B) && g.Why(TR) == "The circuit breaker is open"); }
+      { Grid g = station([](Map& m) { m.links.push_back({ T1, TR, false, "The bypass" }); m.links[1].on = false; m.links.back().on = true; }); Check("round the open breaker", g.Has(HOUSE)); }
+    }
     return Done();
 }

@@ -2,6 +2,7 @@
 Metres, +x left, +y up, +z forward, as the thing stands. A pole's foot is DEEP in the ground, a transformer hangs with its origin at 0."""
 import math
 from meshkit import Part, write_mesh
+import tomllib
 import goods, things, towers
 
 DEEP = 1.8                                                                      # RIGHT_DEPTH in src/line/pole.h
@@ -74,9 +75,15 @@ def tower():                                                                    
     for x in towers.PINS: h.drum(x, 0, y + towers.B1, y + towers.SHOE, .13, .10, .014, 6, 3)
     return h
 
-def make(out, made):
+STATION = ('source', 'switch', 'breaker', 'transformer', 'frame', 'bus', 'house')
+def station(store, T):                                                          # a piece of a substation, drawn as the boxes it is made of
+    h = Holo()
+    for s in tomllib.load(open(f'{store}/{T.item}.toml', 'rb'))['body'][0]['shape']: lo, hi = ([c + k * q for c, q in zip(s['at'], s['box'])] for k in (-1, 1)); h.box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], .016)
+    return h
+
+def make(out, made, store):
     T = {t.item: t for t in made}
     for name, h in dict(pole=pole(), tower=tower(), transformer=transformer(T['lp_transformer']), supply=supply(T['lp_supply']), generator=generator(T['lp_generator']),
-                        house=building(T['lp_house'], [(0, .48, 2.25)], .035), workshop=building(T['lp_workshop'], [(-2.6, 1.9, 3.5), (2, .5, 2.3)], .045)).items():
+                        house=building(T['lp_house'], [(0, .48, 2.25)], .035), workshop=building(T['lp_workshop'], [(-2.6, 1.9, 3.5), (2, .5, 2.3)], .045), **{'hv_' + n: station(store, T['lp_hv_' + n]) for n in STATION}).items():
         write_mesh(f'{out}/lp_plan_{name}.mesh', [h.bars]); write_mesh(f'{out}/lp_plan_{name}_solid.mesh', [h.faces])
 def figures(): return '\n[plan]                        # lp_plan_*.mesh. deep: m of a planned pole that are in the ground; color: 0xRRGGBB of its section\ndeep = %g\ncolor = %d\n' % (DEEP, COLOR)

@@ -3,6 +3,7 @@
 #pragma once
 namespace plan {
 void Tick();
-bool Tower(double x, double z, double within, double at[3], double* yaw);      // the nearest one that is planned and not built yet
+const char* TypeOf(const char* item);                              // "power.tower" of "lp_tower_base". "": it cannot be planned
+bool Planned(const char* type, double x, double z, double within, double at[3], double* yaw);      // the nearest one of those that is not built yet
 void Close();                                                      // the map is shut
 }

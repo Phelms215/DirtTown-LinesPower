@@ -781,6 +781,7 @@ Lies as it stands, along z. It is hauled on its side.
 | pin_1 | thing | (0, 2.16, -4.5) | a wire lies here, along x |
 | pin_2 | thing | (0, 2.16, 0) | a wire lies here, along x |
 | pin_3 | thing | (0, 2.16, 4.5) | a wire lies here, along x |
+| roller | thing | (0, 0.83, 1) | a roller stands here while a wire is pulled |
 | foot | thing | (0, 0, 0) | the middle of its foot |
 | under_rear | thing | (-0.47, 0.62, -1.2) | it is hauled on its side: what it lies on then |
 | under_front | thing | (-0.47, 0.62, 1.2) | the same, at its other end |
@@ -820,6 +821,162 @@ Nine metres of deck for two sections of a tower.
 Chains and hooks take hold at: left front tie-down (1.15, 1.02, 3.6), left rear tie-down (1.15, 1.02, -3.4), right front tie-down (-1.15, 1.02, 3.6), right rear tie-down (-1.15, 1.02, -3.4).
 
 Tow eye at (0, 0.56, 7); it goes on the hitch of any of the trucks.
+
+## `lp_hv_source`: Off-Map Power Source, 138 kV
+
+Side a is all it has. Its wires may leave any way.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 1500 |  | 10 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| breaker | thing | (2.166, 1.26, 0) | its switch: lp_breaker.mesh, +x is out of the wall |
+| a_1 | thing | (-1.6, 3.98, 0) | a wire is tied here, on side a |
+| a_2 | thing | (0, 3.98, 0) | a wire is tied here, on side a |
+| a_3 | thing | (1.6, 3.98, 0) | a wire is tied here, on side a |
+| eye | thing | (0.8, 2.7, 0) | the lifting eye |
+| middle | thing | (0, 1, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.8, 2.7, 0).
+
+## `lp_hv_switch`: Disconnect Switch, 138 kV
+
+The mod draws `lp_hv_blade.mesh` at `blade_1` to `blade_3`, tipped up by `open_deg` when it is open.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 900 |  | 16 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| blade_1 | thing | (-1.6, 3.8, 0.75) | the hinge of a blade, lp_hv_blade.mesh: it lies along -z when it is shut |
+| blade_2 | thing | (0, 3.8, 0.75) | the hinge of a blade, lp_hv_blade.mesh: it lies along -z when it is shut |
+| blade_3 | thing | (1.6, 3.8, 0.75) | the hinge of a blade, lp_hv_blade.mesh: it lies along -z when it is shut |
+| breaker | thing | (1.936, 1.11, 0) | its switch: lp_breaker.mesh, +x is out of the wall |
+| a_1 | thing | (-1.6, 3.76, -0.88) | a wire is tied here, on side a |
+| a_2 | thing | (0, 3.76, -0.88) | a wire is tied here, on side a |
+| a_3 | thing | (1.6, 3.76, -0.88) | a wire is tied here, on side a |
+| b_1 | thing | (-1.6, 3.76, 0.88) | a wire is tied here, on side b |
+| b_2 | thing | (0, 3.76, 0.88) | a wire is tied here, on side b |
+| b_3 | thing | (1.6, 3.76, 0.88) | a wire is tied here, on side b |
+| eye | thing | (0.8, 2.7, 0) | the lifting eye |
+| middle | thing | (0, 1.7, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.8, 2.7, 0).
+
+## `lp_hv_breaker`: Circuit Breaker, 138 kV
+
+Side a is to -z, side b to +z.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 1800 |  | 27 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| breaker | thing | (2.046, 0.68, 0) | its switch: lp_breaker.mesh, +x is out of the wall |
+| a_1 | thing | (-1.6, 3.388, -0.945) | a wire is tied here, on side a |
+| a_2 | thing | (0, 3.388, -0.945) | a wire is tied here, on side a |
+| a_3 | thing | (1.6, 3.388, -0.945) | a wire is tied here, on side a |
+| b_1 | thing | (-1.6, 3.388, 0.945) | a wire is tied here, on side b |
+| b_2 | thing | (0, 3.388, 0.945) | a wire is tied here, on side b |
+| b_3 | thing | (1.6, 3.388, 0.945) | a wire is tied here, on side b |
+| eye | thing | (0.8, 2.12, 0) | the lifting eye |
+| middle | thing | (0, 1.1, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.8, 2.12, 0).
+
+## `lp_hv_transformer`: Substation Transformer, 138 to 12 kV
+
+High voltage on side a, to -z, the 12 kV of the street on side b.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 2900 |  | 18 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| a_1 | thing | (-1, 4.075, -0.45) | a wire is tied here, on side a |
+| a_2 | thing | (0, 4.075, -0.45) | a wire is tied here, on side a |
+| a_3 | thing | (1, 4.075, -0.45) | a wire is tied here, on side a |
+| b_1 | thing | (-1, 3.175, 0.52) | a wire is tied here, on side b |
+| b_2 | thing | (0, 3.175, 0.52) | a wire is tied here, on side b |
+| b_3 | thing | (1, 3.175, 0.52) | a wire is tied here, on side b |
+| eye | thing | (0.5, 3.62, 0.04) | the lifting eye |
+| middle | thing | (0, 1.25, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.5, 3.62, 0.04).
+
+## `lp_hv_frame`: Dead-End Frame, 9 m
+
+The wires hang under its beam, 7.6 m up.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 2200 |  | 14 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| a_1 | thing | (-2.6, 7.62, 0) | a wire is tied here, on side a |
+| a_2 | thing | (0, 7.62, 0) | a wire is tied here, on side a |
+| a_3 | thing | (2.6, 7.62, 0) | a wire is tied here, on side a |
+| eye | thing | (0, 9.78, 0) | the lifting eye |
+| middle | thing | (0, 2.6, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0, 9.78, 0).
+
+## `lp_hv_bus`: Bus Stand, 6 m
+
+Its tubes run along z.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 520 |  | 11 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| a_1 | thing | (-1.6, 3.73, -2.95) | a wire is tied here, on side a |
+| a_2 | thing | (0, 3.73, -2.95) | a wire is tied here, on side a |
+| a_3 | thing | (1.6, 3.73, -2.95) | a wire is tied here, on side a |
+| b_1 | thing | (-1.6, 3.73, 2.95) | a wire is tied here, on side b |
+| b_2 | thing | (0, 3.73, 2.95) | a wire is tied here, on side b |
+| b_3 | thing | (1.6, 3.73, 2.95) | a wire is tied here, on side b |
+| eye | thing | (0.8, 2.76, 0) | the lifting eye |
+| middle | thing | (0, 1.7, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.8, 2.76, 0).
+
+## `lp_hv_house`: Substation Control House
+
+The mod shows a card at `board`.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 2800 |  | 5 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| board | thing | (1.436, 1.55, -0.7) | the board on its wall |
+| eye | thing | (0, 3.03, 0) | the lifting eye |
+| middle | thing | (0, 1.25, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0, 3.03, 0).
+
+## `lp_hv_reel`: Reel of High-Voltage Wire, 1000 m
+
+Fits the wire trailer as `lp_big_reel` does.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 780 |  | 3 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| shaft | thing | (0, 1.02, 0) | middle of the reel, its shaft along x |
+
+Chains and hooks take hold at: lifting eye (0, 2.02, 0).
 
 ## Plain models
 

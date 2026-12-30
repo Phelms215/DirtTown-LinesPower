@@ -99,17 +99,17 @@ def reel(p, at, kind, full=True):
     if full:
         T(-w + .022, w - .022, .215, c1)
         for k in range(9): z = -w + .040 + k * (2 * w - .080) / 8; T(z - .010, z + .010, .222, c2)
-def big_reel(p, at, full=True):
+def big_reel(p, at, full=True, wire=(WIRE, WIRE2), side=WOOD):
     """The wire trailer's: 1000 m, its shaft along x."""
     x, y, z = at; W, R = REEL_W, REEL_R
     for s in (1, -1):
-        p.tube((x + s * (W - .06), y, z), (x + s * W, y, z), R, WOOD, 36); p.tube((x + s * W, y, z), (x + s * (W + .012), y, z), .20, STEEL, 16); p.tube((x + s * (W + .010), y, z), (x + s * (W + .014), y, z), .045, DARK, 12)
+        p.tube((x + s * (W - .06), y, z), (x + s * W, y, z), R, side, 36); p.tube((x + s * W, y, z), (x + s * (W + .012), y, z), .20, STEEL, 16); p.tube((x + s * (W + .010), y, z), (x + s * (W + .014), y, z), .045, DARK, 12)
         for k in range(6): t = k * math.pi / 3; p.tube((x + s * W, y + .72 * math.sin(t), z + .72 * math.cos(t)), (x + s * (W + .016), y + .72 * math.sin(t), z + .72 * math.cos(t)), .035, DARK, 8)
         for k in range(4): t = k * math.pi / 2 + .4; u, v = V(0, math.sin(t), math.cos(t)), V(0, math.cos(t), -math.sin(t)); c = V(x + s * (W + .003), y, z); q = [c + u * a + v * b for a, b in ((.24, -.03), (.62, -.03), (.62, .03), (.24, .03))]; o = V(s * .003, 0, 0); p.convex([q, [i + o for i in q]] + [[q[i], q[(i + 1) % 4], q[(i + 1) % 4] + o, q[i] + o] for i in range(4)], (142, 104, 64))      # boards that show it turning
     p.tube((x - W + .06, y, z), (x + W - .06, y, z), .42, (196, 152, 96), 24)
     if full:
-        p.tube((x - W + .06, y, z), (x + W - .06, y, z), .84, WIRE, 32)
-        for k in range(14): q = x - W + .11 + k * .078; p.tube((q - .018, y, z), (q + .018, y, z), .862, WIRE2, 32)
+        p.tube((x - W + .06, y, z), (x + W - .06, y, z), .84, wire[0], 32)
+        for k in range(14): q = x - W + .11 + k * .078; p.tube((q - .018, y, z), (q + .018, y, z), .862, wire[1], 32)
 
 def trailer_bar(p):
     """What the big reel turns on. It lies on the wire trailer, and goes through the reel before the crane lifts that on."""
