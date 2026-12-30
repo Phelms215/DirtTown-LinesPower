@@ -75,6 +75,7 @@ static void Tick(uintptr_t s) {
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;
     trucks::Draw();
+    loads::Draw();
     bucket::Draw();
     fit::Draw();
     reels::Draw();

@@ -68,9 +68,9 @@ def wire(out):
         p.box((s * .78, FY, -1.815), (.05, .06, .012), RED); p.box((s * .70, .51, 0), (.05, .07, .30), DARK); p.tube((s * .62, FY, -1.62), (s * .62, 1.56, -1.62), .03, STEEL, 8)
         p.tube((s * .86, FY + .08, 1.3), (s * .86, FY + .10, 1.3), .05, STEEL, 12); p.tube((s * .86, FY + .08, -1.4), (s * .86, FY + .10, -1.4), .05, STEEL, 12)
     for z in (-1.70, 1.62): p.cbox((0, FY, z), (.73, .06, .05), YELLOW, .01, 0)
-    p.tube((-TRK / 2 + .05, WR, 0), (TRK / 2 - .05, WR, 0), .05, BLACK, 12); p.tube((-.84, SHAFT, 0), (.90, SHAFT, 0), .03, STEEL, 12)
+    p.tube((-TRK / 2 + .05, WR, 0), (TRK / 2 - .05, WR, 0), .05, BLACK, 12)                 # the bar and its disc are the mod's: goods.trailer_bar
     for y in (1.36, 1.50): p.tube((-.62, y, -1.62), (.62, y, -1.62), .035, DARK, 14)                                                         # the guide: the wire leaves between two rollers
-    p.tube((.845, SHAFT, 0), (.865, SHAFT, 0), .20, GREY, 28); p.cbox((.855, SHAFT - .17, .12), (.030, .05, .05), RED, .01, 0); p.cbox((.855, SHAFT - .17, -.12), (.030, .05, .05), RED, .01, 0)      # the brake: a disc on the shaft, two blocks
+    p.cbox((.855, SHAFT - .17, .12), (.030, .05, .05), RED, .01, 0); p.cbox((.855, SHAFT - .17, -.12), (.030, .05, .05), RED, .01, 0)      # the brake's two blocks
     p.box((.80, SHAFT - .20, 0), (.012, .035, .20), DARK); lever = V(.90, 1.62, .30); p.tube((.82, SHAFT - .20, .16), (.87, SHAFT - .20, .16), .02, STEEL, 10); p.tube((.87, SHAFT - .20, .16), lever + (0, .28, .10), .012, STEEL, 8); p.tube(lever + (0, .26, .093), lever + (0, .40, .147), .018, RED, 10)
     p.cbox((0, FY - .02, 2.95), (.055, .055, .45), YELLOW, .01, 2); p.tube((-.025, .56, 3.46), (.025, .56, 3.46), .075, STEEL, 16)
     sh = [box((.06, .09, 1.75), (s * .78, FY, -.05)) for s in (1, -1)] + [box((.73, .06, .05), (0, FY, z)) for z in (-1.70, 1.62)] + [box((.05, .60, .10), (s * .78, 1.28, 0)) for s in (1, -1)] + [box((.055, .055, .85), (0, .60, 2.45))] + [box((.20, .03, .95), (s * 1.05, .92, 0)) for s in (1, -1)]

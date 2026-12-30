@@ -111,6 +111,11 @@ def big_reel(p, at, full=True):
         p.tube((x - W + .06, y, z), (x + W - .06, y, z), .84, WIRE, 32)
         for k in range(14): q = x - W + .11 + k * .078; p.tube((q - .018, y, z), (q + .018, y, z), .862, WIRE2, 32)
 
+def trailer_bar(p):
+    """What the big reel turns on. It lies on the wire trailer, and goes through the reel before the crane lifts that on."""
+    p.tube((-.84, 0, 0), (.90, 0, 0), .03, STEEL, 12); p.tube((.845, 0, 0), (.865, 0, 0), .20, GREY, 28)
+    for k in range(4): t = k * math.pi / 2; p.tube((.84, .13 * math.sin(t), .13 * math.cos(t)), (.87, .13 * math.sin(t), .13 * math.cos(t)), .022, DARK, 8)
+
 # ---- on a wall: 0 is on it, +x comes out of it
 def meter(p):
     p.tube((0, 0, 0), (.025, 0, 0), .095, GALV, 22); p.tube((.025, 0, 0), (.085, 0, 0), .083, (196, 206, 208), 22, .076); p.tube((.085, 0, 0), (.095, 0, 0), .076, (206, 214, 216), 22, .060)
@@ -138,5 +143,5 @@ def make(mod):
     n = [save('lp_insulator', insulator), save('lp_insulator_box', insulator_box), save('lp_bolt', bolt), save('lp_drill', drill), save('lp_drill_bit', drill_bit), save('lp_cutters', cutters), save('lp_cutters_shut', cutters, 2.5), save('lp_bag', bag), save('lp_remote', remote),
          save('lp_roller', roller), save('lp_board', board), save('lp_splice', splice), save('lp_wire', line, (46, 48, 52)), save('lp_guide_line', line, (242, 128, 24)), save('lp_hook_line', line, (30, 32, 35), 8), save('lp_cable', line, (22, 24, 26)),
          save('lp_reel', reel, (0, 0, 0), 'wire'), save('lp_reel_empty', reel, (0, 0, 0), 'wire', False), save('lp_guide_reel', reel, (0, 0, 0), 'guide'), save('lp_guide_reel_empty', reel, (0, 0, 0), 'guide', False),
-         save('lp_trailer_reel', big_reel, (0, 0, 0)), save('lp_trailer_reel_empty', big_reel, (0, 0, 0), False), save('lp_meter', meter), save('lp_panel', panel), save('lp_breaker', breaker), save('lp_panel_breaker', breaker, .34, BLACK)]
+         save('lp_trailer_reel', big_reel, (0, 0, 0)), save('lp_trailer_reel_empty', big_reel, (0, 0, 0), False), save('lp_trailer_bar', trailer_bar), save('lp_meter', meter), save('lp_panel', panel), save('lp_breaker', breaker), save('lp_panel_breaker', breaker, .34, BLACK)]
     return n

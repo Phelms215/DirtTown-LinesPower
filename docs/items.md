@@ -714,6 +714,7 @@ Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and whe
 | `lp_reel`, `lp_reel_empty` | a carried reel of wire, shaft along z |
 | `lp_guide_reel`, `lp_guide_reel_empty` | the same with guide line |
 | `lp_trailer_reel`, `lp_trailer_reel_empty` | the big reel, turns about x |
+| `lp_trailer_bar` | the bar that reel turns on, along x: on the empty trailer or in the reel that hangs over it |
 | `lp_wire`, `lp_guide_line`, `lp_hook_line`, `lp_cable` | 1 m long along z with a radius of 1 m, to be stretched to size |
 | `lp_meter` | 0 on the wall, +x out of it |
 | `lp_panel` | the breaker panel, door open |

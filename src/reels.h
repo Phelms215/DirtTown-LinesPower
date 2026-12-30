@@ -11,6 +11,7 @@ struct Trailer {
     uint32_t id = 0; uintptr_t m = 0;
     double metres = -1;                                            // on its reel. Below 0: there is no reel on it
     double turn = 0;                                               // of the reel, radians
+    double from[3] = {}, set = 0;                                  // how far off it was let down onto it, and what is left of that: 1 to 0
     double mouth[3] = {};                                          // where the wire leaves it
 };
 using All = std::map<uint32_t, double>;                            // metres, by the trailer's number

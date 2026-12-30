@@ -18,7 +18,7 @@ double Nearest(const Load& l, const double from[3], double spot[3]) {
 }
 Hold Take(const Load& l, const double from[3], double yaw) {
     Hold h;
-    if (Nearest(l, from, h.spot) > ARM) return h;
+    if (Nearest(l, from, h.spot) > LINE) return h;
     double w[3];
     World(l, h.spot, w);
     const double x = w[0] - from[0], z = w[2] - from[2], s = std::sin(yaw), c = std::cos(yaw);
@@ -56,5 +56,15 @@ bool Pull(Hold* h, const Load& l, const double from[3], double yaw, Push* p) {
     if (std::fabs(l.axis[h->by][1]) > .95) return true;            // it tipped over: which way it is turned means nothing then
     p->turn = std::clamp(heavy * BRISK * (BRISK * Round(h->turned + yaw - Heading(l, h->by)) - 2 * l.spin[1]), -TURN, TURN);
     return true;
+}
+bool Guide(const Load& l, const double to[3], double along, Push* p) {
+    Hold h;
+    h.on = true;
+    for (int k = 0; k < 3; k++) h.spot[k] = 0;
+    double w[3];
+    World(l, h.spot, w);
+    const double from[3] = { to[0], w[1], to[2] };
+    if (std::fabs(Round(along - Heading(l, 0))) > 1.5707963) along += 3.141592653589793;
+    return Pull(&h, l, from, along, p);
 }
 }

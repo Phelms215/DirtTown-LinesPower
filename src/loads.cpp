@@ -30,6 +30,7 @@ constexpr double CLOSE = 3.5;                                      // m from a h
 constexpr float DAMP = .35f;                                       // of their turning, all of them
 static steady::Hold hold;
 static uintptr_t holding = 0;
+static double grip[3];                                             // where it is held then
 
 void Open() { hold = {}; holding = 0; }
 static bool Read(uintptr_t m, const Kind& k, steady::Load* l) {
@@ -130,7 +131,7 @@ void Tick() {
         steady::Load l;
         if (!k || !Read(g->m, *k, &l)) continue;
         game::Lay(site, g->m, l.mass, (float)k->kg, DAMP, w.lies);      // it has fallen since the map opened
-        for (const trucks::Truck& t : trucks::All()) if (t.id == w.truck && game::ChainOn(site, tags::Place(t.m), Eye(t), tags::Place(g->m), w.eye, w.length + .1)) {
+        for (const trucks::Truck& t : trucks::All()) if (t.id == w.truck && game::ChainOn(site, tags::Place(t.m), Eye(t), tags::Place(g->m), w.eye, w.length + (ticks > 120 ? .1 : .01))) {
             ml->Log(MOD, "hung on the hook again, %.2f m of chain, %u ticks after the map opened", w.length, ticks);
             waits.erase(waits.begin() + (ptrdiff_t)i);
             break;
@@ -139,6 +140,20 @@ void Tick() {
     if (ticks > 180) waits.clear();                                // they are not there any more
 }
 
+void Guide(uintptr_t m, const double to[3], double along) {
+    const Kind* k = KindOf(m);
+    steady::Load l;
+    steady::Push p;
+    if (!k || (hold.on && holding == m) || game::Held(m) || !Read(m, *k, &l) || !game::Speed(site, m, l.mass, (float)k->kg, DAMP, l.speed, l.spin)) return;
+    if (steady::Guide(l, to, along, &p)) game::Push(site, m, p.force, p.spot, p.turn);
+}
+void Draw() {                                                      // out of arm's reach it is held by a rope
+    if (!hold.on || !holding) return;
+    static int line = -1;
+    if (line < 0) line = Model("lp_guide_line.mesh");
+    const double fists[3] = { me[0] + ahead[0] * .32, me[1] + .02, me[2] + ahead[1] * .32 };
+    if (std::hypot(grip[0] - me[0], grip[1] - me[1] - .3, grip[2] - me[2]) > steady::ARM * .8) DrawBar(line, fists, grip, .008);
+}
 bool Empty(bool pressed, bool other, bool held) {
     const double from[3] = { me[0], me[1] + .3, me[2] };
     if (!held) Open();
@@ -149,12 +164,13 @@ bool Empty(bool pressed, bool other, bool held) {
             steady::Push p;
             if (!k || game::Held(holding) || !Read(holding, *k, &l) || !game::Speed(site, holding, l.mass, (float)k->kg, DAMP, l.speed, l.spin) || !steady::Pull(&hold, l, from, yaw, &p)) break;
             game::Push(site, holding, p.force, p.spot, p.turn);
+            for (int n = 0; n < 3; n++) grip[n] = p.spot[n];
             Card(k->title, "It goes where you go and turns as you turn", "Hold on to it");
             return true;
         }
         Open();
     }
-    double best = steady::ARM;
+    double best = steady::LINE;
     uintptr_t found = 0;
     const Kind* what = nullptr;
     steady::Load load;
@@ -174,6 +190,7 @@ bool Empty(bool pressed, bool other, bool held) {
     if (!found) return false;
     uint32_t chain = 0;
     const int state = State(found, *what, &chain);
+    if (state != HANGS && best > steady::ARM) return false;
     if (state == HANGS) {
         if (held && work::Ready()) { hold = steady::Take(load, from, yaw); holding = found; }
         Card(what->title, "It hangs from the hook", "Hold it steady and turn it");

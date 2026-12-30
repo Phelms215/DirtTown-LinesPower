@@ -2,6 +2,7 @@
 #include "check.h"
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 using namespace steady;
 // A load on a rope: its weight swings like a pendulum, and it turns freely about the upright
 struct World { double x = 0, z = 0, vx = 0, vz = 0, yaw = 0, w = 0, kg, half[3], up, rope; bool stands = false; };      // stands: its long axis is upright
@@ -21,7 +22,7 @@ static void Step(World& s, const Push& p) {
 static double Turn(double a, double b) { return std::fabs(std::remainder(a - b, 6.283185307179586)); }
 int main() {
     World reel{ .kg = 640, .half = { .62, 1, .95 }, .up = 1.4, .rope = 8 }; double spot[3];
-    const double by[3] = { 0, 1.5, -1.7 }, off[3] = { 0, 1.5, -3 };
+    const double by[3] = { 0, 1.5, -1.7 }, off[3] = { 0, 1.5, -4 };
     Check("the near face", std::fabs(Nearest(See(reel), by, spot) - .75) < 1e-9 && spot[2] == -.95);
     Check("too far off", !Take(See(reel), off, 0).on);
     { const Load l = See(reel); const double eye[3] = { l.at[0], l.at[1] + l.half[1] + .02, l.at[2] }, over[3] = { eye[0] + .4, eye[1] + 1, eye[2] }, beside[3] = { eye[0] + 2.5, eye[1] + .1, eye[2] }, under[3] = { eye[0] + .3, eye[1] - 2.6, eye[2] };
@@ -38,6 +39,10 @@ int main() {
     { World s{ .kg = 450, .half = { .15, .15, 6 }, .up = 1.2, .rope = 6 }; const double from[3] = { 0, 1.5, -6.6 }; Hold h = Take(See(s), from, 0); Push p; bool kept = h.on;
       for (int i = 0; i < 1500; i++) { const double me[3] = { std::fmin(1.6, i * .004), 1.5, -6.6 }; kept = kept && Pull(&h, See(s), me, 0, &p); Step(s, p); }
       Check("a pole's end comes along", kept && std::fabs(s.x - 6 * std::sin(s.yaw) - 1.6) < .15 && s.yaw < -.15); }
+    // over the trailer: it is eased into line, whichever way round it hangs
+    for (const double from : { .4, .4 + 3.14159 }) { World s = reel; s.yaw = from; s.x = .3; s.vz = .4; Push p; bool kept = true; double most = 0;
+      for (int i = 0; i < 480; i++) { const double to[3] = { .1, 0, 0 }; kept = kept && Guide(See(s), to, 1.5708, &p); Step(s, p); most = std::fmax(most, std::hypot(p.force[0], p.force[2])); }
+      Check("guided into line", kept && Turn(2 * s.yaw, 0) < .06 && std::hypot(s.x - .06, s.z) < .06 && most <= PULL + 1e-6); }
     // it swings: hands take that out of it
     { World s = reel; s.vx = .5; Hold h = Take(See(s), by, 0); Push p; bool kept = true; for (int i = 0; i < 360; i++) { kept = kept && Pull(&h, See(s), by, 0, &p); Step(s, p); } Check("stops swinging", kept && std::hypot(s.vx, s.vz) < .03);
       World t = reel; t.vx = .5; double most = 0; for (int i = 0; i < 1200; i++) { Step(t, Push{}); if (i > 900) most = std::fmax(most, std::fabs(t.vx)); } Check("alone it does not", most > .4); }

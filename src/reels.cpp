@@ -1,6 +1,7 @@
 #include "reels.h"
 #include "company.h"
 #include "game/chain.h"
+#include "loads.h"
 #include "tags.h"
 #include "work.h"
 #include <algorithm>
@@ -15,7 +16,7 @@ static All were;
 struct Bundle { uintptr_t m; double at[3]; };
 static std::vector<uintptr_t> big;
 static std::vector<Bundle> bundles;
-static int full = -1, empty = -1;
+static int full = -1, empty = -1, bar = -1;
 
 std::vector<Trailer>& Trailers() { return all; }
 Trailer* Of(uint32_t id) { for (Trailer& t : all) if (id && t.id == id) return &t; return nullptr; }
@@ -26,7 +27,7 @@ Trailer* Near(const double at[3], double within) {
 }
 void Open(const All& was) {
     all.clear(); big.clear(); bundles.clear(); were = was;
-    full = Model("lp_trailer_reel.mesh"); empty = Model("lp_trailer_reel_empty.mesh");
+    full = Model("lp_trailer_reel.mesh"); empty = Model("lp_trailer_reel_empty.mesh"); bar = Model("lp_trailer_bar.mesh");
 }
 All Metres() {
     All a = were;
@@ -62,6 +63,18 @@ static void Find() {
     }
 }
 static size_t Place(uintptr_t m) { return tags::Place(m); }
+static void Guides() {                                             // the last metre: its bar finds the brackets, and one person can work the crane alone
+    for (const uintptr_t r : big) for (const Trailer& t : all) {
+        double p[3], q[3], e[3];
+        machine::Part a, b;
+        game::Chain c;
+        const Point top{ "thing", { 0, 2.02, 0 }, true };
+        if (t.metres >= 0 || !World(r, host::At("big_reel", "shaft"), p, &a) || !World(t.m, host::At("wire_trailer", "shaft"), q, &b)) continue;
+        if (std::hypot(p[0] - q[0], p[2] - q[2]) > .8 || p[1] < q[1] - .1 || p[1] > q[1] + 1.4 || !World(r, top, e) || !game::ChainAt(site, e, .3, &c)) continue;
+        if (std::fabs(a.left[0] * b.left[0] + a.left[2] * b.left[2]) < std::cos(ALONG * base::PI / 180)) continue;
+        loads::Guide(r, q, std::atan2(b.left[0], b.left[2]));
+    }
+}
 static void Lands() {                                              // a full reel that was lowered onto a shaft
     for (const uintptr_t r : big) for (Trailer& t : all) {
         double p[3], q[3];
@@ -76,7 +89,8 @@ static void Lands() {                                              // a full ree
         if (World(r, top, eye) && game::ChainAt(site, eye, .6, &c)) game::ChainOff(site, c.id);
         const size_t i = Place(r);
         if (i == (size_t)-1 || !game::SendBack(site, i)) return;
-        t.metres = Number("big_reel", "metres", 1000); t.turn = 0;
+        t.metres = Number("big_reel", "metres", 1000); t.turn = 0; t.set = 1;
+        for (int k = 0; k < 3; k++) t.from[k] = p[k] - q[k];
         SayNear(q, Says("The reel is on the trailer: %.0f m of wire", t.metres));
         Find();
         return;
@@ -84,19 +98,34 @@ static void Lands() {                                              // a full ree
 }
 void Tick() {
     if (ticks % 15 == 0) Find();
-    for (Trailer& t : all) World(t.m, host::At("wire_trailer", "wire_out"), t.mouth);
+    for (Trailer& t : all) { World(t.m, host::At("wire_trailer", "wire_out"), t.mouth); t.set = std::max(0., t.set - .025); }
+    if (!big.empty()) Guides();
     if (ticks % 6 == 0 && !big.empty()) Lands();
 }
 void Draw() {
     for (const Trailer& t : all) {
         double p[3];
         machine::Part b;
-        if (t.metres < 0 || !World(t.m, host::At("wire_trailer", "shaft"), p, &b) || std::hypot(p[0] - me[0], p[2] - me[2]) > 300) continue;
+        if (!World(t.m, host::At("wire_trailer", "shaft"), p, &b) || std::hypot(p[0] - me[0], p[2] - me[2]) > 300) continue;
+        // An empty one has its bar on it, or that is in the reel that hangs over it: it goes through before that is lifted on
+        for (const uintptr_t r : big) if (double at[3]; t.metres < 0) {
+            machine::Part a;
+            const Point eye{ "thing", { 0, 2.02, 0 }, true };
+            double e[3];
+            game::Chain c;
+            if (!World(r, host::At("big_reel", "shaft"), at, &a) || std::hypot(at[0] - p[0], at[2] - p[2]) > 4 || !World(r, eye, e) || !game::ChainAt(site, e, .3, &c)) continue;
+            const double way = a.left[0] * b.left[0] + a.left[2] * b.left[2] < 0 ? -1 : 1;
+            b = a;                                                 // its disc stays on the brake's side
+            for (int k = 0; k < 3; k++) { p[k] = at[k]; b.left[k] = (float)(b.left[k] * way); b.forward[k] = (float)(b.forward[k] * way); }
+            break;
+        }
+        for (int k = 0; k < 3; k++) p[k] += t.from[k] * t.set;
         Pose q{};
         const double c = std::cos(t.turn), s = std::sin(t.turn);
         for (int k = 0; k < 3; k++) { q.x[k] = b.left[k]; q.y[k] = (float)(b.up[k] * c + b.forward[k] * s); q.z[k] = (float)(b.forward[k] * c - b.up[k] * s); q.at[k] = p[k]; }
         q.at[3] = q.at[2];
-        game::Draw(site, t.metres > 20 ? full : empty, q);
+        game::Draw(site, bar, q);
+        if (t.metres >= 0) game::Draw(site, t.metres > 20 ? full : empty, q);
     }
 }
 

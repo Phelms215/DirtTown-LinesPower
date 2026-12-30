@@ -9,6 +9,8 @@ struct Slung { uint32_t truck = 0, load = 0; int eye = 0; double length = 0; gam
 void Hang(const std::vector<Slung>& was);                          // the map opened
 std::vector<Slung> Keep();
 void Tick();
+void Draw();
+void Guide(uintptr_t m, const double to[3], double along);           // one that hangs just over its place, each tick: see steady::Guide
 double Pull(uint32_t chain);                                       // N, of a chain on one of our hooks
 void Open();
 bool Empty(bool pressed, bool other, bool held);                   // with empty hands. True: there is one, and it has shown its card
