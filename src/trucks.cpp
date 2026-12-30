@@ -102,6 +102,9 @@ static boom::Wish Cab(const Truck& t) {                            // what whoev
 static void Moves(const Truck& t) {
     const boom::Ask& a = t.ask;
     const boom::Rig& g = *t.rig;
+    static bool tracing = false;
+    if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
+    if (tracing && (a.slew || a.lower || a.upper || a.reach[0]) && ticks % 20 == 0) ml->Log(MOD, "boom %u slew %.1f %+.2f lower %.1f %+.2f upper %.1f reach %.2f %+.2f leans %.1f", t.id, t.read.slew, a.slew, t.read.lower, a.lower, t.read.upper, t.read.reach[0], a.reach[0], t.read.off);
     const auto ram = [&](const char* name, double v) { machine::Ram(t.m, name, (float)v); };
     static const char* const LEG_RAMS[4] = { "leg_fl_ram", "leg_fr_ram", "leg_rl_ram", "leg_rr_ram" };
     static const char* const REACH_RAMS[4] = { "reach_a_ram", "reach_b_ram", "reach_c_ram", "reach_d_ram" };

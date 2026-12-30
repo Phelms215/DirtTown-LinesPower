@@ -147,6 +147,18 @@ int main() {
             if (t.least >= .1) printf("%s: %.2f %s\n", r.item, t.least, t.why);
         }
     }
+    for (const Rig& r : Rigs()) {   // the truck leans once one is up there: no longer, but one comes down, from the bucket too
+        Truck t(r.item);
+        Wish w; w.legs = 1; t.Go(w, 4);
+        w = {}; w.lower = 1; t.Go(w, 8);
+        if (r.upper) { w = {}; w.upper = 1; t.Go(w, 20); }
+        w = {}; w.slew = 1; t.Go(w, 5); w = {}; w.reach = 1; t.Go(w, 20);
+        const double high = t.n.lower, far = t.n.reach[0];
+        t.n.off = 11; w = {}; w.reach = 1; t.said = ""; t.Go(w, 2); CHECK(t.n.reach[0] < far + .06);
+        w = {}; w.lower = -1; t.Go(w, 2); CHECK(t.n.lower > high - 1 && t.said == "The truck leans: make the boom short before you let it down");
+        w = {}; w.reach = -1; t.Go(w, 40); w = {}; w.lower = -1; t.Go(w, 30); CHECK(t.n.reach[0] < .1 && t.n.lower < high - 15);
+        w = {}; w.stow = true; t.Go(w, 200); CHECK(t.b.Stowed(r, t.n));
+    }
     for (const Rig& r : Rigs()) {   // up against a pole: it stops, backs off, and does not go that way until the lever was let go. No stowing through it either
         Truck t(r.item);
         const auto is = [&](const char* what, bool ok) { Check((std::string(r.item) + " " + what).c_str(), ok); };
