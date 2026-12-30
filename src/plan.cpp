@@ -282,7 +282,9 @@ static void Do(const layout::Step& s) {
     case layout::Step::NOTE: planner->SetNote(p.id, MARK, p.note.c_str()); break;
     case layout::Step::REMOVE: planner->Remove(p.id); break;
     case layout::Step::ADD: Add(p); break;
-    case layout::Step::MOVE: {                                     // Planner cannot move a piece for us: a new one takes its place, and the planned lines that hung on it
+    case layout::Step::MOVE: {
+        if (planner->version >= 2) { planner->Move(p.id, p.at.x, p.at.y, p.at.z, (float)p.yaw); planner->SetState(p.id, (int)p.state); planner->SetNote(p.id, MARK, p.note.c_str()); break; }
+        // an older Planner cannot: a new piece takes its place, and the planned lines that hung on it
         PlanPiece was;
         const uint32_t id = planner->Piece(p.id, &was) ? Add(p, &was) : 0;
         if (!id) break;

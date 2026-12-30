@@ -74,7 +74,7 @@ Data Store::Open(const std::string& h, const std::string& m, const std::string& 
     wait();
     home = h; map = m; save = s; stamp = Stamp(s); book = {}; open = true;
     if (home.empty()) return {};
-    if (save.empty()) { Remove(NewFile()); return {}; }            // a new game starts with nothing
+    if (save.empty()) { Remove(NewFile()); Write(); return {}; }   // a new game starts with nothing, and says so: else its first save would find what a deleted one of that name left
 
     const std::string own = File(), new_one = NewFile();
     // The first save of a new map may be the one the game makes while it closes. What we had then lies in the new game's file, and is
