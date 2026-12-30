@@ -1,5 +1,7 @@
 #include "trucks.h"
+#include "bucket.h"
 #include "host.h"
+#include "tags.h"
 #include "game/chain.h"
 #include "game/hold.h"
 #include "poles.h"
@@ -15,26 +17,24 @@ constexpr double LEG_X = 1.28, LEG_Z[2] = { .7, -4.98 };
 static const char* const LEGS[4] = { "leg_fl", "leg_fr", "leg_rl", "leg_rr" };
 static const char* const REACH[4] = { "reach_a", "reach_b", "reach_c", "reach_d" };
 static std::vector<Truck> all;
-static uint32_t next = 1;
 static int hook_line = -1;
 static std::vector<int> hard;                                      // materials no auger gets through
 
 std::vector<Truck>& All() { return all; }
 void Open() {
-    all.clear(); next = 1; hard.clear();
+    all.clear(); hard.clear();
     hook_line = Model("lp_hook_line.mesh");
     for (const char* name : { "bedrock", "rock", "stone", "concrete", "asphalt", "granite", "limestone" }) if (const int n = game::Material(site, name); n >= 0) hard.push_back(n);
 }
 static void Find() {
     std::vector<Truck> now;
-    for (size_t i = 0; i < machine::Count(site); i++) {
-        const uintptr_t m = machine::Get(site, i);
-        const boom::Rig* rig = nullptr;
-        for (const boom::Rig& r : boom::Rigs()) if (machine::Is(m, r.item)) rig = &r;
+    for (const tags::Thing& g : tags::All()) {
+        const boom::Rig* rig = boom::RigOf(g.item.c_str());
         if (!rig) continue;
-        const auto was = std::find_if(all.begin(), all.end(), [&](const Truck& t) { return t.m == m && t.rig == rig; });
+        const auto was = std::find_if(all.begin(), all.end(), [&](const Truck& t) { return t.id == g.id; });
         Truck t;
-        if (was != all.end()) t = *was; else { t.m = m; t.id = next++; t.rig = rig; t.figures = rig->item + 3; }
+        if (was != all.end()) t = *was;
+        t.m = g.m; t.id = g.id; t.rig = rig; t.figures = rig->item + 3;
         now.push_back(t);
     }
     all = std::move(now);
@@ -69,9 +69,9 @@ static void Read(Truck& t) {
         for (int i = 0; i < 4; i++) { const double q[3] = { i & 1 ? -LEG_X : LEG_X, .5, LEG_Z[i >> 1] }; double w[3]; machine::Place(c, q, w); r.corner[i] = w[1]; r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }
 }
-static boom::Wish Cab(const Truck& t) {                            // what whoever sits in it asks
+static boom::Wish Cab(const Truck& t) {                            // what whoever sits in it asks, or stands in its bucket, or has the remote control
     boom::Wish w;
-    if (!machine::Occupied(t.m)) return w;
+    if (!machine::Occupied(t.m)) return bucket::Works(t) ? bucket::Levers(t) : w;
     const auto lever = [&](const char* name) { double v; return machine::Lever(t.m, name, &v) ? v : 0; };
     w.legs = lever("legs"); w.slew = lever("slew"); w.lower = lever("lower"); w.reach = lever("reach");
     if (t.rig->upper) w.upper = lever("upper");
@@ -102,7 +102,7 @@ static void Moves(const Truck& t) {
 // What hangs on the hook comes off from the cab: a pole's eye is seven metres up once it stands. Only when nothing hangs on it any more
 constexpr double SLACK = 1200;                                     // N the hook may still carry: the chain itself
 static void Unhooks(const Truck& t) {
-    if (!t.rig->crane || !machine::Occupied(t.m) || !machine::Pressed(t.m, "unhook")) return;
+    if (!t.rig->crane || !(machine::Occupied(t.m) ? machine::Pressed(t.m, "unhook") : bucket::Works(t) && ml->KeyPressed(MOD, "open the hook"))) return;
     double at[3];
     game::Chain c;
     const bool there = World(t.m, host::At(t.figures, "hook"), at) && game::ChainAt(site, at, .6, &c);
@@ -174,8 +174,8 @@ static void GetsOut(Truck& t) {
         machine::Place(c, door, p);
         const double y = game::Ground(site, p[0], p[2]);
         if (!std::isfinite(y) || std::fabs(y - (me[1] - .95)) > 1.2) continue;
-        const double by[3] = { p[0] - me[0], y + 1 - me[1], p[2] - me[2] }, still[3] = {};
-        game::MovePlayer(site, me, by, still);
+        const double feet[3] = { p[0], y + .05, p[2] };
+        goods::Go(feet);
         return;
     }
 }
@@ -187,7 +187,7 @@ void Tick() {
     for (Truck& t : all) {
         Read(t);
         double v = 0;
-        const bool fills = t.rig->crane && machine::Occupied(t.m) && machine::Lever(t.m, "fill", &v) && v > .5;
+        const bool fills = t.rig->crane && (machine::Occupied(t.m) ? machine::Lever(t.m, "fill", &v) && v > .5 : bucket::Works(t) && bucket::Lever("push the dirt back in"));
         Digs(t, fills);
         Unhooks(t);
         t.ask = t.boom.Step(*t.rig, t.read, Cab(t), 1 / 60.);

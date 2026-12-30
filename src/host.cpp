@@ -81,6 +81,7 @@ std::string Says(const char* format, ...) {
     va_end(a);
     return s;
 }
+std::string Key(const char* name) { char s[24] = ""; ml->KeyName(MOD, name, s, sizeof s); return s; }
 void Card(const char* title, const std::string& state, const char* work, const char* smooth, const char* hint) { hands->Card(title, state.c_str(), work, smooth, hint); }
 void SayNear(const double at[3], const std::string& what, double within) { if (std::hypot(at[0] - me[0], at[2] - me[2]) < within) ml->Toast(what.c_str()); }
 

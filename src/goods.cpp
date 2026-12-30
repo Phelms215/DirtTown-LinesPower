@@ -1,0 +1,247 @@
+#include "goods.h"
+#include "game/hold.h"
+#include "tags.h"
+#include "work.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <utility>
+#include <vector>
+
+using namespace host;
+namespace goods {
+static_assert(sizeof(HandPose) == sizeof(Pose));
+constexpr int BAGS = BAG, BOXES = BAGS + FULL + 1, ALL = BOXES + FULL;      // one tool for each: the plain ones, bags with 0 to 12, boxes with 1 to 12
+static Thing Of(int i) { return i < BAGS ? Thing{ (Kind)i, 0 } : i < BOXES ? Thing{ BAG, i - BAGS } : Thing{ BOX, i - BOXES + 1 }; }
+
+// To the game each is a box of this size, and no two are alike. It takes none under 10 cm or 13.5 litres
+static HandHalf Half(const Thing& t) {
+    switch (t.kind) {
+    case DRILL: return { .0637f, .1413f, .1913f };
+    case CUTTERS: return { .1613f, .0527f, .2713f };
+    case REMOTE: return { .1813f, .1053f, .0957f };
+    case INSULATOR: return { .0813f, .0813f, .2613f };
+    case GUIDE: return { .2703f, .2703f, .1893f };
+    case CABLE: return { .2703f, .2703f, .1943f };
+    case GUIDE_END: return { .1713f, .0713f, .1719f };
+    case WIRE_END: return { .2013f, .0913f, .2027f };
+    case BAG: return { .0953f, .1413f, .1313f + .0021f * (float)t.n };
+    default: return { .2713f, .1513f, .2013f + .0021f * (float)t.n };
+    }
+}
+static float Kg(const Thing& t) {
+    static const float KG[] = { 2.2f, 3, 2.5f, 1.6f, 24, 38, 3, 22 };
+    return t.kind < BAG ? KG[t.kind] : (t.kind == BAG ? 5.f : 4.f) + 1.6f * (float)t.n;
+}
+// Where the model's own origin is in that box, and which way the model lies in it
+struct Lie { float at[3]; bool on_its_side; };
+static Lie Lies(Kind k) {
+    switch (k) {
+    case DRILL: return { { 0, -.0213f, -.076f }, false };
+    case CUTTERS: return { { 0, -.034f, -.14f }, false };
+    case REMOTE: return { { 0, -.05f, 0 }, false };
+    case INSULATOR: return { { 0, -.015f, -.03f }, true };
+    case BAG: return { { 0, .129f, 0 }, false };
+    case BOX: return { { 0, -.1513f, 0 }, false };
+    default: return { { 0, 0, 0 }, false };
+    }
+}
+static std::string Id(const Thing& t) {
+    static const char* const IDS[] = { "drill", "cutters", "remote", "insulator", "guide_reel", "cable_reel", "guide_end", "wire_end" };
+    return "power." + (t.kind < BAG ? std::string(IDS[t.kind]) : (t.kind == BAG ? "bag_" : "box_") + std::to_string(t.n));
+}
+const char* Title(Kind k) {
+    static const char* const T[] = { "Drill", "Wire cutters", "Remote control", "Insulator", "Guide line", "Service cable", "Guide line", "Power wire", "Bag", "Box of insulators" };
+    return T[k];
+}
+std::string Title(const Thing& t) { return t.kind == BAG ? t.n ? Says("Bag, %d insulators in it", t.n) : "Bag, empty" : t.kind == BOX ? Says("Box, %d insulators in it", t.n) : Title(t.kind); }
+
+static HandGrip Grip(Kind k) {                                     // the left hand first
+    constexpr float Q = .7071068f;
+    switch (k) {
+    case DRILL: return { { 0, 0, 0, 1 }, { { .035f, .045f, .03f, 0 }, { -.01f, -.02f, -.076f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case CUTTERS: return { { 0, 0, 0, 1 }, { { .088f, -.03f, -.20f, 0 }, { -.088f, -.03f, -.20f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case REMOTE: return { { 0, 0, 0, 1 }, { { .168f, -.08f, 0, 0 }, { -.168f, -.08f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case INSULATOR: return { { -Q, 0, 0, Q }, { { .05f, 0, -.05f, 0 }, { -.05f, 0, -.05f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case GUIDE: case CABLE: return { { 0, Q, 0, Q }, { { 0, 0, .25f, 0 }, { 0, 0, -.25f, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    case BAG: return { { 0, Q, 0, Q }, { { 0, .129f, .05f, 0 }, { 0, .129f, -.05f, 0 } }, { { 1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case BOX: return { { 0, 0, 0, 1 }, { { .27f, .03f, 0, 0 }, { -.27f, .03f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    default: return { { 0, 0, 0, 1 }, { { .12f, 0, 0, 0 }, { -.12f, 0, 0, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    }
+}
+
+// ---- drawn
+static int models[KINDS], bit = -1, guide_line = -1, wire = -1;
+static float out[3];
+static double bit_turn = 0;
+void Shift(const float by[3], double turn) { memcpy(out, by, sizeof out); bit_turn = turn; }
+static void Coil(const Pose& p, int model, double r, double thick) {      // some turns of line, as one holds them
+    for (int ring = 0; ring < 4; ring++) {
+        double was[3] = {};
+        for (int i = 0; i <= 14; i++) {
+            const double a = i * 2 * base::PI / 14, x = (r - ring * .012) * std::cos(a), z = (r - ring * .012) * std::sin(a) * .8, y = (ring - 1.5) * thick * 1.7;
+            double now[3];
+            for (int k = 0; k < 3; k++) now[k] = p.at[k] + p.x[k] * x + p.y[k] * y + p.z[k] * z;
+            if (i) DrawBar(model, was, now, thick);
+            memcpy(was, now, sizeof was);
+        }
+    }
+}
+void Draw(const Thing& t, const Pose& p) {
+    if (t.kind == GUIDE_END) { Coil(p, guide_line, .15, .011); return; }
+    if (t.kind == WIRE_END) { Coil(p, wire, .18, .02); return; }
+    game::Draw(site, models[t.kind], p);
+    if (t.kind == DRILL) {
+        Pose b = p;
+        const float c = (float)std::cos(bit_turn), s = (float)std::sin(bit_turn);
+        for (int i = 0; i < 3; i++) {
+            b.x[i] = p.x[i] * c + p.y[i] * s; b.y[i] = p.y[i] * c - p.x[i] * s;
+            b.at[i] = p.at[i] + .088 * (p.y[i] - b.y[i]);
+        }
+        b.at[3] = b.at[2];
+        game::Draw(site, bit, b);
+    }
+}
+static void DrawIt(const Thing& t, const HandPose* at, int held) {
+    Pose p;
+    memcpy(&p, at, sizeof p);
+    const Lie l = Lies(t.kind);
+    for (int i = 0; i < 3; i++) p.at[i] += p.x[i] * l.at[0] + p.y[i] * l.at[1] + p.z[i] * l.at[2] + (held ? out[i] : 0);
+    if (l.on_its_side) for (int i = 0; i < 3; i++) { const float y = p.y[i]; p.y[i] = p.z[i]; p.z[i] = -y; }
+    p.at[3] = p.at[2];
+    if (!held) { const double was = bit_turn; bit_turn = 0; Draw(t, p); bit_turn = was; } else Draw(t, p);
+}
+
+// ---- telling Hand Tools of them
+static int now_held = -1;
+static unsigned held_at = 0;
+bool Held(Thing* t) {
+    if (now_held < 0 || ticks - held_at > 2) return false;
+    *t = Of(now_held);
+    return true;
+}
+template <int I> static void HeldOne(HandHeld* h) {
+    if (h->site != site || !ticks) return;
+    now_held = I; held_at = ticks;
+    out[0] = out[1] = out[2] = 0;
+    work::Held(Of(I), h);
+}
+template <int I> static void DrawOne(uintptr_t s, const HandPose* at, int held) { if (s == site && ticks) DrawIt(Of(I), at, held); }
+static void LetGo(uintptr_t) { now_held = -1; work::LetGo(); }
+template <int... I> static void Tell(std::integer_sequence<int, I...>) {
+    static void (*const held[])(HandHeld*) = { HeldOne<I>... };
+    static void (*const draw[])(uintptr_t, const HandPose*, int) = { DrawOne<I>... };
+    static const char* const WORDS[] = { "tool", "tool", "tool", "insulator", "reel", "reel", "line", "wire", "bag ", "box " };
+    for (int i = 0; i < ALL; i++) {
+        const Thing g = Of(i);
+        const std::string id = Id(g);
+        HandTool t{};
+        t.id = id.c_str();
+        t.word = g.kind == INSULATOR ? "item" : WORDS[g.kind];
+        t.half = Half(g); t.kg = Kg(g); t.grip = Grip(g.kind);
+        t.held = held[i]; t.draw = draw[i]; t.let_go = LetGo;
+        if (!hands->AddTool(&t)) ml->Log(MOD, "Hand Tools did not take %s", id.c_str());
+    }
+}
+void Join() { Tell(std::make_integer_sequence<int, ALL>{}); }
+
+// ---- in and out of the hands
+static struct { bool on = false; Thing t; int tries = 0; } swap;
+bool TakeUp(const Thing& t) { return hands->TakeUp(site, Id(t).c_str()) != 0; }
+void UseUp() { if (const int c = game::Carried(site); c >= 0) game::RemoveRock(site, (size_t)c); now_held = -1; }
+void Swap(const Thing& t) { UseUp(); swap = { true, t, 0 }; if (TakeUp(t)) swap.on = false; }
+
+bool Go(const double feet[3]) {
+    Thing t;
+    const bool has = Held(&t);
+    if (!game::SetPlayer(site, feet, (float)std::atan2(ahead[0], ahead[1]))) return false;
+    if (has) { UseUp(); swap = { true, t, 0 }; }                   // the game takes it out of the hands: a tick later they have it again
+    return true;
+}
+
+struct Waiting { Thing t; double at[3]; float yaw; int tries; };
+static std::vector<Waiting> waiting;
+static bool Try(Waiting& w) {
+    const HandHalf h = Half(w.t);
+    const double at[3] = { w.at[0], w.at[1] + h.y + .01 + .05 * w.tries, w.at[2] };
+    if (game::AddPiece(site, { h.x, h.y, h.z }, Kg(w.t), at, w.yaw)) return true;
+    w.tries = std::min(w.tries + 1, 40);
+    return false;
+}
+bool Put(const Thing& t, const double at[3], double yaw_) {
+    Waiting w{ t, { at[0], at[1], at[2] }, (float)yaw_, 0 };
+    if (Try(w)) return true;
+    waiting.push_back(w);
+    return false;
+}
+static int KindOf(size_t rock) {
+    for (int i = 0; i < ALL; i++) { const HandHalf h = Half(Of(i)); if (game::IsPiece(site, rock, { h.x, h.y, h.z })) return i; }
+    return -1;
+}
+bool Nearest(const Thing* sorts, int n, double within, size_t* rock, Thing* out_, double at[3]) {
+    bool found = false;
+    for (size_t i = 0; i < game::Rocks(site); i++) {
+        Pose p;
+        if ((int)i == carried || !game::RockAt(site, i, &p)) continue;
+        const double d = std::hypot(p.at[0] - me[0], p.at[1] - (me[1] - .5), p.at[2] - me[2]);
+        if (!(d < within)) continue;
+        const int k = KindOf(i);
+        if (k < 0) continue;
+        const Thing t = Of(k);
+        for (int s = 0; s < n; s++) if (sorts[s].kind == t.kind && (sorts[s].n < 0 || sorts[s].n == t.n)) { within = d; *rock = i; *out_ = t; for (int j = 0; j < 3; j++) at[j] = p.at[j]; found = true; break; }
+    }
+    return found;
+}
+
+// ---- what is delivered: a crate that lies still is set down as what is in it
+static void Unpack() {
+    static const struct { const char* item; struct { Thing t; const char* point; } in[4]; int n; } CRATES[] = {
+        { "lp_reels", { { { GUIDE, 0 }, "piece_1" }, { { GUIDE, 0 }, "piece_2" } }, 2 },
+        { "lp_cables", { { { CABLE, 0 }, "piece_1" }, { { CABLE, 0 }, "piece_2" } }, 2 },
+        { "lp_insulators", { { { BOX, FULL }, "piece_1" }, { { BOX, FULL }, "piece_2" } }, 2 },
+        { "lp_tools", { { { DRILL, 0 }, "drill" }, { { CUTTERS, 0 }, "cutters" }, { { BAG, 0 }, "bag" }, { { REMOTE, 0 }, "remote" } }, 4 } };
+    static uintptr_t was = 0;
+    static double p0[3];
+    static int still = 0;
+    for (size_t i = 0; i < game::Machines(site); i++) {
+        const uintptr_t m = game::Machine(site, i);
+        const auto* crate = &CRATES[0];
+        double at[3];
+        for (; crate != std::end(CRATES); crate++) if (machine::Is(m, crate->item)) break;
+        if (crate == std::end(CRATES) || !game::Where(m, at)) continue;
+        const double moved = std::fabs(at[0] - p0[0]) + std::fabs(at[1] - p0[1]) + std::fabs(at[2] - p0[2]);
+        if (m != was || !(moved <= .02)) { was = m; memcpy(p0, at, sizeof p0); still = 0; return; }
+        if (++still < 4) return;
+        was = 0;
+        double to[4][3];
+        float turn = 0;
+        game::Yaw(site, i, &turn);
+        for (int k = 0; k < crate->n; k++) {
+            if (!World(m, host::At(crate->item + 3, crate->in[k].point), to[k])) memcpy(to[k], at, sizeof at);
+            // apart from each other, and not on the ground under a truck's bed when the crate lies on one
+            const double x = to[k][0] - at[0], z = to[k][2] - at[2], g = game::Ground(site, to[k][0], to[k][2]);
+            to[k][0] = at[0] + x * 1.35; to[k][2] = at[2] + z * 1.35;
+            to[k][1] = std::isfinite(g) && at[1] - g < .7 ? g : at[1] - .05;
+        }
+        if (!game::SendBack(site, i)) return;
+        for (int k = 0; k < crate->n; k++) Put(crate->in[k].t, to[k], turn);
+        return;
+    }
+    was = 0;
+}
+void Open() {
+    now_held = -1; swap = {}; waiting.clear(); bit_turn = 0;
+    static const char* const FILES[] = { "lp_drill", "lp_cutters", "lp_remote", "lp_insulator", "lp_guide_reel", "lp_reel", nullptr, nullptr, "lp_bag", "lp_insulator_box" };
+    for (int k = 0; k < KINDS; k++) models[k] = FILES[k] ? Model((std::string(FILES[k]) + ".mesh").c_str()) : -1;
+    bit = Model("lp_drill_bit.mesh"); guide_line = Model("lp_guide_line.mesh"); wire = Model("lp_wire.mesh");
+}
+void Tick() {
+    if (swap.on && (TakeUp(swap.t) || ++swap.tries > 40)) {
+        if (swap.tries > 40) { const double at[3] = { me[0], me[1] - .6, me[2] }; Put(swap.t, at, yaw); }
+        swap.on = false;
+    }
+    if (ticks % 15) return;
+    Unpack();
+    std::erase_if(waiting, Try);
+}
+}

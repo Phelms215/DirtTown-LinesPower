@@ -8,7 +8,6 @@
 // then has no inverse mass, no inverse inertia and no gravity, so nothing can push or turn it. What it had is kept, and put back.
 namespace game {
 constexpr size_t MOTION = 0x58, NUMBERS = 12, HEAVY = 0x58 / 4, DAMP = 0x60 / 4, GRAVITY = 0x6C / 4;      // two speeds and the inverse inertia come first
-constexpr float PLAYER_KG = 270;
 struct Fixed { uintptr_t site, machine, body; uint64_t i; double at[3]; float was[NUMBERS], heavy, gravity; };
 static std::vector<Fixed> fixed;
 
@@ -115,32 +114,19 @@ int NearBodies(uintptr_t site, const double at[3], double within, char* out, int
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return k;
 }
-// On foot the player is one body too, its middle a little over chest height.
-static uintptr_t Player(uintptr_t site, const double me[3]) {
-    static uintptr_t was_site = 0, was = 0;
-    static uint64_t was_i = 0;
-    const auto fits = [&](uintptr_t b) {
-        const double* p = &At<double>(b);
-        const float* v = Motion(b);
-        return v && std::fabs(v[HEAVY] * PLAYER_KG - 1) < .01f && std::fabs(p[0] - me[0]) < .35 && std::fabs(p[2] - me[2]) < .35 && std::fabs(p[1] - me[1] - .1) < .4;
-    };
-    uint64_t n;
-    const uintptr_t* list = Bodies(site, &n);
-    if (n > 200000) return 0;
-    if (was && was_site == site && was_i < n && list[was_i] == was && fits(was)) return was;
-    for (uint64_t i = 0; i < n; i++) if (list[i] && !(list[i] & 1) && fits(list[i])) { was_site = site; was = list[i]; was_i = i; return was; }
-    return 0;
-}
-bool MovePlayer(uintptr_t site, const double me[3], const double by[3], const double* speed) {
-    if (!B) return false;
+// On foot the player is a machine too. Moving its bodies alone does nothing: the game sets them back where it has them. So its own
+// routine does it, the one that sets machines down. What one carries falls out of the hands then.
+bool SetPlayer(uintptr_t site, const double feet[3], float yaw) {
+    if (!B || !std::isfinite(feet[0] + feet[1] + feet[2] + yaw)) return false;
+    const uintptr_t w = ml->Controlled(site);
+    if (!w) return false;
+    alignas(32) const double p[4] = { feet[0], feet[1], feet[2], feet[2] };
     __try {
-        const uintptr_t b = Player(site, me);
-        if (!b) return false;
-        double* p = &At<double>(b);
-        float* v = Motion(b);
-        for (int k = 0; k < 3; k++) p[k] += by[k];
-        if (speed) for (int k = 0; k < 3; k++) v[k] = (float)speed[k];
-        return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+        for (size_t i = 0; i < Machines(site); i++) if (Machine(site, i) == w) {
+            Fn<void (*)(uintptr_t, uint64_t, const double*, float, void*)>(B->place_at)(site, i, p, yaw, nullptr);
+            return true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
 }
 }

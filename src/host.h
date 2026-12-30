@@ -30,6 +30,7 @@ bool Join();                                                       // finds the 
 void Look();                                                       // the player, each tick
 int Model(const char* file);
 std::string Says(const char* format, ...);
+std::string Key(const char* name);                                 // of one of our settings, as the player has it: "PgUp"
 void Card(const char* title, const std::string& state, const char* work = nullptr, const char* smooth = nullptr, const char* hint = nullptr);
 void SayNear(const double at[3], const std::string& what, double within = 60);      // only to somebody who is there
 

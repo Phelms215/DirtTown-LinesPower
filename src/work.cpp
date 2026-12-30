@@ -1,0 +1,58 @@
+#include "work.h"
+#include "bucket.h"
+#include "fit.h"
+#include <algorithm>
+#include <cmath>
+
+using namespace host;
+namespace work {
+constexpr unsigned MOMENT = 12;                                    // ticks
+static unsigned since = 0, last = 0, touched = 0;
+static int held_kind = -1;
+static uint32_t spot = 0;
+static double done = 0;
+
+bool Ready() { return ticks - since >= MOMENT; }
+void Changed() { since = ticks; done = 0; }
+void Open() { since = last = touched = 0; held_kind = -1; spot = 0; done = 0; }
+void LetGo() { since = ticks; done = 0; }
+double Far(const double p[3]) { return std::hypot(p[0] - me[0], p[1] - me[1] - .35, p[2] - me[2]); }
+double Off(const double p[3]) {
+    const double d[3] = { p[0] - me[0], p[1] - me[1] - .55, p[2] - me[2] }, l = std::max(.05, std::hypot(d[0], d[1], d[2])), c = std::cos(look);
+    return std::acos(std::clamp((d[0] * ahead[0] * c + d[1] * std::sin(look) + d[2] * ahead[1] * c) / l, -1., 1.));
+}
+bool Takes(uint32_t what, double seconds, bool held) {
+    if (what != spot) { spot = what; done = 0; }
+    touched = ticks;
+    done = held ? done + 1 / (60 * seconds) : std::max(0., done - 1 / 30.);
+    if (done < 1) return false;
+    done = 0; since = ticks;
+    return true;
+}
+double Share() { return done; }
+
+void Held(const goods::Thing& t, HandHeld* h) {
+    if (ticks - last > 2 || t.kind != held_kind) since = ticks;
+    last = ticks; held_kind = t.kind;
+    const bool ready = Ready();
+    if (!ready) h->work_pressed = h->work_held = 0;
+    if (smooth_pressed && ready && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
+    if (fit::Held(t, h)) return;
+    if (bucket::Hangs(t, h->work_pressed != 0)) return;
+    if (t.kind == goods::REMOTE) { bucket::Remote(h); return; }
+    fit::Idle(t);
+}
+void Tick() {
+    if (ticks - touched > 1) done = std::max(0., done - 1 / 30.);
+    static bool full = false;
+    if (full != (carried >= 0)) since = ticks;
+    full = carried >= 0;
+    if (!foot || full || (planner && planner->IsOpen())) return;
+    const bool pressed = work_pressed && Ready(), other = smooth_pressed && Ready();
+    if (bucket::Takes(pressed, other)) return;
+    if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
+    if (fit::Empty(pressed)) return;
+    if (const trucks::Truck* t = bucket::Aboard()) Card(t->rig->crane ? "Bucket and crane truck" : "Bucket", t->boom.Bears() ? "You work its levers from here" : "It has to stand on its legs before the boom moves", nullptr, "Climb out", bucket::Keys(*t).c_str());
+    else if (bucket::Near()) Card("Bucket", "It is low enough", nullptr, "Climb in");
+}
+}

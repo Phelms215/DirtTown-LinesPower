@@ -10,3 +10,83 @@ events = ["tick"]
 name = "write the trucks' state into the log"
 default = "no"
 help = "yes: for finding faults."
+
+[[setting]]
+name = "boom left"
+default = "J"
+help = "In a bucket, or with the remote control: turns the boom."
+
+[[setting]]
+name = "boom right"
+default = "L"
+help = "In a bucket, or with the remote control: turns the boom."
+
+[[setting]]
+name = "boom up"
+default = "I"
+help = "In a bucket, or with the remote control: raises the boom."
+
+[[setting]]
+name = "boom down"
+default = "K"
+help = "In a bucket, or with the remote control: lowers it."
+
+[[setting]]
+name = "boom longer"
+default = "."
+help = "In a bucket, or with the remote control: slides the boom out."
+
+[[setting]]
+name = "boom shorter"
+default = ","
+help = "In a bucket, or with the remote control: slides it in."
+
+[[setting]]
+name = "upper boom up, bucket out"
+default = "O"
+help = "In a bucket, or with the remote control: raises the second boom of the bucket truck, or turns the bucket of the others outward."
+
+[[setting]]
+name = "upper boom down, bucket back"
+default = "U"
+help = "The same the other way."
+
+[[setting]]
+name = "hook down"
+default = "PageDown"
+help = "In a bucket, or with the remote control: lets the hook down."
+
+[[setting]]
+name = "hook up"
+default = "PageUp"
+help = "In a bucket, or with the remote control: pulls it up."
+
+[[setting]]
+name = "open the hook"
+default = "N"
+help = "In a bucket, or with the remote control: takes the chain off the hook."
+
+[[setting]]
+name = "push the dirt back in"
+default = "Y"
+help = "In a bucket, or with the remote control: fills in round the pole."
+
+[[setting]]
+name = "slow and careful"
+default = "B"
+help = "In a bucket, or with the remote control: on and off."
+
+[[setting]]
+name = "stow everything"
+default = "P"
+help = "In a bucket, or with the remote control: brings the booms home."
+
+[[setting]]
+name = "legs down"
+default = "Delete"
+help = "In a bucket, or with the remote control: with the remote control only."
+
+[[setting]]
+name = "legs up"
+default = "Insert"
+help = "In a bucket, or with the remote control: with the remote control only."

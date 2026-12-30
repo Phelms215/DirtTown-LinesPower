@@ -574,6 +574,21 @@ Two reels of guide line on a pallet.
 
 Chains and hooks take hold at: lifting eye (0.28, 0.5, 0).
 
+## `lp_cables`: Service Cable, 2 reels of 60 m
+
+Two reels of service cable on a pallet.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 105 |  | 2 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0, 0.374, 0.29) | middle of a reel, its shaft along z |
+| piece_2 | thing | (0, 0.374, -0.29) | middle of a reel, its shaft along z |
+
+Chains and hooks take hold at: lifting eye (0.28, 0.5, 0).
+
 ## `lp_insulators`: Insulators, 2 boxes of 12
 
 Two boxes of twelve insulators on a pallet.

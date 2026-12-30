@@ -38,6 +38,7 @@ struct GameBuild {
     // machines
     int pos_slot;                                                 // a machine's position, in its table of methods
     Routine foot, send_back;
+    Routine place_at;                                             // sets a machine down anywhere, all of it. The figure on foot is one too
 };
 
 inline const GameBuild kBuilds[] = {
@@ -73,7 +74,8 @@ inline const GameBuild kBuilds[] = {
 
       30,
       { 0xD4E440, "4157415641554154555756534881ec58" },
-      { 0x10BF3A0, "5756534883ec404989ca4189d34c89c3" } },
+      { 0x10BF3A0, "5756534883ec404989ca4189d34c89c3" },
+      { 0xFA56B0, "4157415641554154555756534881ec68" } },
 };
 
 inline const GameBuild* FindBuild(const char* id) {

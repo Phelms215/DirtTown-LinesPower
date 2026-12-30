@@ -1,6 +1,7 @@
 #include "poles.h"
 #include "game/hold.h"
 #include "host.h"
+#include "tags.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -9,7 +10,6 @@ using namespace host;
 namespace poles {
 constexpr float KG = 450, DAMP = .35f;                             // as lp_pole.toml has them; the damping of its turning
 static std::vector<Pole> all;
-static uint32_t next = 1;
 
 std::vector<Pole>& All() { return all; }
 Pole* Of(uint32_t id) { for (Pole& p : all) if (p.id == id) return &p; return nullptr; }
@@ -18,17 +18,17 @@ Pole* Near(double x, double z, double within) {
     for (Pole& p : all) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) { within = d; best = &p; }
     return best;
 }
-void Open() { all.clear(); next = 1; game::ForgetHeld(); }
+void Open() { all.clear(); game::ForgetHeld(); }
 void Close() { all.clear(); game::ForgetHeld(); }
 
 static void Find() {
     std::vector<Pole> now;
-    for (size_t i = 0; i < machine::Count(site); i++) {
-        const uintptr_t m = machine::Get(site, i);
-        if (!machine::Is(m, "lp_pole")) continue;
-        const auto was = std::find_if(all.begin(), all.end(), [&](const Pole& p) { return p.m == m; });
+    for (const tags::Thing& t : tags::All()) {
+        if (t.item != "lp_pole") continue;
+        const auto was = std::find_if(all.begin(), all.end(), [&](const Pole& p) { return p.id == t.id; });
         Pole p;
-        if (was != all.end()) p = *was; else { p.m = m; p.id = next++; }
+        if (was != all.end()) p = *was;
+        p.m = t.m; p.id = t.id;
         now.push_back(p);
     }
     all = std::move(now);

@@ -122,6 +122,12 @@ def reels(out):
     for s in (1, -1):
         p.box((s * .20, y + .035, 0), (.035, .035, .50), WOOD); p.box((s * .33, y + .02, 0), (.05, .02, .55), WOOD)
     T.info.update(holds='lp_guide_reel.mesh', count=2, metres=500); return write(out, T, p, 80, (0, .32, 0), (.42, .30, .58), [((.42, .052, .58), (0, .052, 0)), ((.28, .27, .50), (0, y + .28, 0))], [('lifting eye', 'left', V(.28, .5, 0))])
+def cables(out):
+    p = Part('body'); T = Thing('lp_cables', 'Service Cable, 2 reels of 60 m', 'From the transformer on its pole, or from a generator, to a house.'); y = pallet(p, .42, .58); R = goods.GUIDE_R
+    for i, z in enumerate((.29, -.29), 1): goods.reel(p, V(0, y + R, z), 'wire'); T.point('piece_%d' % i, (0, y + R, z), 'middle of a reel, its shaft along z')
+    for s in (1, -1):
+        p.box((s * .20, y + .035, 0), (.035, .035, .50), WOOD); p.box((s * .33, y + .02, 0), (.05, .02, .55), WOOD)
+    T.info.update(holds='lp_reel.mesh', count=2, metres=60); return write(out, T, p, 105, (0, .32, 0), (.42, .30, .58), [((.42, .052, .58), (0, .052, 0)), ((.28, .27, .50), (0, y + .28, 0))], [('lifting eye', 'left', V(.28, .5, 0))])
 def insulators(out):
     p = Part('body'); T = Thing('lp_insulators', 'Insulators, 2 boxes of 12', 'A box holds enough for four poles.'); y = pallet(p, .62, .30)
     for i, x in enumerate((.31, -.31), 1): goods.insulator_box(p, V(x, y, 0)); T.point('piece_%d' % i, (x, y, 0), 'middle of a box, at its foot')
@@ -203,4 +209,4 @@ def workshop(out, mod):
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
 def make(out, mod):
-    return [pole_item(out), bundle(out), transformer(out, mod), big_reel(out), reels(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]
+    return [pole_item(out), bundle(out), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]

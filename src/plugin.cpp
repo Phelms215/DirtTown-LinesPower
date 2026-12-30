@@ -1,7 +1,11 @@
 // Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and what flows through all of it
+#include "bucket.h"
+#include "fit.h"
 #include "host.h"
 #include "poles.h"
+#include "tags.h"
 #include "trucks.h"
+#include "work.h"
 #include <windows.h>
 
 using namespace host;
@@ -12,8 +16,13 @@ static void OpenMap(uintptr_t s) {
     site = s; ticks = 0;
     const float cell = game::CellSize(site);
     land.cell = cell > 0 ? cell : .25f;
+    tags::Open({});
     poles::Open();
     trucks::Open();
+    goods::Open();
+    bucket::Open({});
+    fit::Open({});
+    work::Open();
 }
 static void CloseMap() {
     if (site) poles::Close();
@@ -27,6 +36,7 @@ static void Tick(uintptr_t s) {
     if (!joined) {
         joined = true;
         if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; return; }
+        goods::Join();
     }
     if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
         static bool said = false;
@@ -45,13 +55,19 @@ static void Tick(uintptr_t s) {
     if (!site) return;
     ticks++;
     Look();
+    tags::Tick();
     poles::Tick();
     if (ticks < SETTLED) return;
+    bucket::Tick();
     trucks::Tick();
+    goods::Tick();
+    work::Tick();
 }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;
     trucks::Draw();
+    bucket::Draw();
+    fit::Draw();
 }
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {

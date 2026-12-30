@@ -1,0 +1,193 @@
+#include "bucket.h"
+#include "game/hold.h"
+#include "work.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+using namespace host;
+namespace bucket {
+constexpr double CHEST = .95;                                      // m the player's place is over the feet
+constexpr double UP = 2.45, REMOTE = 45;                           // m one climbs up at a truck; m the remote control reaches
+static All rims;
+static uint32_t aboard = 0, near_ = 0, remote = 0;
+static unsigned remote_at = 0, moved = 0;
+
+const All& Rims() { return rims; }
+void Open(const All& was) { rims = was; aboard = near_ = remote = 0; moved = 0; }
+static trucks::Truck* Of(uint32_t id) { for (trucks::Truck& t : trucks::All()) if (id && t.id == id) return &t; return nullptr; }
+trucks::Truck* Aboard() { return Of(aboard); }
+trucks::Truck* Near() { return Of(near_); }
+static bool Has(const trucks::Truck& t) { return host::At(t.figures, "bucket_floor").there; }
+
+bool FloorOf(const trucks::Truck& t, Floor* f) {
+    if (!Has(t) || !World(t.m, host::At(t.figures, "bucket_floor"), f->at, &f->body)) return false;
+    const Point& in = host::At(t.figures, "bucket_inside");
+    f->half[0] = in.at[0] / 2; f->half[1] = in.at[2] / 2;
+    return true;
+}
+static double Dot(const double d[3], const float a[3]) { return d[0] * a[0] + d[1] * a[1] + d[2] * a[2]; }
+static bool Inside(const Floor& f) {
+    const double d[3] = { me[0] - f.at[0], me[1] - f.at[1], me[2] - f.at[2] };
+    return std::fabs(Dot(d, f.body.left)) < f.half[0] + .12 && std::fabs(Dot(d, f.body.forward)) < f.half[1] + .12 && Dot(d, f.body.up) > .3 && Dot(d, f.body.up) < 2.2;
+}
+
+// ---- in and out
+static bool Clear(const trucks::Truck& t, double x, double z) {    // not on the truck, and in no pole
+    machine::Part c;
+    if (machine::Body(t.m, "chassis", &c)) {
+        const double d[3] = { x - c.at[0], 0, z - c.at[2] };
+        if (std::fabs(Dot(d, c.left)) < 1.8 && Dot(d, c.forward) > -7.1 && Dot(d, c.forward) < 6.1) return false;
+    }
+    return true;
+}
+static bool Out(const trucks::Truck& t, const Floor& f) {
+    double best = 1e9, to[3] = {};
+    bool high = false;
+    for (double r : { .95, 1.5, 2.4, 3.2 }) for (int i = 0; i < 12; i++) {
+        const double a = i * base::PI / 6, x = f.at[0] + std::sin(a) * r, z = f.at[2] + std::cos(a) * r, g = game::Ground(site, x, z);
+        if (!std::isfinite(g) || !Clear(t, x, z)) continue;
+        if (f.at[1] - g > UP) { high = true; continue; }
+        const double d = r - .5 * (std::sin(a) * ahead[0] + std::cos(a) * ahead[1]);      // to the side one looks at, if that is free
+        if (d < best) { best = d; to[0] = x; to[1] = g; to[2] = z; }
+    }
+    if (best > 1e8) { ml->Toast(high ? "It is too high to climb out. Let the bucket down first" : "There is no room to climb out here"); return false; }
+    to[1] += .08;
+    return goods::Go(to);
+}
+void Climb() {
+    if (ticks < moved + 20) return;
+    Floor f;
+    if (const trucks::Truck* t = Aboard()) { if (FloorOf(*t, &f) && Out(*t, f)) moved = ticks; return; }
+    const trucks::Truck* t = Near();
+    if (!t || !FloorOf(*t, &f)) return;
+    const double feet[3] = { f.at[0], f.at[1] + .06, f.at[2] };
+    if (goods::Go(feet)) moved = ticks;
+}
+
+// ---- the hooks on its rim
+static bool HookAt(const trucks::Truck& t, int i, const Floor& f, double at[3], double out[3]) {
+    double p[3];
+    const Point& h = host::At(t.figures, Says("tool_hook_%d", i + 1).c_str());
+    if (!World(t.m, h, p)) return false;
+    const double d[3] = { p[0] - f.at[0], p[1] - f.at[1], p[2] - f.at[2] }, x = Dot(d, f.body.left), z = Dot(d, f.body.forward);
+    const bool side = std::fabs(x) - f.half[0] > std::fabs(z) - f.half[1];
+    for (int k = 0; k < 3; k++) { at[k] = p[k]; out[k] = side ? f.body.left[k] * (x > 0 ? 1 : -1) : f.body.forward[k] * (z > 0 ? 1 : -1); }
+    return true;
+}
+static int LookedAt(const trucks::Truck& t, bool with) {
+    Floor f;
+    if (!FloorOf(t, &f)) return -1;
+    const auto rim = rims.find(t.id);
+    int best = -1;
+    double off = .75;
+    for (int i = 0; i < HOOKS; i++) {
+        double p[3], out[3];
+        if ((rim != rims.end() && rim->second.hook[i].has) != with || !HookAt(t, i, f, p, out) || work::Far(p) > 2.1) continue;
+        if (const double a = work::Off(p); a < off) { off = a; best = i; }
+    }
+    return best;
+}
+static const trucks::Truck* Beside() { const trucks::Truck* t = Aboard(); return t ? t : Near(); }
+bool Hangs(goods::Thing g, bool pressed) {
+    const trucks::Truck* t = Beside();
+    if (!t || (g.kind != goods::DRILL && g.kind != goods::CUTTERS && g.kind != goods::REMOTE && g.kind != goods::BAG)) return false;
+    const int i = LookedAt(*t, false);
+    if (i < 0) return false;
+    Card(goods::Title(g).c_str(), "A free hook on the bucket", "Hang it there", aboard ? nullptr : "Climb into the bucket");
+    if (pressed) { rims[t->id].hook[i] = { true, g }; goods::UseUp(); work::Changed(); }
+    return true;
+}
+bool Takes(bool pressed, bool other) {
+    const trucks::Truck* t = Beside();
+    if (!t) return false;
+    const int i = LookedAt(*t, true);
+    if (i < 0) return false;
+    Hook& h = rims[t->id].hook[i];
+    const bool full = h.t.kind == goods::BAG && h.t.n > 0;
+    Card(goods::Title(h.t).c_str(), "It hangs on the bucket", full ? "Take an insulator out" : "Take it", full ? "Take the bag" : aboard ? nullptr : "Climb into the bucket");
+    if (full && pressed) { if (goods::TakeUp({ goods::INSULATOR, 0 })) { h.t.n--; work::Changed(); } }
+    else if (full ? other : pressed) { if (goods::TakeUp(h.t)) { h = {}; work::Changed(); } }
+    return full || pressed;                                        // R climbs in when it does nothing here
+}
+
+// ---- its levers
+bool Lever(const char* name) { return ml->KeyHeld(MOD, name) != 0; }
+bool Works(const trucks::Truck& t) { return foot && t.id && (t.id == aboard || (t.id == remote && ticks - remote_at < 3)); }
+static const char *const OUTWARD = "upper boom up, bucket out", *const BACKWARD = "upper boom down, bucket back";
+std::string Keys(const trucks::Truck& t) {
+    const auto two = [](const char* a, const char* b, const char* does) { return Key(a) + " " + Key(b) + does; };
+    std::string s = two("boom left", "boom right", " turn, ") + two("boom up", "boom down", " boom, ") + two("boom longer", "boom shorter", " length, ");
+    s += two(OUTWARD, BACKWARD, t.rig->upper ? " second boom, " : t.rig->turn ? " bucket, " : "");
+    if (!t.rig->upper && !t.rig->turn) s = s.substr(0, s.size() - two(OUTWARD, BACKWARD, "").size());
+    if (t.rig->crane) s += two("hook up", "hook down", " hook, ") + Key("open the hook") + " opens it, ";
+    return s + Key("stow everything") + " stows";
+}
+boom::Wish Levers(const trucks::Truck& t) {
+    boom::Wish w;
+    if (planner && planner->IsOpen()) return w;
+    const auto axis = [](const char* more, const char* less) { return (double)(Lever(more) - Lever(less)); };
+    const bool by_hand = t.id != aboard;
+    w.slew = axis("boom left", "boom right"); w.lower = axis("boom up", "boom down"); w.reach = axis("boom longer", "boom shorter");
+    if (t.rig->upper) w.upper = axis(OUTWARD, BACKWARD);
+    if (t.rig->turn) w.turn = axis(OUTWARD, BACKWARD);
+    if (by_hand) w.legs = axis("legs down", "legs up");
+    w.fine = ml->KeyPressed(MOD, "slow and careful") != 0; w.stow = ml->KeyPressed(MOD, "stow everything") != 0;
+    if (t.rig->crane) w.hoist = axis("hook down", "hook up");
+    return w;
+}
+void Remote(HandHeld*) {
+    trucks::Truck* best = Aboard();
+    double d = REMOTE;
+    if (!best) for (trucks::Truck& t : trucks::All()) {
+        const double l = std::hypot(t.at[0] - me[0], t.at[2] - me[2]) + (t.id == remote ? -4 : 0);      // it stays with the one it works
+        if (l < d) { d = l; best = &t; }
+    }
+    if (!best) { Card("Remote control", "There is no truck with a boom within 45 m"); return; }
+    remote = best->id; remote_at = ticks;
+    const bool stands = best->boom.Bears();
+    Card("Remote control", best->rig->item == std::string("lp_bucket_truck") ? "Bucket truck" : best->rig->crane ? "Crane truck" : "Cherry picker", nullptr, near_ && !aboard ? "Climb into the bucket" : nullptr,
+        stands ? Keys(*best).c_str() : (Key("legs down") + " puts its legs down").c_str());
+}
+
+void Tick() {
+    aboard = near_ = 0;
+    if (!foot) return;
+    double best = 2.7;
+    for (const trucks::Truck& t : trucks::All()) {
+        Floor f;
+        if (!FloorOf(t, &f)) continue;
+        if (Inside(f)) { aboard = t.id; near_ = 0; return; }
+        const double feet = me[1] - CHEST, d = std::hypot(f.at[0] - me[0], f.at[2] - me[2]);
+        if (d < best && f.at[1] - feet < UP && f.at[1] - feet > -1) { best = d; near_ = t.id; }
+    }
+}
+void Draw() {
+    for (const trucks::Truck& t : trucks::All()) {
+        const auto rim = rims.find(t.id);
+        Floor f;
+        if (rim == rims.end() || std::hypot(t.at[0] - me[0], t.at[2] - me[2]) > 120 || !FloorOf(t, &f)) continue;
+        for (int i = 0; i < HOOKS; i++) {
+            const Hook& h = rim->second.hook[i];
+            double p[3], o[3];
+            if (!h.has || !HookAt(t, i, f, p, o)) continue;
+            const float* u = f.body.up;
+            const double s[3] = { u[1] * o[2] - u[2] * o[1], u[2] * o[0] - u[0] * o[2], u[0] * o[1] - u[1] * o[0] };      // to the left of what looks out
+            Pose q{};
+            // hang: the point on the hook; its up and its out are the model's directions of figures.toml
+            double at[3] = { 0, 0, 0 };
+            const auto set = [&](float* a, const double* v, double k) { for (int j = 0; j < 3; j++) a[j] = (float)(v[j] * k); };
+            const double ud[3] = { u[0], u[1], u[2] };
+            switch (h.t.kind) {
+            case goods::CUTTERS: set(q.z, ud, 1); set(q.y, o, 1); set(q.x, s, -1); at[2] = .262; break;      // head up, flat against the wall
+            case goods::REMOTE: set(q.y, ud, 1); set(q.z, o, 1); set(q.x, s, 1); at[1] = .082; at[2] = -.092; break;
+            case goods::BAG: set(q.y, ud, 1); set(q.x, o, 1); set(q.z, s, -1); at[1] = -.012; break;
+            default: set(q.y, ud, 1); set(q.x, o, 1); set(q.z, s, -1); at[1] = .141; at[2] = -.025; break;
+            }
+            for (int j = 0; j < 3; j++) q.at[j] = p[j] - q.x[j] * at[0] - q.y[j] * at[1] - q.z[j] * at[2];
+            q.at[3] = q.at[2];
+            goods::Draw(h.t, q);
+        }
+    }
+}
+}
