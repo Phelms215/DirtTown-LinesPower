@@ -28,12 +28,14 @@ const Rig* RigOf(const char* item);                                // null: none
 struct Read {                                                      // what the joints say
     double slew = 0, lower = 0, upper = 0, reach[REACHES] = {}, turn = 0, hoist = 0, swing = 0, feed = 0, claws = 0;
     double leg[LEGS] = {}, high[LEGS] = {};                        // m it is out; how much higher this corner of the truck is than its middle, as a slope
+    double corner[LEGS] = {};                                      // m, how high the truck is there
     double nod = 0;                                                // degrees the bucket or the head is tipped, more than 0: back
     double hangs = 0;                                              // degrees the auger is short of hanging straight down
     double off = 0;                                                // degrees the truck is off level
     double speed = 0;                                              // m/s it rolls
     double away = 0;                                               // m the bucket is from the middle of the turntable
     bool digging = false;                                          // the auger's tip is under the ground
+    bool rests = false;                                            // the hook block lies on the ground
     bool over = false;                                             // it is over the truck itself
 };
 struct Wish {                                                      // -1 to 1
@@ -58,8 +60,8 @@ private:
     double Ease(double& has, double wants, double up, double dt);
     void Say(Ask& a, const char* what);
     double slew = 0, lower = 0, upper = 0, reach = 0, hoist = 0, feed = 0, turn = 0, winch = 0;      // what is asked just now, eased
-    double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0;
+    double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0, stand[LEGS] = {};      // how high its corners were when it was set up
     int still_leg[LEGS] = {}, bears = 0;
-    bool stands[LEGS] = {}, out = false, homing = false, spins = false, open = false, slow = false, stowing = false, still = true, fresh = true;
+    bool set = false, stands[LEGS] = {}, out = false, homing = false, spins = false, open = false, slow = false, stowing = false, still = true, fresh = true;
 };
 }

@@ -5,3 +5,8 @@ description = "Drill holes, set poles, pull wire over them, hang transformers an
 loader = "4.0"
 requires = ["hand_tools"]
 events = ["tick"]
+
+[[setting]]
+name = "write the trucks' state into the log"
+default = "no"
+help = "yes: for finding faults."

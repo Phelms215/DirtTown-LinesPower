@@ -4,6 +4,7 @@
 
 namespace auger {
 using namespace base;
+constexpr double WOOD = .24;                                       // m from the middle of the pole to a cell's middle: its radius and a little
 static std::vector<At> Round_(Land& land, double x, double z, double from, double to) {
     std::vector<At> v;
     const At mid = land.Cell(x, z);
@@ -64,10 +65,16 @@ double Throw(Land& land, Hole& h, double m3) {
     h.carries -= put;
     return put;
 }
-double Back(Land& land, const Hole& h, double m3) {
+double Back(Land& land, const Hole& h, double m3, const Shaft* pole) {
+    const auto wood = [&](const At& a) {                           // the pole itself is there, so no dirt gets there. It would push it up and out
+        if (!pole) return false;
+        const double x = land.X(a) - pole->foot[0], z = land.Z(a) - pole->foot[2], ux = pole->up[0], uz = pole->up[2], up = std::max(.3, pole->up[1]);
+        const double top = std::max(0., h.level - pole->foot[1]) / up, flat = ux * ux + uz * uz, along = flat > 1e-9 ? std::clamp((x * ux + z * uz) / flat, 0., top) : 0;
+        return std::hypot(x - ux * along, z - uz * along) < WOOD;
+    };
     std::vector<std::pair<double, At>> from, to;
     for (const At a : Round_(land, h.x, h.z, RADIUS + .15, WIDE + .6)) if (const double y = High(land, a); y > h.level + .02) from.push_back({ y, a });
-    for (const At a : Round_(land, h.x, h.z, 0, RING)) if (const double y = High(land, a); y < h.level + .01) to.push_back({ y, a });
+    for (const At a : Round_(land, h.x, h.z, 0, RING)) if (const double y = High(land, a); y < h.level + .01 && !wood(a)) to.push_back({ y, a });
     if (from.empty() || to.empty()) return 0;
     std::sort(from.begin(), from.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::sort(to.begin(), to.end(), [](const auto& a, const auto& b) { return a.first < b.first; });

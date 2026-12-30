@@ -38,7 +38,7 @@ def clash(n, q, pole=False, boxes=True):
     if n in CRANES:
         extra['line'] = np.concatenate([tube(at('line_drum') + (0, .012, 0), at('line_roller'), .011), tube(at('line_roller'), at('line_sheave') + (0, .02, 0), .011)] + ([tube(at('line_end'), at('hook_top'), .011)] if q.get('hoist', 0) > .02 else []))
         if pole:                                                                # it stands in the claws, its eye at the hook's height
-            c = at('claw_middle'); up = at('hook')[1] - 8.0; z = T['turret'][0] @ (0, 0, -1); extra['pole'] = np.concatenate([tube((c[0], up, c[2]), (c[0], up + 12, c[2]), .14, 12), tube(np.array((c[0], up + 11.55, c[2])) + z * .175 - np.cross((0, 1, 0), z) * 1.2, np.array((c[0], up + 11.55, c[2])) + z * .175 + np.cross((0, 1, 0), z) * 1.2, .06)])
+            c = at('claw_middle'); up = at('hook')[1] - 9.2; z = T['turret'][0] @ (0, 0, -1); extra['pole'] = np.concatenate([tube((c[0], up, c[2]), (c[0], up + 12, c[2]), .14, 12), tube(np.array((c[0], up + 11.55, c[2])) + z * .175 - np.cross((0, 1, 0), z) * 1.2, np.array((c[0], up + 11.55, c[2])) + z * .175 + np.cross((0, 1, 0), z) * 1.2, .06)])
     for a, b in itertools.combinations(tri, 2):
         if {a, b} == {'turret', 'lower'}: x = lift(P, T); out += [(a, b, 'ram', x.mean(0))] if len(x) else []
         if it.jointed(a, b):                                                    # may touch round their own joint

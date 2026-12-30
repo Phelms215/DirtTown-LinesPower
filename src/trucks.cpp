@@ -1,5 +1,6 @@
 #include "trucks.h"
 #include "host.h"
+#include "game/hold.h"
 #include "poles.h"
 #include <algorithm>
 #include <cmath>
@@ -52,7 +53,8 @@ static void Read(Truck& t) {
     if (g.crane) { r.hoist = J(t, "hoist"); r.swing = J(t, "auger_swing"); r.feed = J(t, "auger_feed"); r.claws = J(t, "claw_l"); r.hangs = 90 - Nod(t.m, "mast"); }
     r.nod = Nod(t.m, g.upper ? "basket" : "head");
     r.speed = machine::Speed(t.m);
-    r.over = false; r.away = 0;
+    r.over = r.rests = false; r.away = 0;
+    if (double p[3]; g.crane && World(t.m, host::At(t.figures, "hook"), p)) { const double y = game::Ground(site, p[0], p[2]); r.rests = std::isfinite(y) && p[1] < y + .12; }
     if (machine::Body(t.m, "chassis", &c)) {
         const auto of = [&](const double p[3], int k) {            // a point as the truck sees it
             const double d[3] = { p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2] };
@@ -63,7 +65,7 @@ static void Read(Truck& t) {
         if (g.crane && World(t.m, host::At(t.figures, "auger_tip"), p)) { const double x = of(p, 0), z = of(p, 2); r.over = std::fabs(x) < 1.9 && z > -6.6 && z < 5.6; }
         if (World(t.m, host::At(t.figures, "bucket_floor"), p)) r.away = std::hypot(of(p, 0), of(p, 2) - (g.limit > 0 ? -4.2 : g.crane ? -.55 : -.7));
         r.off = std::acos(std::clamp((double)c.up[1], -1., 1.)) * 180 / base::PI;
-        for (int i = 0; i < 4; i++) { r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
+        for (int i = 0; i < 4; i++) { const double q[3] = { i & 1 ? -LEG_X : LEG_X, .5, LEG_Z[i >> 1] }; double w[3]; machine::Place(c, q, w); r.corner[i] = w[1]; r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }
 }
 static boom::Wish Cab(const Truck& t) {                            // what whoever sits in it asks
@@ -102,11 +104,13 @@ static void Digs(Truck& t, bool fills) {
     double tip[3];
     if (!t.rig->crane || !Tip(t, tip)) return;
     const bool in_own = t.dug && auger::Same(t.hole, tip[0], tip[2]);
-    const double level = in_own ? t.hole.level : game::Ground(site, tip[0], tip[2]);
-    t.read.digging = t.boom.Hangs() && std::isfinite(level) && tip[1] < level - .08;
-    if (t.boom.Spins() && std::isfinite(level) && tip[1] < level + AHEAD && ticks % 3 == 0) {
+    const double top = in_own ? t.top : game::Ground(site, tip[0], tip[2]);      // of the ground there, before it was dug
+    t.read.digging = t.boom.Hangs() && std::isfinite(top) && tip[1] < top - .08;
+    if (t.boom.Spins() && std::isfinite(top) && tip[1] < top + AHEAD && ticks % 3 == 0) {
         if (!in_own) {
-            t.hole = {}; t.hole.x = tip[0]; t.hole.z = tip[2]; t.hole.level = auger::Level(land, tip[0], tip[2]);
+            const double carries = t.hole.carries;
+            const int stuff = t.hole.stuff;
+            t.hole = {}; t.hole.carries = carries; t.hole.stuff = stuff; t.top = top; t.hole.x = tip[0]; t.hole.z = tip[2]; t.hole.level = auger::Level(land, tip[0], tip[2]);
             t.dug = std::isfinite(t.hole.level); t.told = 0;
             if (!t.dug) return;
         }
@@ -114,13 +118,24 @@ static void Digs(Truck& t, bool fills) {
         if (b.hard >= 0 || b.bottom) {
             if ((t.stopped += .05) > 1.5) { SayNear(t.at, b.bottom ? "It gets no deeper here" : "The auger meets something hard. Try a little beside it"); t.stopped = -4; }
         } else if (b.m3 > 0) t.stopped = 0;
-        const double deep = t.hole.level - tip[1];
+        const double deep = t.top - tip[1];
         if (deep >= t.told + .5) { t.told = std::floor(deep * 2) / 2; SayNear(t.at, Says("%.1f m deep", t.told)); }
     }
     if (t.hole.carries > 0 && ticks % 6 == 0) auger::Throw(land, t.hole, std::max(.02, t.hole.carries * .1));
     if (!fills || ticks % 6) return;
-    if (!t.dug) { if (ticks % 90 == 0) SayNear(t.at, "It has dug no hole here"); return; }
     if (t.read.digging) { if (ticks % 90 == 0) SayNear(t.at, "Bring the auger out of the hole first"); return; }
+    // round the pole that stands in a hole near the end of the boom, whoever dug that. Else into its own
+    double head[3];
+    const poles::Pole* p = World(t.m, host::At(t.figures, "line_sheave"), head) ? poles::Near(head[0], head[2], 4.5) : nullptr;
+    if (p && p->look.in && !p->state.firm) {
+        auger::Hole h;
+        h.x = p->at[0]; h.z = p->at[2]; h.level = auger::Level(land, h.x, h.z);
+        auger::Shaft s;
+        for (int k = 0; k < 3; k++) { s.foot[k] = p->at[k]; s.up[k] = p->up[k]; }
+        if (std::isfinite(h.level) && auger::Back(land, h, BACK / 10, &s) < 1e-6 && ticks % 90 == 0) SayNear(t.at, "There is no dirt left round the hole. Bring some more");
+        return;
+    }
+    if (!t.dug) { if (ticks % 90 == 0) SayNear(t.at, "There is no hole to fill in at the end of the boom"); return; }
     if (auger::Back(land, t.hole, BACK / 10) < 1e-6 && ticks % 90 == 0) SayNear(t.at, "There is nothing left to push back in");
 }
 static void Hits(Truck& t) {                                       // it ran into a pole
@@ -129,8 +144,32 @@ static void Hits(Truck& t) {                                       // it ran int
     if (lost < 1.5) return;
     if (const poles::Pole* p = poles::Near(t.at[0], t.at[2], 8)) poles::Knock(p->at, lost * 2);
 }
+// The game sets whoever gets out down under a truck that stands high on its legs, and there they are stuck. They get out at the door
+static void GetsOut(Truck& t) {
+    const bool in = machine::Driven(site) == t.m, out = foot && (t.sat || t.fresh);
+    if (foot || in) t.fresh = false;
+    t.sat = in || (t.sat && !foot);
+    machine::Part c;
+    if (!out || !machine::Body(t.m, "chassis", &c)) return;
+    const double d[3] = { me[0] - c.at[0], me[1] - c.at[1], me[2] - c.at[2] };
+    const auto along = [&](const float a[3]) { return d[0] * a[0] + d[1] * a[1] + d[2] * a[2]; };
+    if (std::fabs(along(c.left)) > 1.7 || along(c.forward) > 5.4 || along(c.forward) < -7.2 || along(c.up) > 1.6) return;
+    for (const double side : { 2.15, -2.15 }) {
+        const double door[3] = { side, 0, 2.2 };
+        double p[3];
+        machine::Place(c, door, p);
+        const double y = game::Ground(site, p[0], p[2]);
+        if (!std::isfinite(y) || std::fabs(y - (me[1] - .95)) > 1.2) continue;
+        const double by[3] = { p[0] - me[0], y + 1 - me[1], p[2] - me[2] }, still[3] = {};
+        game::MovePlayer(site, me, by, still);
+        return;
+    }
+}
 void Tick() {
+    static bool tracing = false;
     if (ticks % 15 == 0) Find();
+    if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
+    if (tracing && foot && ticks % 60 == 0) { static char s[4000]; game::NearBodies(site, me, 1.6, s, sizeof s); ml->Log(MOD, "me %.2f %.2f %.2f near %s", me[0], me[1], me[2], s); }
     for (Truck& t : all) {
         Read(t);
         double v = 0;
@@ -139,7 +178,13 @@ void Tick() {
         t.ask = t.boom.Step(*t.rig, t.read, Cab(t), 1 / 60.);
         if (!t.ask.says.empty()) SayNear(t.at, t.ask.says);
         Moves(t);
+        if (tracing && t.rig->crane && machine::Occupied(t.m) && ticks % 30 == 0) {
+            double p[3] = {};
+            Tip(t, p);
+            ml->Log(MOD, "tip %.2f %.2f %.2f ground %.2f level %.2f hangs %.1f feed %.2f ask %.2f swing %.2f digging %d spins %d dug %d carries %.3f stopped %.2f bears %d off %.1f", p[0], p[1], p[2], game::Ground(site, p[0], p[2]), t.dug ? t.hole.level : 0., t.read.hangs, t.read.feed, t.ask.feed, t.ask.swing, t.read.digging, t.boom.Spins(), t.dug, t.hole.carries, t.stopped, t.boom.Bears(), t.read.off);
+        }
         Hits(t);
+        GetsOut(t);
     }
 }
 void Draw() {

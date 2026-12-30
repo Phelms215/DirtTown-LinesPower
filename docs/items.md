@@ -19,7 +19,7 @@ Light truck, bucket at the end of two booms.
 - Turned 115 to 180 degrees: `lower` at least 20.
 - `lower` over 30: `upper` at least `lower` - 10. `reach` only from `upper` 60 on.
 
-**Legs and tipping.** The feet touch flat ground 0.534 m down; more lifts the truck. Then their middles are 2.934 m apart sideways and 5.45 m lengthwise. The truck with its wheels is 16200 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 141 kNm hold it and 105 kNm tip it: 1.34 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
+**Legs and tipping.** The feet touch flat ground 0.502 m down; more lifts the truck. Then their middles are 2.911 m apart sideways and 5.45 m lengthwise. The truck with its wheels is 16200 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 141 kNm hold it and 105 kNm tip it: 1.34 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
 
 What may hang or stand at the end with a third to spare (`carry` below, the same sum; the list stops at 3000 kg; farthest reach 12.5 m):
 
@@ -44,10 +44,10 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 
 | joint | does |  | at | axis | range | ram speed | ram force |
 |---|---|---|---|---|---|---|---|
-| leg_fl | leg | slides | (1.28, 0.5, 0.7) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 320000 |
-| leg_fr | leg | slides | (-1.28, 0.5, 0.7) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 320000 |
-| leg_rl | leg | slides | (1.28, 0.5, -4.75) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 320000 |
-| leg_rr | leg | slides | (-1.28, 0.5, -4.75) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 320000 |
+| leg_fl | leg | slides | (1.28, 0.47, 0.7) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
+| leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
+| leg_rl | leg | slides | (1.28, 0.47, -4.75) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
+| leg_rr | leg | slides | (-1.28, 0.47, -4.75) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 320000 |
 | slew | turns the boom | turns | (0, 1.8, -0.7) | (0, 1, 0) | -175 to 175 | 16 deg/s | 180000 |
 | lower | first boom up | turns | (0, 3.15, -0.7) | (1, 0, 0) | 0 to 85 | 11 deg/s | 380000 |
 | upper | second boom up | turns | (0, 3.15, -5.4) | (-1, 0, 0) | 0 to 170 | 15 deg/s | 200000 |
@@ -59,7 +59,7 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 | throttle | Drive | W / S | axis | reverse / forward |
 | steer | Steer | A / D | axis | right / left |
 | handbrake | Brake / handbrake | Space | hold |  |
-| legs | Legs | End / Home | axis | up / down |
+| legs | Legs | Delete / Insert | axis | up / down |
 | slew | Turn boom | J / L | axis | right / left |
 | lower | Lower boom up / down | I / K | axis | down / up |
 | upper | Upper boom up / down | Up / Down | axis | down / up |
@@ -97,7 +97,7 @@ Heavy truck with one telescopic boom. At its end a bucket, the hook, the claws a
 - Let the hook down over the truck itself only so far that its point stays 0.12 m above what is there (`tops`: x to both sides, z from, z to, height): (1.7, -6.45, 1.15, 2); (0.75, -1.6, 0.25, 3.65); (0.45, -4.5, -3.8, 3.2); (1.9, 1.15, 3.3, 3.85); (1.7, 3.3, 5.4, 2.6).
 - Claws open more than 15 only with the bucket turned 140 or less.
 
-**Legs and tipping.** The feet touch flat ground 0.534 m down; more lifts the truck. Then their middles are 2.934 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 29570 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 365 kNm hold it and 193 kNm tip it: 1.90 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
+**Legs and tipping.** The feet touch flat ground 0.502 m down; more lifts the truck. Then their middles are 2.911 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 29570 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 365 kNm hold it and 193 kNm tip it: 1.90 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
 
 What may hang or stand at the end with a third to spare (`carry` below, the same sum; the list stops at 3000 kg; farthest reach 14.7 m):
 
@@ -140,10 +140,10 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 
 | joint | does |  | at | axis | range | ram speed | ram force |
 |---|---|---|---|---|---|---|---|
-| leg_fl | leg | slides | (1.28, 0.5, 0.7) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_fr | leg | slides | (-1.28, 0.5, 0.7) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rl | leg | slides | (1.28, 0.5, -4.98) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rr | leg | slides | (-1.28, 0.5, -4.98) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
+| leg_fl | leg | slides | (1.28, 0.47, 0.7) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 700000 |
 | lower | first boom up | turns | (0, 3.3, 0.2) | (1, 0, 0) | -5 to 72 | 6 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
@@ -165,11 +165,11 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | throttle | Drive | W / S | axis | reverse / forward |
 | steer | Steer | A / D | axis | right / left |
 | handbrake | Brake / handbrake | Space | hold |  |
-| legs | Legs | End / Home | axis | up / down |
+| legs | Legs | Delete / Insert | axis | up / down |
 | slew | Turn boom | J / L | axis | right / left |
 | lower | Boom up / down | I / K | axis | down / up |
 | reach | Boom longer / shorter | Right / Left | axis | shorter / longer |
-| turn | Turn bucket | N / M | axis | back / out |
+| turn | Turn bucket | , / . | axis | back / out |
 | hoist | Hook down / up | PageDown / PageUp | axis | up / down |
 | winch | Winch | Up / Down | axis | let out / pull in |
 | auger | Swing the auger out / put it away | V | press |  |
@@ -219,7 +219,7 @@ The same truck and boom without the bucket. Its winch also pulls wire.
 - Feed the auger down, and lower a pole, only with the auger's point or the pole outside the truck: x beyond 1.9 m or z behind -6.6 or before 5.6.
 - Let the hook down over the truck itself only so far that its point stays 0.12 m above what is there (`tops`: x to both sides, z from, z to, height): (1.7, -6.45, 1.15, 2); (0.75, -1.6, 0.25, 3.65); (0.45, -4.5, -3.8, 3.2); (1.9, 1.15, 3.3, 3.85); (1.7, 3.3, 5.4, 2.6).
 
-**Legs and tipping.** The feet touch flat ground 0.534 m down; more lifts the truck. Then their middles are 2.934 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 29830 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 372 kNm hold it and 174 kNm tip it: 2.14 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
+**Legs and tipping.** The feet touch flat ground 0.502 m down; more lifts the truck. Then their middles are 2.911 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 29830 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 372 kNm hold it and 174 kNm tip it: 2.14 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
 
 What may hang or stand at the end with a third to spare (`carry` below, the same sum; the list stops at 3000 kg; farthest reach 14.7 m):
 
@@ -261,10 +261,10 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 
 | joint | does |  | at | axis | range | ram speed | ram force |
 |---|---|---|---|---|---|---|---|
-| leg_fl | leg | slides | (1.28, 0.5, 0.7) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_fr | leg | slides | (-1.28, 0.5, 0.7) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rl | leg | slides | (1.28, 0.5, -4.98) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rr | leg | slides | (-1.28, 0.5, -4.98) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
+| leg_fl | leg | slides | (1.28, 0.47, 0.7) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | slew | turns the boom | turns | (0, 1.8, -0.55) | (0, 1, 0) | -175 to 175 | 9 deg/s | 700000 |
 | lower | first boom up | turns | (0, 3.3, 0.2) | (1, 0, 0) | -5 to 72 | 6 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 3.3, -4.8) | (0, 0, -1) | 0 to 4.4 m | 0.5 m/s | 120000 |
@@ -285,7 +285,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | throttle | Drive | W / S | axis | reverse / forward |
 | steer | Steer | A / D | axis | right / left |
 | handbrake | Brake / handbrake | Space | hold |  |
-| legs | Legs | End / Home | axis | up / down |
+| legs | Legs | Delete / Insert | axis | up / down |
 | slew | Turn boom | J / L | axis | right / left |
 | lower | Boom up / down | I / K | axis | down / up |
 | reach | Boom longer / shorter | Right / Left | axis | shorter / longer |
@@ -326,13 +326,13 @@ Four sections slide out of the first boom. The bucket hangs low in front of the 
 - Turned 0.5 to 180 degrees: `lower` at least 2.
 - Bucket turned out of its middle: `lower` at least 8 while the boom is within 25 degrees of straight ahead, else at least 2.
 
-**Legs and tipping.** The feet touch flat ground 0.534 m down; more lifts the truck. Then their middles are 2.934 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 28950 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 372 kNm hold it and 158 kNm tip it: 2.35 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
+**Legs and tipping.** The feet touch flat ground 0.502 m down; more lifts the truck. Then their middles are 2.911 m apart sideways and 5.68 m lengthwise. The truck with its wheels is 28950 kg. With 450 kg at 10 m from the middle of the turntable, in the worst direction and with the booms as they weigh most, 369 kNm hold it and 159 kNm tip it: 2.32 to 1. Flat ground, nothing moving; tipping lines run through the middles of the feet.
 
-What may hang or stand at the end with a third to spare (`carry` below, the same sum; the list stops at 3000 kg; farthest reach 36.7 m):
+What may hang or stand at the end with a third to spare (`carry` below, the same sum; the list stops at 3000 kg; farthest reach 36.8 m):
 
 | m out | 4 | 6 | 8 | 10 | 12 | 14 | 16 | 18 | 20 | 22 |
 |---|---|---|---|---|---|---|---|---|---|---|
-| kg | 3000 | 3000 | 3000 | 1850 | 1260 | 850 | 550 | 320 | 130 | 0 |
+| kg | 3000 | 3000 | 3000 | 1810 | 1220 | 820 | 520 | 300 | 120 | 0 |
 
 **Not everywhere.** Where it says under 250 kg, the code must stop the boom: two people in the bucket would be too much there.
 
@@ -356,10 +356,10 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 
 | joint | does |  | at | axis | range | ram speed | ram force |
 |---|---|---|---|---|---|---|---|
-| leg_fl | leg | slides | (1.28, 0.5, 0.7) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_fr | leg | slides | (-1.28, 0.5, 0.7) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rl | leg | slides | (1.28, 0.5, -4.98) | (0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
-| leg_rr | leg | slides | (-1.28, 0.5, -4.98) | (-0.35, -0.937, 0) | 0 to 0.85 m | 0.3 m/s | 380000 |
+| leg_fl | leg | slides | (1.28, 0.47, 0.7) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_fr | leg | slides | (-1.28, 0.47, 0.7) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rl | leg | slides | (1.28, 0.47, -4.98) | (0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
+| leg_rr | leg | slides | (-1.28, 0.47, -4.98) | (-0.35, -0.937, 0) | 0 to 0.88 m | 0.3 m/s | 380000 |
 | slew | turns the boom | turns | (0, 1.8, -4.2) | (0, 1, 0) | -175 to 175 | 5 deg/s | 700000 |
 | lower | first boom up | turns | (0, 4.1, -5) | (-1, 0, 0) | 0 to 80 | 4 deg/s | 1600000 |
 | reach_a | first section out | slides | (0, 4.1, 5.05) | (0, 0, 1) | 0 to 6.6 m | 0.35 m/s | 90000 |
@@ -374,23 +374,23 @@ What may hang or stand at the end with a third to spare (`carry` below, the same
 | throttle | Drive | W / S | axis | reverse / forward |
 | steer | Steer | A / D | axis | right / left |
 | handbrake | Brake / handbrake | Space | hold |  |
-| legs | Legs | End / Home | axis | up / down |
+| legs | Legs | Delete / Insert | axis | up / down |
 | slew | Turn boom | J / L | axis | right / left |
 | lower | Boom up / down | I / K | axis | down / up |
 | reach | Boom longer / shorter | Right / Left | axis | shorter / longer |
-| turn | Turn bucket | N / M | axis | back / out |
+| turn | Turn bucket | , / . | axis | back / out |
 | fine | Slow and careful, on / off | O | press |  |
 | stow | Stow everything | P | press |  |
 | hitch | Hitch / unhitch trailer | H | press |  |
 
 | point | on | at | what it is |
 |---|---|---|---|
-| bucket_floor | basket | (0, 0.756, 6.07) | middle of the bucket's floor, where one stands |
-| bucket_levers | basket | (0.36, 2, 5.63) | the levers on the rim |
-| tool_hook_1 | basket | (0.649, 1.679, 6.27) | a tool hangs here, its back to the wall |
-| tool_hook_2 | basket | (0.649, 1.679, 5.87) | a tool hangs here, its back to the wall |
-| tool_hook_3 | basket | (-0.649, 1.679, 6.27) | a tool hangs here, its back to the wall |
-| tool_hook_4 | basket | (-0.649, 1.679, 5.87) | a tool hangs here, its back to the wall |
+| bucket_floor | basket | (0, 0.756, 6.13) | middle of the bucket's floor, where one stands |
+| bucket_levers | basket | (0.36, 2, 5.69) | the levers on the rim |
+| tool_hook_1 | basket | (0.649, 1.679, 6.33) | a tool hangs here, its back to the wall |
+| tool_hook_2 | basket | (0.649, 1.679, 5.93) | a tool hangs here, its back to the wall |
+| tool_hook_3 | basket | (-0.649, 1.679, 6.33) | a tool hangs here, its back to the wall |
+| tool_hook_4 | basket | (-0.649, 1.679, 5.93) | a tool hangs here, its back to the wall |
 | bucket_post | head | (0, 1.36, 5.47) | the bucket turns about this post |
 
 Chains and hooks take hold at: front eye (0.55, 1, 5.24), front eye (-0.55, 1, 5.24), rear eye (0.55, 0.8, -6.32), rear eye (-0.55, 0.8, -6.32).
@@ -487,19 +487,19 @@ One body. It lies along z with its top ahead and the crossarm up.
 
 | point | on | at | what it is |
 |---|---|---|---|
-| butt | thing | (0, 0.165, -5.64) | middle of the lower end |
-| top | thing | (0, 0.165, 6.36) | middle of the upper end |
-| eye | thing | (0, 0.352, 2.36) | the lifting eye |
-| claws | thing | (0, 0.165, 3.06) | where the claws hold it while it hangs at its eye |
-| insulator_1 | thing | (-1.12, 0.34, 5.97) | an insulator's bolt goes in here |
-| insulator_2 | thing | (0.45, 0.34, 5.97) | an insulator's bolt goes in here |
-| insulator_3 | thing | (1.12, 0.34, 5.97) | an insulator's bolt goes in here |
-| transformer | thing | (0, 0.165, 4.26) | origin of lp_transformer_hung.mesh, on the pole's middle line |
-| transformer_bolt_1 | thing | (0, 0.31, 4.51) | upper bolt |
-| transformer_bolt_2 | thing | (0, 0.31, 4.01) | lower bolt |
-| service | thing | (0, 0.293, 3.26) | the cable to a house starts here |
+| butt | thing | (0, 0.165, -5.2) | middle of the lower end |
+| top | thing | (0, 0.165, 6.8) | middle of the upper end |
+| eye | thing | (0, 0.347, 4) | the lifting eye |
+| claws | thing | (0, 0.165, 3.3) | where the claws hold it |
+| insulator_1 | thing | (-1.12, 0.34, 6.41) | an insulator's bolt goes in here |
+| insulator_2 | thing | (0.45, 0.34, 6.41) | an insulator's bolt goes in here |
+| insulator_3 | thing | (1.12, 0.34, 6.41) | an insulator's bolt goes in here |
+| transformer | thing | (0, 0.165, 4.7) | origin of lp_transformer_hung.mesh, on the pole's middle line |
+| transformer_bolt_1 | thing | (0, 0.31, 4.95) | upper bolt |
+| transformer_bolt_2 | thing | (0, 0.31, 4.45) | lower bolt |
+| service | thing | (0, 0.293, 3.7) | the cable to a house starts here |
 
-Chains and hooks take hold at: lifting eye (0, 0.352, 2.36), middle eye (0, 0.361, 0), butt eye (0, 0.383, -5.04).
+Chains and hooks take hold at: lifting eye (0, 0.347, 4), middle eye (0, 0.363, 0), butt eye (0, 0.383, -4.6).
 
 ## `lp_pole_bundle`: 6 Wood Poles, 12 m
 

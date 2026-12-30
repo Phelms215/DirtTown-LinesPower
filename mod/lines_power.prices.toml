@@ -1,0 +1,73 @@
+# Whole dollars out of the company's money, when the Economy mod is installed. The player's own economy/prices.toml goes over it.
+[machines]                       # the company owns or hires each one
+lp_bucket_truck = 165000
+lp_bucket_crane = 315000
+lp_crane_digger = 285000
+lp_cherry_picker = 540000
+lp_pole_trailer = 18500
+lp_wire_trailer = 14500
+lp_generator_trailer = 32000
+
+[goods]                          # paid for once
+lp_pole = 460
+lp_pole_bundle = 2600
+lp_transformer = 1900
+lp_big_reel = 1650
+lp_reels = 240
+lp_insulators = 310
+lp_tools = 890
+lp_supply = 42000
+lp_generator = 24000
+lp_house = 48000
+lp_workshop = 76000
+
+[names]
+lp_bucket_truck = "Bucket truck, 14 m"
+lp_bucket_crane = "Bucket and crane truck with auger"
+lp_crane_digger = "Crane truck with auger"
+lp_cherry_picker = "Cherry picker, 38 m"
+lp_pole_trailer = "Pole trailer"
+lp_wire_trailer = "Wire trailer"
+lp_generator_trailer = "Generator on a trailer, 60 kVA"
+lp_pole = "Wood pole, 12 m"
+lp_pole_bundle = "Wood poles, 12 m, bundle of 6"
+lp_transformer = "Pole transformer, 25 kVA"
+lp_big_reel = "Power wire, 1000 m on a big reel"
+lp_reels = "Guide line, 2 reels of 500 m"
+lp_insulators = "Insulators, 2 boxes of 12"
+lp_tools = "Line tools"
+lp_supply = "Grid supply, 12 kV 500 kVA"
+lp_generator = "Generator, 60 kVA"
+lp_house = "House, 8 x 6 m"
+lp_workshop = "Workshop, 14 x 9 m"
+
+[about]
+lp_bucket_truck = "Lifts one person to the crossarms, to bolt insulators and clamp the wire."
+lp_bucket_crane = "Does it all: digs the hole, lifts the pole, hangs the transformer, pulls the wire and carries a bucket."
+lp_crane_digger = "Digs holes with its auger, sets poles with its crane and pulls wire with its winch."
+lp_cherry_picker = "A bucket for the tallest towers."
+lp_pole_trailer = "Carries a bundle of poles to where they go."
+lp_wire_trailer = "Carries a big reel of wire and lets it run off with a brake."
+lp_generator_trailer = "Power for a house or a workshop, wherever you park it."
+lp_pole = "With its crossarm on. Stand it in a hole of 1.8 m and fill it in."
+lp_pole_bundle = "Six poles strapped together, for the pole trailer."
+lp_transformer = "Hangs on a pole and makes 240 V for the houses near it."
+lp_big_reel = "For the wire trailer. Too heavy to carry."
+lp_reels = "A light line that you walk along the poles first. It pulls the heavy wire after it."
+lp_insulators = "What the wires sit on. Each pole takes three."
+lp_tools = "A drill, wire cutters, a bag of bolts and splices, and a remote control for the boom."
+lp_supply = "Where a line gets its power from."
+lp_generator = "Power without a line. It stands on the ground."
+lp_house = "A finished house with a meter on its wall. It wants power."
+lp_workshop = "A finished workshop with a meter on its wall. It wants more power than a house."
+
+[needs]
+lp_pole = "a truck with an auger and a crane"
+lp_pole_bundle = "a pole trailer, and a truck with a crane"
+lp_pole_trailer = "a truck to tow it"
+lp_wire_trailer = "a truck to tow it, and a big reel of wire"
+lp_generator_trailer = "a truck to tow it"
+lp_transformer = "a standing pole, a truck with a crane, and line tools"
+lp_big_reel = "a wire trailer, guide line, and a truck with a winch"
+lp_reels = "poles with insulators"
+lp_insulators = "line tools and a truck with a bucket"

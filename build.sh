@@ -5,7 +5,8 @@ set -e; cd "$(dirname "$0")"
 ITEMS=build/lines_power_items/official/lines_power; MODELS=build/lines_power/lines_power_models
 rm -rf build/lines_power build/lines_power_items; mkdir -p "$ITEMS" "$MODELS"
 
-# ---- the plugin's build goes here (see concrete/build.sh): lines_power.dll, mod/*.toml and the licences into build/lines_power/
+./dll.sh
+cp build-dll/lines_power.dll mod/*.toml build/lines_power/
 
 # The loader takes a folder with "official" in it for items alone and leaves its .dll out, so the items have a folder of their own
 python3 tools/models.py "$MODELS" "$ITEMS"

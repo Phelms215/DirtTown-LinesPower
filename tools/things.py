@@ -41,8 +41,8 @@ def write(out, T, p, kg, middle, inertia, boxes, eyes, bar=.8):
     D = tomllib.loads(t); assert len(D['body'][0]['shape']) <= 60; open(f'{out}/{T.item}.toml', 'w').write(t); return T
 
 # ---------------------------------------------------------------- the pole. h is up the pole from its butt, `front` is the side its crossarm is on
-PL, R0, R1, ARM, ARM_F, CG = 12.0, .165, .115, 11.55, .175, 5.64                # length, radii, the arm's height and how far in front of the middle, and where the pole balances
-EYE, BRACKET = 8.0, 9.9                                                         # the lifting eye, a third from the top; the middle of the transformer's bracket
+PL, R0, R1, ARM, ARM_F, CG = 12.0, .165, .115, 11.55, .175, 5.20                # length, radii, the arm's height and how far in front of the middle, and where the pole balances
+EYE, BRACKET = 9.2, 9.9                                                         # the lifting eye, high enough that it hangs nearly straight at its side; the middle of the transformer's bracket
 PINS = (-1.12, .45, 1.12)
 rad = lambda h: R0 + (R1 - R0) * h / PL
 def pole(p, f):
@@ -64,7 +64,7 @@ def pole_item(out):
     for i in range(n): h = PL / n * (i + .5); r = rad(h) * .93; boxes.append(((r, r, PL / n / 2), f(h, 0, 0)))
     boxes += [((1.25, .05, .06), f(ARM, 0, ARM_F))]
     eyes = [('lifting eye', 'front', f(EYE, 0, rad(EYE) + .055)), ('middle eye', 'front', f(CG, 0, rad(CG) + .055)), ('butt eye', 'rear', f(.6, 0, rad(.6) + .055))]
-    P = T.point; P('butt', f(0, 0, 0), 'middle of the lower end'); P('top', f(PL, 0, 0), 'middle of the upper end'); P('eye', eyes[0][2], 'the lifting eye'); P('claws', f(EYE + .7, 0, 0), 'where the claws hold it while it hangs at its eye')
+    P = T.point; P('butt', f(0, 0, 0), 'middle of the lower end'); P('top', f(PL, 0, 0), 'middle of the upper end'); P('eye', eyes[0][2], 'the lifting eye'); P('claws', f(EYE - .7, 0, 0), 'where the claws hold it')
     for i, x in enumerate(PINS, 1): P('insulator_%d' % i, f(ARM + .06, x, ARM_F), 'an insulator\'s bolt goes in here')
     P('transformer', f(BRACKET, 0, 0), 'origin of lp_transformer_hung.mesh, on the pole\'s middle line'); P('transformer_bolt_1', f(BRACKET + .25, 0, .145), 'upper bolt'); P('transformer_bolt_2', f(BRACKET - .25, 0, .145), 'lower bolt'); P('service', f(8.9, 0, rad(8.9)), 'the cable to a house starts here')
     T.info.update(up=[0, 0, 1], front=[0, 1, 0], length=PL, radius_butt=R0, radius_top=R1, balance=CG, eye_up=EYE, bracket_up=BRACKET, arm_up=ARM, arm_half=1.25)

@@ -16,6 +16,8 @@ struct Truck {
     boom::Read read;
     boom::Ask ask;
     auger::Hole hole;
+    bool sat = false, fresh = true;                                // the player sits in it; it was only just found
+    double top = 0;                                                // of the ground where it went in
     bool dug = false;                                              // there is a hole of its own
     double told = 0, stopped = 0;                                  // m that were told already; seconds the auger has met something hard
     double was_speed = 0;

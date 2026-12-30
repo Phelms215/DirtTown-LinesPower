@@ -8,7 +8,8 @@ from meshkit import Part, write_mesh
 from kit import *
 import heavy
 V = lambda *a: np.array(a, float)
-LX, LY, LEAN, STROKE = 1.28, .50, .35, .85                                       # a foot's place stowed, how far a leg leans out, how far it goes down
+PAD = (.36, .03, .42)                                                           # half a foot: small ones sink into plain dirt under such a truck
+LX, LY, LEAN, STROKE = 1.28, .47, .35, .88                                       # a foot's place stowed, how far a leg leans out, how far it goes down
 LDIR = (LEAN, -math.sqrt(1 - LEAN ** 2))
 UP, IN = (0, 1, 0), (1, 0, 0)
 
@@ -26,8 +27,8 @@ class Truck:
     def legs(self, places, mass, force, side_z=()):
         for n, (s, z) in places.items():
             foot = V(s * LX, LY, z); up = -V(s * LDIR[0], LDIR[1], 0); p = self.part('leg_' + n, foot, 'body')
-            p.tube(foot + (0, .06, 0), foot + up * 1.02, .075, STEEL, 14); p.cbox(foot + (0, .03, 0), (.27, .03, .24), YELLOW, .01, 1); p.cbox(foot + (0, .09, 0), (.10, .05, .10), DARK, .02, 1)
-            self.M += body('leg_' + n, mass, [box((.27, .03, .24), (s * LX, LY + .03, z)), box((.07, .38, .07), (s * (LX - .15), LY + .52, z))], foot, 'bears = true\n')
+            p.tube(foot + (0, .06, 0), foot + up * 1.02, .075, STEEL, 14); p.cbox(foot + (0, .03, 0), PAD, YELLOW, .01, 1); p.cbox(foot + (0, .09, 0), (.10, .05, .10), DARK, .02, 1)
+            self.M += body('leg_' + n, mass, [box(PAD, (s * LX, LY + .03, z)), box((.07, .38, .07), (s * (LX - .15), LY + .52, z))], foot, 'bears = true\n')
             self.joint('leg_' + n, 'slider', 'chassis', 'leg_' + n, foot, (s * LDIR[0], LDIR[1], 0), 0, STROKE, .30, force)
         self.info['leg_stroke_to_ground'] = LY / -LDIR[1]
     def finish(self, out, rear, wheels, axles, rows, big):
@@ -51,7 +52,7 @@ def save(out, item, text, wheels, extra=''):
     for r in D.get('ram', []): assert .001 <= r.get('rate', 1) <= 10 and r['pump'] == 'hand', (item, r)
     names = [r['name'] for r in D.get('joint', [])]; assert len(set(names)) == len(names), item
     used = [k.strip() for c in D.get('control', []) for k in c['key'].split(' / ')]; assert len(set(used)) == len(used), (item, used)
-    assert not set(used) & {'F', 'E', 'R', 'U', 'G', 'T', 'Tab', 'F1', 'F2', 'F3', 'F6'}, item                  # the game's own and other mods'
+    assert not set(used) & {'F', 'E', 'R', 'U', 'G', 'T', 'Tab', 'F1', 'F2', 'F3', 'F6', 'M', 'Home', 'F7'}, item                  # the game's own and other mods'
     open(f'{out}/{item}.toml', 'w').write(text)
     open(f'{out}/{item}_rig.toml', 'w').write(''.join('[[road_wheel]]\npart = "%s"\nwheel = %d\n\n' % (n, i) for i, n in enumerate(wheels)) + extra)
 
@@ -152,11 +153,11 @@ def pistons(T, foot, rod, r0, r1, a=.87, c=.92):
     T.part('lift_barrel', foot, 'turret').tube(foot, foot + (0, 0, a * d), r0, DARK, 20); T.part('lift_rod', rod, 'lower').tube(rod, rod + (0, 0, c * d), r1, STEEL, 16)
 
 def levers(T, upper=False, crane=False, turn=False):
-    T.key('legs', 'Legs', 'axis', 'End / Home', ('up', 'down')); T.key('slew', 'Turn boom', 'axis', 'J / L', ('right', 'left'))
+    T.key('legs', 'Legs', 'axis', 'Delete / Insert', ('up', 'down')); T.key('slew', 'Turn boom', 'axis', 'J / L', ('right', 'left'))
     T.key('lower', 'Lower boom up / down' if upper else 'Boom up / down', 'axis', 'I / K', ('down', 'up'))
     if upper: T.key('upper', 'Upper boom up / down', 'axis', 'Up / Down', ('down', 'up'))
     T.key('reach', 'Boom longer / shorter', 'axis', 'Right / Left', ('shorter', 'longer'))
-    if turn: T.key('turn', 'Turn bucket', 'axis', 'N / M', ('back', 'out'))
+    if turn: T.key('turn', 'Turn bucket', 'axis', ', / .', ('back', 'out'))
     if crane:
         T.key('hoist', 'Hook down / up', 'axis', 'PageDown / PageUp', ('up', 'down')); T.key('winch', 'Winch', 'axis', 'Up / Down', ('let out', 'pull in'))
         T.key('auger', 'Swing the auger out / put it away', 'press', 'V'); T.key('feed', 'Auger down / up', 'axis', 'Z / Q', ('up', 'down')); T.key('spin', 'Auger on / off', 'press', 'B')

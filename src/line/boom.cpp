@@ -5,6 +5,8 @@
 
 namespace boom {
 constexpr double HANGS = 1.4;                                      // m the auger may slide out in the air; further only down a hole
+constexpr double BITES = .4;                                       // of the feed's own speed, in the ground
+constexpr double REACHED = .76;                                    // m a leg goes out for the driver. The rest is for when a foot sinks
 constexpr double ROOM = 1;                                         // degrees over the least
 const std::vector<Rig>& Rigs() {
     static const Rows crane = { { .5, 0, 0 }, { 40, 0, 2 }, { 118, 0, -5 }, { 180, 0, 22 } },
@@ -70,8 +72,15 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
         else still_leg[i] = 0;
         bears += stands[i];
         a.legs[i] = legs * (legs > 0 ? std::clamp(1 - 14 * n.high[i], .12, 1.) : 1);
-        if (legs > 0 && n.leg[i] > .84) stands[i] = true;          // all the way out. It bears, or the ground is too low there
+        if (legs > 0 && n.leg[i] > REACHED) {                      // as far as it goes for the driver. It bears, or the ground is too low there
+            stands[i] = true;
+            a.legs[i] = 0;
+        }
     }
+    // a foot sinks into soft ground little by little: the leg goes after it with what it has left, so the truck stays as it was set up
+    if (legs != 0 || bears < LEGS || rolls) set = false;
+    else if (!set) { set = true; for (int i = 0; i < LEGS; i++) stand[i] = n.corner[i]; }
+    else for (int i = 0; i < LEGS; i++) if (const double low = stand[i] - n.corner[i]; low > .004) a.legs[i] = std::min(low * 8, .15);
     const bool steady = bears == LEGS && !rolls;
 
     // ---- what is wanted
@@ -152,7 +161,13 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
         if (f > 0) Say(a, "Lower the boom: the auger is out as far as it goes in the air");
         f = n.feed > HANGS + .1 ? -1 : std::min(f, 0.);
     } else if (f != 0 && !out) { f = 0; Say(a, "Swing the auger out first"); }
-    if (n.digging && n.feed > .3 && (s != 0 || o != 0 || l > 0)) { s = o = 0; l = std::min(l, 0.); Say(a, "The auger is in the ground: bring it up first"); }
+    if (n.digging) f *= f > 0 ? BITES : .7;                        // it eats its way down
+    if (n.digging && (s != 0 || o != 0 || (l > 0 && n.feed > .3))) {
+        s = o = 0;
+        if (n.feed > .3) l = std::min(l, 0.);
+        Say(a, n.feed > .3 ? "The auger is in the ground: bring it up first" : "The auger is in the ground: lift the boom first");
+    }
+    if (h > 0 && n.rests) { h = 0; Say(a, "The hook is on the ground"); }
     if (f > 0 && out && n.over && n.feed > .02) { f = 0; Say(a, "The auger is over the truck"); }
     if (s != 0 && n.lower < floor(n.slew + (s > 0 ? 6 : -6), sum)) { s = 0; Say(a, out && n.lower >= Least(r.bare, n.slew + (s > 0 ? 6 : -6), sum) ? "The auger would hit the truck. Lift the boom, or put it back" : "Lift the boom clear of the truck first"); }
     if (o < 0 && n.lower < floor(n.slew, sum - .3)) { o = 0; Say(a, "The auger would hit the truck. Lift the boom first"); }

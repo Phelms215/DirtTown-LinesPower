@@ -36,6 +36,22 @@ int main() {
     while ((m = auger::Back(f, h, .02)) > 1e-6 && goes++ < 2000) moved += m;
     printf("     %.2f m3 back in %d goes, now %.2f\n", moved, goes, base::High(f, f.Cell(h.x, h.z)));
     CHECK(pole::Is(pole::At(stands, g)) == pole::READY && std::fabs(f.All() - all) < 1e-3);
+    {   // round a pole: nothing under it, nothing where it is, and it still counts as filled in. Also when it leans
+        for (const double lean : { 0., .05, .12 }) {
+            Field q; q.rock_at = 400;
+            for (int i = -20; i < 20; i++) for (int k = -20; k < 20; k++) q.Of({ i, k });
+            auger::Hole k; k.level = 100;
+            for (double t = 100; t > 98; t -= .01) { auger::Cut(q, k, t, { 3 }, .05); auger::Throw(q, k, .02); }
+            while (k.carries > 1e-9 && auger::Throw(q, k, .02) > 0) {}
+            const auger::Shaft s{ { .05, 98.01, 0 }, { std::sin(lean), std::cos(lean), 0 } };
+            int left = 2000;
+            while (auger::Back(q, k, .02, &s) > 1e-6 && --left) {}
+            const pole::Ground high = [&](double x, double z) { return base::High(q, q.Cell(x, z)); };
+            const pole::Look l = pole::At({ { .05, 98.01, 0 }, { s.up[0], s.up[1], 0 }, 0 }, high);
+            CHECK(left && std::fabs(base::High(q, q.Cell(.05, 0)) - 98) < .02 && l.open < .13);
+            if (l.open >= .13) printf("open %.2f fill %.2f lean %.2f\n", l.open, l.fill, lean);
+        }
+    }
     {   // rock stops it, and it says which
         Field r; r.rock_at = 60;
         auger::Hole k; k.level = auger::Level(r, 0, 0);

@@ -53,6 +53,9 @@ void Knock(const double at[3], double lost) {
     SayNear(p->at, "That knocked the pole loose");
 }
 void Tick() {
+    static bool tracing = false;
+    if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
+    if (tracing && ticks % 60 == 0) for (const Pole& p : all) ml->Log(MOD, "pole %u butt %.2f %.2f %.2f lean %.1f firm %d in %d deep %.2f", p.id, p.at[0], p.at[1], p.at[2], std::acos(std::clamp(p.up[1], -1., 1.)) * 180 / base::PI, p.state.firm, p.look.in, p.look.deep);
     if (ticks % 15 == 0) Find();
     game::KeepHeld(site);
     const pole::Ground high = [](double x, double z) { return (double)game::Ground(site, x, z); };
