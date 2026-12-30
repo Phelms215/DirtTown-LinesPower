@@ -21,7 +21,14 @@ static int hook_line = -1;
 static std::vector<int> hard;                                      // materials no auger gets through
 
 std::vector<Truck>& All() { return all; }
-void Open() {
+static std::map<uint32_t, Dug> were;
+std::map<uint32_t, Dug> Holes() {
+    std::map<uint32_t, Dug> h = were;
+    for (const Truck& t : all) if (t.dug || t.hole.carries > 0) h[t.id] = { t.hole, t.top };
+    return h;
+}
+void Open(const std::map<uint32_t, Dug>& was) {
+    were = was;
     all.clear(); hard.clear();
     hook_line = Model("lp_hook_line.mesh");
     for (const char* name : { "bedrock", "rock", "stone", "concrete", "asphalt", "granite", "limestone" }) if (const int n = game::Material(site, name); n >= 0) hard.push_back(n);
@@ -34,6 +41,7 @@ static void Find() {
         const auto was = std::find_if(all.begin(), all.end(), [&](const Truck& t) { return t.id == g.id; });
         Truck t;
         if (was != all.end()) t = *was;
+        else if (const auto h = were.find(g.id); h != were.end()) { t.hole = h->second.hole; t.top = h->second.top; t.dug = true; were.erase(h); }
         t.m = g.m; t.id = g.id; t.rig = rig; t.figures = rig->item + 3;
         now.push_back(t);
     }

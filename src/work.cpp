@@ -54,5 +54,6 @@ void Tick() {
     if (fit::Empty(pressed)) return;
     if (const trucks::Truck* t = bucket::Aboard()) Card(t->rig->crane ? "Bucket and crane truck" : "Bucket", t->boom.Bears() ? "You work its levers from here" : "It has to stand on its legs before the boom moves", nullptr, "Climb out", bucket::Keys(*t).c_str());
     else if (bucket::Near()) Card("Bucket", "It is low enough", nullptr, "Climb in");
+    else if (bucket::Over()) Card("Bucket", "It hangs too high to climb in", nullptr, nullptr, "Let it down from the cab, or with the remote control");
 }
 }

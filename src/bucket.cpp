@@ -8,16 +8,17 @@
 using namespace host;
 namespace bucket {
 constexpr double CHEST = .95;                                      // m the player's place is over the feet
-constexpr double UP = 2.45, REMOTE = 45;                           // m one climbs up at a truck; m the remote control reaches
+constexpr double UP = 2.9, REMOTE = 45;                            // m one climbs up over the steps of a truck; m the remote control reaches
 static All rims;
-static uint32_t aboard = 0, near_ = 0, remote = 0;
+static uint32_t aboard = 0, near_ = 0, over = 0, remote = 0;      // over: its bucket hangs over the player, too high to climb in
 static unsigned remote_at = 0, moved = 0;
 
 const All& Rims() { return rims; }
-void Open(const All& was) { rims = was; aboard = near_ = remote = 0; moved = 0; }
+void Open(const All& was) { rims = was; aboard = near_ = over = remote = 0; moved = 0; }
 static trucks::Truck* Of(uint32_t id) { for (trucks::Truck& t : trucks::All()) if (id && t.id == id) return &t; return nullptr; }
 trucks::Truck* Aboard() { return Of(aboard); }
 trucks::Truck* Near() { return Of(near_); }
+trucks::Truck* Over() { return Of(over); }
 static bool Has(const trucks::Truck& t) { return host::At(t.figures, "bucket_floor").there; }
 
 bool FloorOf(const trucks::Truck& t, Floor* f) {
@@ -80,10 +81,10 @@ static int LookedAt(const trucks::Truck& t, bool with) {
     if (!FloorOf(t, &f)) return -1;
     const auto rim = rims.find(t.id);
     int best = -1;
-    double off = .75;
+    double off = aboard ? .75 : 3;                                 // from the ground one reaches up to any of them, best to the one looked at
     for (int i = 0; i < HOOKS; i++) {
         double p[3], out[3];
-        if ((rim != rims.end() && rim->second.hook[i].has) != with || !HookAt(t, i, f, p, out) || work::Far(p) > 2.1) continue;
+        if ((rim != rims.end() && rim->second.hook[i].has) != with || !HookAt(t, i, f, p, out) || work::Far(p) > (aboard ? 2.1 : 3.2)) continue;
         if (const double a = work::Off(p); a < off) { off = a; best = i; }
     }
     return best;
@@ -108,7 +109,8 @@ bool Takes(bool pressed, bool other) {
     Card(goods::Title(h.t).c_str(), "It hangs on the bucket", full ? "Take an insulator out" : "Take it", full ? "Take the bag" : aboard ? nullptr : "Climb into the bucket");
     if (full && pressed) { if (goods::TakeUp({ goods::INSULATOR, 0 })) { h.t.n--; work::Changed(); } }
     else if (full ? other : pressed) { if (goods::TakeUp(h.t)) { h = {}; work::Changed(); } }
-    return full || pressed;                                        // R climbs in when it does nothing here
+    else if (other) Climb();
+    return true;
 }
 
 // ---- its levers
@@ -151,15 +153,17 @@ void Remote(HandHeld*) {
 }
 
 void Tick() {
-    aboard = near_ = 0;
+    aboard = near_ = over = 0;
     if (!foot) return;
     double best = 2.7;
     for (const trucks::Truck& t : trucks::All()) {
         Floor f;
         if (!FloorOf(t, &f)) continue;
-        if (Inside(f)) { aboard = t.id; near_ = 0; return; }
+        if (Inside(f)) { aboard = t.id; near_ = over = 0; return; }
         const double feet = me[1] - CHEST, d = std::hypot(f.at[0] - me[0], f.at[2] - me[2]);
-        if (d < best && f.at[1] - feet < UP && f.at[1] - feet > -1) { best = d; near_ = t.id; }
+        const double up = f.at[1] - feet;
+        if (d < best && up < UP && up > -1) { best = d; near_ = t.id; }
+        if (d < 2 && up >= UP && up < 6) over = t.id;
     }
 }
 void Draw() {

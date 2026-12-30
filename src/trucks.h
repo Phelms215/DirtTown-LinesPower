@@ -1,5 +1,6 @@
 // The trucks with a boom: who moves it, the hole its auger digs, its winch and its hook
 #pragma once
+#include <map>
 #include "line/auger.h"
 #include "line/boom.h"
 #include <cstdint>
@@ -22,7 +23,9 @@ struct Truck {
     double told = 0, stopped = 0;                                  // m that were told already; seconds the auger has met something hard
     double was_speed = 0;
 };
-void Open();
+struct Dug { auger::Hole hole; double top = 0; };                 // the hole a truck drilled last
+void Open(const std::map<uint32_t, Dug>& was);                     // by the truck's number
+std::map<uint32_t, Dug> Holes();
 void Tick();
 void Draw();
 std::vector<Truck>& All();

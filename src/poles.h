@@ -14,7 +14,7 @@ struct Pole {
     pole::Look look;
     double was[2][3] = {};                                         // where its ends were a tick ago
 };
-void Open();
+void Open(const std::vector<uint32_t>& half);                      // half: the numbers of those in a hole that was not filled in yet, but gripped them
 void Close();
 void Tick();
 bool Grip(Pole& p);                                                // dirt is about to go in round it: it is kept as it stands. False: it does not stand right

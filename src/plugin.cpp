@@ -2,6 +2,7 @@
 #include "bucket.h"
 #include "fit.h"
 #include "host.h"
+#include "keep.h"
 #include "poles.h"
 #include "tags.h"
 #include "trucks.h"
@@ -12,19 +13,14 @@ using namespace host;
 constexpr unsigned SETTLED = 75;                                   // ticks after which everything on a map lies where it lies
 static bool on = false, joined = false;
 
-static void OpenMap(uintptr_t s) {
+static void OpenMap(uintptr_t s, const std::string& map, const std::string& save) {
     site = s; ticks = 0;
     const float cell = game::CellSize(site);
     land.cell = cell > 0 ? cell : .25f;
-    tags::Open({});
-    poles::Open();
-    trucks::Open();
-    goods::Open();
-    bucket::Open({});
-    fit::Open({});
-    work::Open();
+    keep::Open(map, save);
 }
 static void CloseMap() {
+    keep::Close();
     if (site) poles::Close();
     site = 0;
 }
@@ -37,11 +33,13 @@ static void Tick(uintptr_t s) {
         joined = true;
         if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; return; }
         goods::Join();
+        keep::Join();
     }
     if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
         static bool said = false;
         if (!said) ml->Log(MOD, "it does nothing in multiplayer");
         said = true; site = 0; was = 0;
+        keep::Close();
         return;
     }
     if (std::string f, save, title; s != was || n++ % 30 == 0) {
@@ -49,7 +47,7 @@ static void Tick(uintptr_t s) {
         if (s != was || f != file) {
             CloseMap();
             was = s; file = f;
-            if (!f.empty()) OpenMap(s);
+            if (!f.empty()) OpenMap(s, f, save);
         }
     }
     if (!site) return;
@@ -62,6 +60,7 @@ static void Tick(uintptr_t s) {
     trucks::Tick();
     goods::Tick();
     work::Tick();
+    keep::Tick(s);
 }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;

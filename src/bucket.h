@@ -19,6 +19,7 @@ const All& Rims();
 struct Floor { double at[3], half[2]; machine::Part body; };       // half: of its inside, to the left and ahead
 bool FloorOf(const trucks::Truck& t, Floor* f);
 trucks::Truck* Aboard();                                           // the truck in whose bucket the player stands, or null
+trucks::Truck* Over();                                             // its bucket hangs over the player, too high to climb in
 trucks::Truck* Near();                                             // one whose bucket they could climb into
 void Climb();                                                      // in, or out again
 bool Hangs(goods::Thing t, bool pressed);                          // what is in the hands, on a hook one looks at. True: it has shown its card

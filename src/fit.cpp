@@ -7,7 +7,7 @@
 
 using namespace host;
 namespace fit {
-constexpr double ARM = 1.55, LIFT = .055;                          // m one reaches; m a loose insulator stands out of its hole
+constexpr double ARM = 1.8,  LIFT = .055;                          // m one reaches; m a loose insulator stands out of its hole
 static All all;
 static int insulator = -1;
 void Open(const All& was) { all = was; insulator = Model("lp_insulator.mesh"); }

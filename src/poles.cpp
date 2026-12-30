@@ -18,7 +18,8 @@ Pole* Near(double x, double z, double within) {
     for (Pole& p : all) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) { within = d; best = &p; }
     return best;
 }
-void Open() { all.clear(); game::ForgetHeld(); }
+static std::vector<uint32_t> half;
+void Open(const std::vector<uint32_t>& was) { all.clear(); half = was; game::ForgetHeld(); }
 void Close() { all.clear(); game::ForgetHeld(); }
 
 static void Find() {
@@ -79,6 +80,7 @@ void Tick() {
         if (!Read(p, &l)) continue;
         if (p.state.firm ? (ticks + i) % 30 == 0 : (ticks + i) % 6 == 0 || !p.state.seen) p.look = pole::At(l, high);      // a firm one does not run away
         const bool first = !p.state.seen;
+        if (const auto h = std::find(half.begin(), half.end(), p.id); h != half.end()) { half.erase(h); Grip(p); }
         switch (p.state.Tick(l, p.look)) {
             case pole::SAME: break;
             case pole::GRIPPED: Keep(p); break;
