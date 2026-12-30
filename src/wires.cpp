@@ -1,4 +1,5 @@
 #include "wires.h"
+#include "api.h"
 #include "bucket.h"
 #include "fit.h"
 #include "goods.h"
@@ -123,6 +124,11 @@ void ToHands(Sort s, const V& at) {
 
 // ---- the three wires
 bool Pins(uint32_t id, V out[3], V* middle) {
+    if (const guests::Thing* g = api::Guests().Of(id); g && g->kind == guests::LINE) {      // also one whose mod has not come back yet: its line stays up
+        for (int i = 0; i < 3; i++) out[i] = g->End(i);
+        if (middle) *middle = { (out[0].x + out[1].x + out[2].x) / 3, (out[0].y + out[1].y + out[2].y) / 3, (out[0].z + out[1].z + out[2].z) / 3 };
+        return true;
+    }
     const tags::Thing* t = tags::Of(id);
     if (!t) return false;
     const bool pole = t->item == "lp_pole";
@@ -141,12 +147,18 @@ bool Pins(uint32_t id, V out[3], V* middle) {
 }
 bool Ready(uint32_t id) {
     if (const poles::Pole* p = poles::Of(id)) return p->state.firm && fit::Ready(id);
+    if (const guests::Thing* g = api::Guests().Of(id)) return g->here && g->kind == guests::LINE;
     const tags::Thing* t = tags::Of(id);
     return t && t->item == "lp_supply";
 }
+static bool Flipped(const V p[3], const V q[3]) { return (p[2].x - p[0].x) * (q[2].x - q[0].x) + (p[2].z - p[0].z) * (q[2].z - q[0].z) < 0; }
 bool Flipped(uint32_t a, uint32_t b) {
     V p[3], q[3];
-    return Pins(a, p) && Pins(b, q) && (p[2].x - p[0].x) * (q[2].x - q[0].x) + (p[2].z - p[0].z) * (q[2].z - q[0].z) < 0;
+    return Pins(a, p) && Pins(b, q) && Flipped(p, q);
+}
+std::vector<V> Wire(const Span& s, const V a[3], const V b[3], int j) {
+    const V &from = a[j], &to = b[Flipped(a, b) ? 2 - j : j];
+    return Hang(from, to, s.metres + rope::Far(from, to) - rope::Far(a[1], b[1]), std::clamp((int)(s.metres / 2.5), 3, 26));
 }
 void Open(std::vector<Span> was) {
     all = std::move(was); next = 1; mine = 0; changes++;
@@ -227,8 +239,7 @@ void Draw() {
             if (!Pins(s.end[0], a) || !Pins(s.end[1], b)) continue;
             const double far_ = std::min(rope::Flat(a[1], Of(me)), rope::Flat(b[1], Of(me)));
             if (far_ > 600) continue;
-            const bool flip = (a[2].x - a[0].x) * (b[2].x - b[0].x) + (a[2].z - a[0].z) * (b[2].z - b[0].z) < 0;
-            for (int j = 0; j < 3; j++) Strand(WIRE, Hang(a[j], b[flip ? 2 - j : j], s.metres + rope::Far(a[j], b[flip ? 2 - j : j]) - rope::Far(a[1], b[1]), std::clamp((int)(s.metres / 2.5), 3, 26)));
+            for (int j = 0; j < 3; j++) Strand(WIRE, Wire(s, a, b, j));
             continue;
         }
         const std::vector<V>& v = s.shape;
@@ -259,6 +270,7 @@ static uint32_t PoleHere(V* at) {                                  // whose wire
     V p[3], m;
     for (const poles::Pole& k : poles::All()) if (std::hypot(k.at[0] - me[0], k.at[2] - me[2]) < 6 && Pins(k.id, p, &m)) for (const V& q : { p[0], p[1], p[2], m }) if (const double f = work::Far(&q.x); f < d) { d = f; best = k.id; *at = m; }
     for (const tags::Thing& t : tags::All()) if (t.item == "lp_supply" && Pins(t.id, p, &m)) if (const double f = work::Far(&m.x); f < d + 1) { d = f; best = t.id; *at = m; }
+    for (const guests::Thing& g : api::Guests().All()) if (g.here && g.kind == guests::LINE && Pins(g.id, p, &m)) if (const double f = work::Far(&m.x); f < d + 1) { d = f; best = g.id; *at = m; }
     return best;
 }
 bool Held(HandHeld* h) {

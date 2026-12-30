@@ -45,7 +45,11 @@ A mod of its own, one for lines and power together. It needs Hand Tools (drill, 
 - A live wire that lies on the ground is dangerous, and says so: sparks, the breaker trips, one gets hurt near it.
 
 ## For other mods
-`sdk/power.h`: buildings that take power, sources, asking whether something is live and how much it draws, poles and what hangs on them. Fiber for the Data mod hangs on the same poles through it.
+`sdk/power.h`, told in `docs/sdk.md`, with an example in `sdk/example`: buildings that take power, sources on a cable or on the line, asking what is live and how much flows, clamps on poles, and news. Fiber for the Data mod hangs on the same poles through it.
+- What others brought is in `src/net/guests`, with numbers from 0x10000000 on, so that a cable or a wire can end there as at a thing of our own. `src/api.cpp` only hands it on.
+- A save keeps all of it. After loading it waits, cables and wires and all, until its mod adds it again. Without that mod the cable stays, and can be taken off by hand.
+- The top of every pole, from 1 m under where the service cable starts, is ours, even when nothing hangs there yet. Others get what is below, and our own work never asks them.
+- Nobody is called in the middle of our work. `src/net/news` compares poles and wires with how they were, and `api::Tick` tells it last of all.
 
 ## Economy and Planner
 - Prices, shop department "Line work" and the existing jobs as data files. Counts: `poles`, `line_m`, `transformers`, `powered`, `kw`. `Lays("power.")` puts down a contract's poles and wires. `Hauls` sends poles, reels and what is on a truck along.

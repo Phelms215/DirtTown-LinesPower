@@ -1,0 +1,26 @@
+name = "Lines & Power example"
+version = "0.1.0"
+author = "Phelms215"
+description = "Shows modders how to work with Lines & Power: a pump house that takes power and says whether it has it. Players do not need it."
+loader = "4.0"
+events = ["tick"]
+
+[[setting]]
+name = "pump house"
+default = "Ctrl+J"
+help = "Puts the pump house where you stand, or moves it there. It is not drawn: look for its card at the height of your eyes."
+
+[[setting]]
+name = "pump"
+default = "Ctrl+K"
+help = "The pump runs, or stands still."
+
+[[setting]]
+name = "clamp"
+default = "Ctrl+L"
+help = "Hangs a clamp on the nearest pole, 7 m up from its foot, or moves it there."
+
+[[setting]]
+name = "clear"
+default = "none"
+help = "Takes the pump house and the clamp away."

@@ -51,6 +51,7 @@ public:
     bool Unlock(const std::string& name, const std::string& who);
     double Level(const std::string& bus) const;                    // the worst phase, as a part of its proper voltage
     double Volts(const std::string& bus, char phase) const { const size_t n = (size_t)Node(bus, phase); return n < volts.size() ? volts[n] : 0; }
+    bool HasBus(const std::string& bus) const { return bus_at.count(bus) != 0; }
     bool Live(const std::string& bus) const;
     std::vector<News> Step(double dt, double hour);
     struct Panel { double kv = 0, kw = 0; std::string state; };

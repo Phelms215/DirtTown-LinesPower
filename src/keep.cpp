@@ -1,4 +1,5 @@
 #include "keep.h"
+#include "api.h"
 #include "base/store.h"
 #include "bucket.h"
 #include "cables.h"
@@ -89,6 +90,7 @@ static uint32_t Id(const Table& t, const char* key = "id") { const double n = t.
 static Data Now() {
     Data d;
     for (const tags::Saved& t : tags::Keep()) d.Add("thing").Set("id", (double)t.id).Set("item", t.item).Set("at", Three(t.at));
+    api::Save(&d);
     for (const poles::Pole& p : poles::All()) if (p.state.grip && !p.state.firm) d.Add("half_filled").Set("id", (double)p.id);
     for (const poles::Pole& p : poles::All()) if (p.state.firm) d.Add("stands").Set("id", (double)p.id).Set("at", Three(p.at)).Set("up", Three(p.up)).Set("front", Three(p.front));
     for (const auto& [id, on] : fit::Ons()) d.Add("pins").Set("pole", (double)id).Set("pin", Array{ on.pin[0], on.pin[1], on.pin[2] });
@@ -106,7 +108,7 @@ static Data Now() {
     }
     for (const pots::Pot& p : pots::All()) d.Add("transformer").Set("id", (double)p.id).Set("pole", (double)p.pole).Set("bolts", Array{ p.bolt[0], p.bolt[1] }).Set("joined", p.joined).Set("wire", p.wire);
     for (const cables::Cable& c : cables::All()) d.Add("cable").Set("id", (double)c.id).Set("ends", Array{ (double)c.end[0].id, c.end[0].plug, (double)c.end[1].id, c.end[1].plug }).Set("metres", c.metres).Set("lies", c.line.Save());
-    for (const auto& [id, s] : mains::Keep()) if (tags::Of(id)) d.Add("switch").Set("id", (double)id).Set("on", s.on).Set("blown", s.blown).Set("burnt", s.burnt).Set("heat", std::round(s.heat * 100) / 100);
+    for (const auto& [id, s] : mains::Keep()) if (tags::Of(id) || api::Kept(id)) d.Add("switch").Set("id", (double)id).Set("on", s.on).Set("blown", s.blown).Set("burnt", s.burnt).Set("heat", std::round(s.heat * 100) / 100);
     for (const std::string& s : pulls::Keep()) d.Add("pull").Set("text", s);
     for (const jobs::Place& n : jobs::Places()) d.Add("place").Set("at", n.line ? Array{ n.x, n.z, n.x2, n.z2 } : Array{ n.x, n.z });
     for (const jobs::Laying& l : jobs::Keep()) d.Add("laying").Set("contract", l.contract).Set("type", l.type).Set("id", l.id).Set("ends", Array{ l.ends[0], l.ends[1] }).Set("at", Three(l.at)).Set("yaw", l.yaw)
@@ -126,6 +128,7 @@ static void Take(const Data& d) {
     }
     for (const Table* t : d.All("transformer")) for (tags::Saved& k : things) if (k.id == Id(*t)) k.within = 15;
     tags::Open(things);
+    api::Open(d);                                                  // before the cables and wires that are tied to what other mods brought
     std::vector<uint32_t> half;
     for (const Table* t : d.All("half_filled")) if (Id(*t)) half.push_back(Id(*t));
     poles::Open(half, std::move(stood));

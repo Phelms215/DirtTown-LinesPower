@@ -3,7 +3,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <set>
-#include <stdexcept>
 
 namespace grid {
 // Names in the net: a letter for what it is and its number. Places: p a pole, s a source's inside, o its outside, h a transformer's 12 kV
@@ -14,7 +13,16 @@ static const char PHASE[] = "ABC";
 template <class T> static const T* Find(const std::vector<T>& v, uint32_t id) { for (const T& t : v) if (t.id == id) return &t; return nullptr; }
 
 const net::Part* Grid::Part(char kind, uint32_t id) const { const std::string n = N(kind, id); return net && net->Has(n) ? &net->P(n) : nullptr; }
-const Switch& Grid::Of(uint32_t id) { return switches[id]; }
+const Switch& Grid::Of(uint32_t id) const { static const Switch none; const auto i = switches.find(id); return i == switches.end() ? none : i->second; }
+
+static void Rate(net::Part& breaker, const User& u) { breaker.rated = u.amps > 0 ? u.amps : std::max(100., u.kw / HOUSE_KV * 1.3); }
+static void Rate(net::Part& source, net::Part& breaker, const Source& s, bool on) {
+    // the grid behind a supply does not give way: its breaker does. A generator has its own
+    source.kva = std::max(s.kva, .1);                              // of nothing at all it would be overloaded without anything on it
+    source.rated = s.line ? source.kva / 3 / (KV / std::sqrt(3.)) : source.kva / HOUSE_KV;
+    source.on = s.kva > 0 && (s.line || on);
+    breaker.rated = s.line ? SUPPLY_AMPS * source.kva / SUPPLY_KVA : source.kva / HOUSE_KV;
+}
 
 void Grid::Set(const Map& m) {
     std::map<std::string, std::pair<double, double>> warm;         // heat and what a breaker has taken so far go over into the new net
@@ -32,16 +40,16 @@ void Grid::Set(const Map& m) {
         g.AddBus(N(s.line ? 'p' : 'l', s.id), kv, phases);
         net::Part& t = g.Source(N('G', s.id), N('s', s.id), s.kva);
         const Switch& w = switches[s.id];
-        t.on = s.line || w.on;
-        // the grid behind a supply does not give way: its breaker does. A generator has its own
         if (s.line) places.insert(s.id);
-        g.Switch(N('B', s.id), N('s', s.id), N(s.line ? 'p' : 'l', s.id), net::Sort::breaker, s.line ? SUPPLY_AMPS : s.kva / HOUSE_KV).shut = w.on;
+        net::Part& b = g.Switch(N('B', s.id), N('s', s.id), N(s.line ? 'p' : 'l', s.id), net::Sort::breaker, 1);
+        b.shut = w.on;
+        Rate(t, b, s, w.on);
     }
     for (const Wire& w : m.wires) {
         if (!places.count(w.a)) continue;
-        if (w.up) { if (places.count(w.b)) g.Line(N('W', w.id), N('p', w.a), N('p', w.b), w.metres / 1000, .35, 400); continue; }
+        if (w.up) { if (places.count(w.b)) g.Line(N('W', w.id), N('p', w.a), N('p', w.b), w.metres / 1000, .35, LINE_AMPS); continue; }
         g.AddBus(N('e', w.id), KV);
-        g.Line(N('W', w.id), N('p', w.a), N('e', w.id), w.metres / 1000, .35, 400);
+        g.Line(N('W', w.id), N('p', w.a), N('e', w.id), w.metres / 1000, .35, LINE_AMPS);
         for (int i = 0; i < 3; i++) g.Drop(N('W', w.id), PHASE[i], w.soil.empty() ? "dirt" : w.soil, w.wet);
     }
     for (const Pot& p : m.pots) {
@@ -60,11 +68,13 @@ void Grid::Set(const Map& m) {
         g.AddBus(N('i', u.id), HOUSE_KV, "S");
         const auto was = switches.find(u.id);
         if (was == switches.end()) switches[u.id].on = true;       // a building comes with its main breaker on
-        g.Switch(N('M', u.id), N('c', u.id), N('i', u.id), net::Sort::main, u.amps).shut = switches[u.id].on;
+        net::Part& b = g.Switch(N('M', u.id), N('c', u.id), N('i', u.id), net::Sort::main, 1);
+        b.shut = switches[u.id].on;
+        Rate(b, u);
         g.Load(N('U', u.id), N('i', u.id), u.kw, u.curve);
     }
     for (const Cable& c : m.cables) if ((Find(m.pots, c.from) || Find(m.sources, c.from)) && Find(m.users, c.to))
-        g.Line(N('C', c.id), N('l', c.from), N('c', c.to), c.metres / 1000, .2, 250, "S");
+        g.Line(N('C', c.id), N('l', c.from), N('c', c.to), c.metres / 1000, .2, CABLE_AMPS, "S");
     for (const auto& p : g.Parts()) {
         if (const auto w = warm.find(p->name); w != warm.end() && p->kind != net::Part::transformer) { p->heat = w->second.first; p->held = w->second.second; }
         if (const auto s = states.find(p->name); s != states.end()) p->state = s->second;
@@ -93,28 +103,36 @@ std::vector<News> Grid::Step(double dt, double hour) {
     for (const Pot& p : map.pots) if (const net::Part* t = Part('T', p.id)) switches[p.id].heat = t->heat;
     return out;
 }
+void Grid::Wants(uint32_t id, double kw) {
+    for (User& u : map.users) if (u.id == id && u.kw != kw) { u.kw = kw; net->P(N('U', id)).kw = kw; Rate(net->P(N('M', id)), u); }
+}
+void Grid::Gives(uint32_t id, double kva) {
+    for (Source& s : map.sources) if (s.id == id && s.kva != kva) { s.kva = kva; Rate(net->P(N('G', id)), net->P(N('B', id)), s, switches[id].on); }
+}
 const char* Grid::Flip(uint32_t id) {
     if (!net) return "";
     Switch& w = switches[id];
     if (w.blown) return "Its fuse is blown";
     w.on = !w.on;
     for (const char k : { 'B', 'F', 'M' }) if (net->Has(N(k, id))) net->P(N(k, id)).shut = w.on;
-    if (const Source* s = Find(map.sources, id); s && !s->line) net->P(N('G', id)).on = w.on;
+    if (const Source* s = Find(map.sources, id); s && !s->line) net->P(N('G', id)).on = w.on && s->kva > 0;
     return nullptr;
 }
 void Grid::Renew(uint32_t id) {
     switches[id].blown = switches[id].on = false;
     if (net && net->Has(N('F', id))) { net->Renew(N('F', id)); net->P(N('F', id)).shut = false; }
 }
-bool Grid::LiveBus(const std::string& n) const {
-    if (!net) return false;
-    try { return net->Live(n); } catch (const std::out_of_range&) { return false; }
-}
+bool Grid::LiveBus(const std::string& n) const { return net && net->HasBus(n) && net->Live(n); }
 bool Grid::Live(uint32_t id) const { return LiveBus(N('p', id)) || LiveBus(N('l', id)) || LiveBus(N('c', id)); }
 double Grid::Volts(uint32_t id) const {
     for (const char k : { 'c', 'l' }) if (LiveBus(N(k, id))) return net->Level(N(k, id)) * HOUSE_KV * 1000;
     return 0;
 }
+double Grid::LineVolts(uint32_t id) const { return LiveBus(N('p', id)) ? net->Level(N('p', id)) * KV * 1000 : 0; }
+bool Grid::Runs(uint32_t id) const { const net::Part* u = Part('U', id); return u && u->state != "dark"; }
+double Grid::Amps(char k, uint32_t id) const { const net::Part* p = Part(k, id); return p ? *std::max_element(p->amps.begin(), p->amps.end()) : 0; }
+double Grid::WireAmps(uint32_t id) const { return Amps('W', id); }
+double Grid::CableAmps(uint32_t id) const { return Amps('C', id); }
 double Grid::Kw(uint32_t id) const {
     if (const net::Part* u = Part('U', id)) return u->takes;
     const net::Part* b = Part('B', id);
@@ -131,7 +149,7 @@ std::string Grid::Why(uint32_t id) {
     for (const Cable& k : map.cables) if (k.to == id) c = &k;
     if (!c) return "It has no cable yet";
     if (LiveBus(N('c', id))) return Of(id).on ? "" : "Its main breaker is off";
-    if (const Source* s = Find(map.sources, c->from); s && !s->line) return "The generator does not run";
+    if (const Source* s = Find(map.sources, c->from); s && !s->line) return s->title + " does not run";
     const Pot* p = Find(map.pots, c->from);
     if (!p) return "Its cable leads nowhere";
     const Switch& w = Of(p->id);
