@@ -85,7 +85,7 @@ In the cab, the game's own panel at the right shows them:
 | Boom up, down | `I`, `K` |
 | Boom longer, shorter; upper boom of the bucket truck | arrows |
 | Hook down, up | `PageDown`, `PageUp` |
-| Auger out or away; down, up; on or off | `V`; `Z`, `Q`; `;` |
+| Auger out or away; down, up; on or off | `'`; `Z`, `Q`; `;` |
 | Push the dirt back in | `Y` |
 | Claws | `X` |
 | Open the hook | `N` |

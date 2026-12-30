@@ -172,7 +172,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | turn | Turn bucket | , / . | axis | back / out |
 | hoist | Hook down / up | PageDown / PageUp | axis | up / down |
 | winch | Winch | Up / Down | axis | let out / pull in |
-| auger | Swing the auger out / put it away | V | press |  |
+| auger | Swing the auger out / put it away | ' | press |  |
 | feed | Auger down / up | Z / Q | axis | up / down |
 | spin | Auger on / off | ; | press |  |
 | fill | Push the dirt back in | Y | hold |  |
@@ -292,7 +292,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | reach | Boom longer / shorter | Right / Left | axis | shorter / longer |
 | hoist | Hook down / up | PageDown / PageUp | axis | up / down |
 | winch | Winch | Up / Down | axis | let out / pull in |
-| auger | Swing the auger out / put it away | V | press |  |
+| auger | Swing the auger out / put it away | ' | press |  |
 | feed | Auger down / up | Z / Q | axis | up / down |
 | spin | Auger on / off | ; | press |  |
 | fill | Push the dirt back in | Y | hold |  |
