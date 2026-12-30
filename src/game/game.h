@@ -62,5 +62,6 @@ bool Name(uintptr_t machine, char* out, int n);
 bool Where(uintptr_t machine, double xyz[3]);
 bool Yaw(uintptr_t site, size_t i, float* yaw);
 bool Footprint(uintptr_t site, size_t i, float out[4]);            // what it covers, in its own frame: across from, to, along from, to
+bool Make(uintptr_t site, const char* item, const double at[3], double yaw, uintptr_t* machine);      // a new one, the player's, there
 bool SendBack(uintptr_t site, size_t i);                           // to the station, at no cost
 }

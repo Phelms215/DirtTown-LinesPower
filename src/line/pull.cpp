@@ -40,16 +40,20 @@ const char* Job::Grab(bool heavy, int metre, const V& hand) {
     return (heavy ? wire : guide).Grab(metre, hand) ? nullptr : "It is too tight to lift here";
 }
 Grip Job::Hold(bool heavy, const V& goal) {
-    rope::Line& l = heavy ? wire : guide;
+    const Grip g = Follow(heavy ? wire : guide, goal, &good);
+    if (g == SLIPPED) LetGo();
+    return g;
+}
+Grip Follow(rope::Line& l, const V& goal, V* good) {
     rope::Hold* h = l.Of(rope::HAND, 0);
     if (!h) return SLIPPED;
     const V was = h->at;
     const double d = rope::Far(goal, was), k = d > .3 ? .3 / d : 1;      // it comes along, it does not jump
     h->at = { was.x + (goal.x - was.x) * k, was.y + (goal.y - was.y) * k, was.z + (goal.z - was.z) * k };
-    if (l.Settle()) { good = goal; return HOLDS; }
+    if (l.Settle()) { *good = goal; return HOLDS; }
     l.Of(rope::HAND, 0)->at = was;
-    if (rope::Flat(goal, good) <= 1.5 && std::fabs(goal.y - good.y) <= 2) return TIGHT;
-    LetGo();
+    if (rope::Flat(goal, *good) <= 1.5 && std::fabs(goal.y - good->y) <= 2) return TIGHT;
+    l.Release();
     return SLIPPED;
 }
 const char* Job::Lay(const Pole& p) {

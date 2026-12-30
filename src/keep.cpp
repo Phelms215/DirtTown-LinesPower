@@ -4,8 +4,11 @@
 #include "fit.h"
 #include "host.h"
 #include "poles.h"
+#include "pulls.h"
+#include "reels.h"
 #include "tags.h"
 #include "trucks.h"
+#include "wires.h"
 #include "work.h"
 #include <condition_variable>
 #include <deque>
@@ -82,9 +85,16 @@ static Data Now() {
     for (const poles::Pole& p : poles::All()) if (p.state.grip && !p.state.firm) d.Add("half_filled").Set("id", (double)p.id);
     for (const auto& [id, on] : fit::Ons()) d.Add("pins").Set("pole", (double)id).Set("pin", Array{ on.pin[0], on.pin[1], on.pin[2] });
     for (const auto& [id, rim] : bucket::Rims()) for (int i = 0; i < bucket::HOOKS; i++) if (const bucket::Hook& h = rim.hook[i]; h.has)
-        d.Add("hook").Set("truck", (double)id).Set("hook", i).Set("kind", (int)h.t.kind).Set("n", h.t.n);
+        d.Add("hook").Set("truck", (double)id).Set("hook", i).Set("tool", goods::Id(h.t));
     for (const auto& [id, h] : trucks::Holes()) d.Add("hole").Set("truck", (double)id).Set("at", Array{ h.hole.x, h.hole.z }).Set("level", h.hole.level).Set("top", h.top)
         .Set("carries", h.hole.carries).Set("stuff", h.hole.stuff);
+    for (const auto& [id, m] : reels::Metres()) d.Add("trailer").Set("id", (double)id).Set("metres", m);
+    for (const wires::Span& s : wires::All()) {
+        Table& t = d.Add("wire").Set("id", (double)s.id).Set("ends", Array{ (double)s.end[0], (double)s.end[1] }).Set("tied", Array{ s.tied[0], s.tied[1] }).Set("metres", s.metres);
+        if (s.burnt) t.Set("burnt", true);
+        if (!s.Up()) { rope::Line l = s.loose; l.Release(); t.Set("first", s.first).Set("lies", l.Save()); }
+    }
+    for (const std::string& s : pulls::Keep()) d.Add("pull").Set("text", s);
     return d;
 }
 static void Take(const Data& d) {
@@ -99,8 +109,9 @@ static void Take(const Data& d) {
         for (int i = 0; i < 3; i++) pins[Id(*t, "pole")].pin[i] = p[i] == 1 ? fit::LOOSE : p[i] == 2 ? fit::TIGHT : fit::EMPTY;
     bucket::All rims;
     for (const Table* t : d.All("hook")) {
-        const double i = t->Number("hook", -1), k = t->Number("kind", -1), n = t->Number("n");
-        if (Id(*t, "truck") && i >= 0 && i < bucket::HOOKS && k >= 0 && k < (int)goods::KINDS && n >= 0 && n <= goods::FULL) rims[Id(*t, "truck")].hook[(int)i] = { true, { (goods::Kind)(int)k, (int)n } };
+        const double i = t->Number("hook", -1);
+        goods::Thing g;
+        if (Id(*t, "truck") && i >= 0 && i < bucket::HOOKS && goods::Named(t->Text("tool"), &g)) rims[Id(*t, "truck")].hook[(int)i] = { true, g };
     }
     std::map<uint32_t, trucks::Dug> holes;
     for (const Table* t : d.All("hole")) if (const auto at = t->Numbers("at"); at.size() == 2 && Id(*t, "truck")) {
@@ -110,6 +121,26 @@ static void Take(const Data& d) {
         holes[Id(*t, "truck")] = h;
     }
     trucks::Open(holes);
+    reels::All metres;
+    for (const Table* t : d.All("trailer")) if (const double m = t->Number("metres", -1); Id(*t) && m >= 0) metres[Id(*t)] = m;
+    reels::Open(metres);
+    std::vector<wires::Span> spans;
+    for (const Table* t : d.All("wire")) {
+        wires::Span s;
+        const auto ends = t->Numbers("ends");
+        const base::Value* tied = t->Find("tied");
+        const Array* on = tied ? std::get_if<Array>(&tied->v) : nullptr;
+        s.id = Id(*t); s.metres = t->Number("metres"); s.burnt = t->Flag("burnt");
+        if (!s.id || ends.size() != 2 || !(ends[0] >= 1) || !(ends[1] >= 1) || !on || on->size() != 2 || !(s.metres > 0) || s.metres > 2000) continue;
+        for (int e = 0; e < 2; e++) { s.end[e] = (uint32_t)ends[(size_t)e]; const bool* b = std::get_if<bool>(&(*on)[(size_t)e].v); s.tied[e] = b && *b; }
+        s.first = t->Number("first") == 1;
+        if (!s.Up() && !s.loose.Load(t->Text("lies"))) continue;
+        spans.push_back(std::move(s));
+    }
+    wires::Open(std::move(spans));
+    std::vector<std::string> pulling;
+    for (const Table* t : d.All("pull")) pulling.push_back(t->Text("text"));
+    pulls::Open(pulling);
     goods::Open();
     bucket::Open(rims);
     fit::Open(pins);

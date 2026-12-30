@@ -56,4 +56,18 @@ bool SendBack(uintptr_t site, size_t i) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
     return Machine(site, i) != m;
 }
+bool Make(uintptr_t site, const char* item, const double at[3], double yaw, uintptr_t* machine) {
+    if (!B || !std::isfinite(at[0] + at[1] + at[2] + yaw)) return false;
+    const Text t = Str(item);
+    __try {
+        const int i = Fn<int (*)(uintptr_t, const Text*)>(B->make)(site, &t);
+        *machine = i >= 0 ? Machine(site, (size_t)i) : 0;
+        if (!*machine) return false;
+        // it must be the player's, or the game will neither send it back nor list it
+        Fn<void (*)(uintptr_t, uint64_t, int)>(B->give)(site, (uint64_t)i, At<int>(site + B->player));
+        alignas(32) const double p[4] = { at[0], at[1], at[2], at[2] };
+        Fn<void (*)(uintptr_t, uint64_t, const double*, float, void*)>(B->place_at)(site, (uint64_t)i, p, (float)yaw, nullptr);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { ml->Log(mod, "making %s failed", item); return false; }
+}
 }

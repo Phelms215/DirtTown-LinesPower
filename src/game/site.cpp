@@ -33,7 +33,7 @@ bool Init(const MLApi* api, const char* name, void (*on_draw)(uintptr_t)) {
         { "load model", b->load_model }, { "alloc", b->alloc }, { "release", b->release }, { "free", b->free_sized },
         { "frame", b->frame_fn }, { "ground", b->ground }, { "ground cell", b->cell }, { "set ground cell", b->set_cell },
         { "rock make", b->rock_make }, { "rock remove", b->rock_remove }, { "rock drop", b->rock_drop }, { "body place", b->body_at },
-        { "lift choice", b->lift_choose }, { "lift", b->lift }, { "prompt", b->prompt_fn }, { "stuck", b->stuck_fn }, { "footprint", b->foot }, { "send back", b->send_back }, { "placing", b->place_at } };
+        { "lift choice", b->lift_choose }, { "lift", b->lift }, { "prompt", b->prompt_fn }, { "stuck", b->stuck_fn }, { "footprint", b->foot }, { "send back", b->send_back }, { "placing", b->place_at }, { "making", b->make }, { "giving", b->give } };
     for (const auto& a : all) if (!Matches(ml->game, a.r)) return Off("off: the game's %s routine is not what was expected", a.what);
 
     if (!ml->HookCall(mod, b->frame.site, b->frame.target, (void*)&Frame, (void**)&orig_frame))

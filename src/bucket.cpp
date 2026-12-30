@@ -81,7 +81,7 @@ static int LookedAt(const trucks::Truck& t, bool with) {
     if (!FloorOf(t, &f)) return -1;
     const auto rim = rims.find(t.id);
     int best = -1;
-    double off = aboard ? .75 : 3;                                 // from the ground one reaches up to any of them, best to the one looked at
+    double off = aboard ? .75 : 1.5;                                 // from the ground one reaches up to any of them, best to the one looked at
     for (int i = 0; i < HOOKS; i++) {
         double p[3], out[3];
         if ((rim != rims.end() && rim->second.hook[i].has) != with || !HookAt(t, i, f, p, out) || work::Far(p) > (aboard ? 2.1 : 3.2)) continue;
@@ -92,6 +92,17 @@ static int LookedAt(const trucks::Truck& t, bool with) {
 static const trucks::Truck* Beside() { const trucks::Truck* t = Aboard(); return t ? t : Near(); }
 bool Hangs(goods::Thing g, bool pressed) {
     const trucks::Truck* t = Beside();
+    if (t && g.kind == goods::BOX) if (const int i = LookedAt(*t, true); i >= 0) {      // a box is emptied into the bag that hangs there
+        goods::Thing& bag = rims[t->id].hook[i].t;
+        const int n = bag.kind == goods::BAG ? std::min(goods::FULL - bag.n, g.n) : 0;
+        if (n <= 0) return false;
+        Card(goods::Title(g).c_str(), bag.n ? Says("The bag on the bucket has %d", bag.n) : "An empty bag hangs on the bucket", "Fill the bag from it", aboard ? nullptr : "Climb into the bucket");
+        if (!pressed) return true;
+        bag.n += n;
+        if (g.n > n) goods::Swap({ goods::BOX, g.n - n }); else goods::UseUp();
+        work::Changed();
+        return true;
+    }
     if (!t || (g.kind != goods::DRILL && g.kind != goods::CUTTERS && g.kind != goods::REMOTE && g.kind != goods::BAG)) return false;
     const int i = LookedAt(*t, false);
     if (i < 0) return false;
@@ -105,10 +116,10 @@ bool Takes(bool pressed, bool other) {
     const int i = LookedAt(*t, true);
     if (i < 0) return false;
     Hook& h = rims[t->id].hook[i];
-    const bool full = h.t.kind == goods::BAG && h.t.n > 0;
-    Card(goods::Title(h.t).c_str(), "It hangs on the bucket", full ? "Take an insulator out" : "Take it", full ? "Take the bag" : aboard ? nullptr : "Climb into the bucket");
+    const bool full = aboard && h.t.kind == goods::BAG && h.t.n > 0;      // from the ground one takes the whole bag, and R always climbs in
+    Card(goods::Title(h.t).c_str(), "It hangs on the bucket", full ? "Take an insulator out" : "Take it", aboard ? "Climb out" : "Climb into the bucket");      // R is only ever that
     if (full && pressed) { if (goods::TakeUp({ goods::INSULATOR, 0 })) { h.t.n--; work::Changed(); } }
-    else if (full ? other : pressed) { if (goods::TakeUp(h.t)) { h = {}; work::Changed(); } }
+    else if (pressed) { if (goods::TakeUp(h.t)) { h = {}; work::Changed(); } }
     else if (other) Climb();
     return true;
 }
@@ -122,7 +133,7 @@ std::string Keys(const trucks::Truck& t) {
     std::string s = two("boom left", "boom right", " turn, ") + two("boom up", "boom down", " boom, ") + two("boom longer", "boom shorter", " length, ");
     s += two(OUTWARD, BACKWARD, t.rig->upper ? " second boom, " : t.rig->turn ? " bucket, " : "");
     if (!t.rig->upper && !t.rig->turn) s = s.substr(0, s.size() - two(OUTWARD, BACKWARD, "").size());
-    if (t.rig->crane) s += two("hook up", "hook down", " hook, ") + Key("open the hook") + " opens it, ";
+    if (t.rig->crane) s += two("hook up", "hook down", t.line ? " winch, " : " hook, ") + Key("open the hook") + " opens it, ";
     return s + Key("stow everything") + " stows";
 }
 boom::Wish Levers(const trucks::Truck& t) {
@@ -135,7 +146,7 @@ boom::Wish Levers(const trucks::Truck& t) {
     if (t.rig->turn) w.turn = axis(OUTWARD, BACKWARD);
     if (by_hand) w.legs = axis("legs down", "legs up");
     w.fine = ml->KeyPressed(MOD, "slow and careful") != 0; w.stow = ml->KeyPressed(MOD, "stow everything") != 0;
-    if (t.rig->crane) w.hoist = axis("hook down", "hook up");
+    if (t.rig->crane) (t.line ? w.winch : w.hoist) = t.line ? axis("hook up", "hook down") : axis("hook down", "hook up");      // with a line on it these keys are the winch's
     return w;
 }
 void Remote(HandHeld*) {

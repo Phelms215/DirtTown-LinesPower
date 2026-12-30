@@ -16,6 +16,7 @@ void Open(const All& was);
 void Tick();
 void Draw();
 const All& Rims();
+constexpr double RIM = 1.10;                                       // m over the floor a line runs over the rim
 struct Floor { double at[3], half[2]; machine::Part body; };       // half: of its inside, to the left and ahead
 bool FloorOf(const trucks::Truck& t, Floor* f);
 trucks::Truck* Aboard();                                           // the truck in whose bucket the player stands, or null

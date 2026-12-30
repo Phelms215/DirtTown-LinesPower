@@ -152,7 +152,7 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     if (touched || stowing) {
         if (rolls) { s = l = u = o = t = h = f = 0; Say(a, "Stop the truck first"); }
         else if (!steady && !stowing) { s = l = u = o = t = h = f = 0; Say(a, "Set the legs down first"); }
-        else if (n.off > 7 && !stowing) { Say(a, "The truck is not level: bring the boom in"); o = std::min(o, 0.); l = std::max(l, 0.); }
+        else if (n.off > 7 && !stowing) { Say(a, "The truck is not level. Stow the boom and set it on its legs again"); o = std::min(o, 0.); l = std::max(l, 0.); }
     }
     if (homing) {
         if (n.feed > .05) f = -1;

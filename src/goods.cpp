@@ -23,6 +23,9 @@ static HandHalf Half(const Thing& t) {
     case INSULATOR: return { .0813f, .0813f, .2613f };
     case GUIDE: return { .2703f, .2703f, .1893f };
     case CABLE: return { .2703f, .2703f, .1943f };
+    case GUIDE_OUT: return { .2703f, .2703f, .1853f };
+    case CABLE_OUT: return { .2703f, .2703f, .1983f };
+    case CABLE_END: return { .1713f, .0913f, .1719f };
     case GUIDE_END: return { .1713f, .0713f, .1719f };
     case WIRE_END: return { .2013f, .0913f, .2027f };
     case BAG: return { .0953f, .1413f, .1313f + .0021f * (float)t.n };
@@ -30,7 +33,7 @@ static HandHalf Half(const Thing& t) {
     }
 }
 static float Kg(const Thing& t) {
-    static const float KG[] = { 2.2f, 3, 2.5f, 1.6f, 24, 38, 3, 22 };
+    static const float KG[] = { 2.2f, 3, 2.5f, 1.6f, 24, 38, 3, 22, 20, 30, 6 };
     return t.kind < BAG ? KG[t.kind] : (t.kind == BAG ? 5.f : 4.f) + 1.6f * (float)t.n;
 }
 // Where the model's own origin is in that box, and which way the model lies in it
@@ -46,12 +49,12 @@ static Lie Lies(Kind k) {
     default: return { { 0, 0, 0 }, false };
     }
 }
-static std::string Id(const Thing& t) {
-    static const char* const IDS[] = { "drill", "cutters", "remote", "insulator", "guide_reel", "cable_reel", "guide_end", "wire_end" };
+std::string Id(const Thing& t) {
+    static const char* const IDS[] = { "drill", "cutters", "remote", "insulator", "guide_reel", "cable_reel", "guide_end", "wire_end", "guide_out", "cable_out", "cable_end" };
     return "power." + (t.kind < BAG ? std::string(IDS[t.kind]) : (t.kind == BAG ? "bag_" : "box_") + std::to_string(t.n));
 }
 const char* Title(Kind k) {
-    static const char* const T[] = { "Drill", "Wire cutters", "Remote control", "Insulator", "Guide line", "Service cable", "Guide line", "Power wire", "Bag", "Box of insulators" };
+    static const char* const T[] = { "Drill", "Wire cutters", "Remote control", "Insulator", "Guide line", "Service cable", "Guide line", "Power wire", "Guide line", "Service cable", "Service cable", "Bag", "Box of insulators" };
     return T[k];
 }
 std::string Title(const Thing& t) { return t.kind == BAG ? t.n ? Says("Bag, %d insulators in it", t.n) : "Bag, empty" : t.kind == BOX ? Says("Box, %d insulators in it", t.n) : Title(t.kind); }
@@ -63,7 +66,7 @@ static HandGrip Grip(Kind k) {                                     // the left h
     case CUTTERS: return { { 0, 0, 0, 1 }, { { .088f, -.03f, -.20f, 0 }, { -.088f, -.03f, -.20f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     case REMOTE: return { { 0, 0, 0, 1 }, { { .168f, -.08f, 0, 0 }, { -.168f, -.08f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     case INSULATOR: return { { -Q, 0, 0, Q }, { { .05f, 0, -.05f, 0 }, { -.05f, 0, -.05f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
-    case GUIDE: case CABLE: return { { 0, Q, 0, Q }, { { 0, 0, .25f, 0 }, { 0, 0, -.25f, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    case GUIDE: case CABLE: case GUIDE_OUT: case CABLE_OUT: return { { 0, Q, 0, Q }, { { 0, 0, .25f, 0 }, { 0, 0, -.25f, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
     case BAG: return { { 0, Q, 0, Q }, { { 0, .129f, .05f, 0 }, { 0, .129f, -.05f, 0 } }, { { 1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     case BOX: return { { 0, 0, 0, 1 }, { { .27f, .03f, 0, 0 }, { -.27f, .03f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     default: return { { 0, 0, 0, 1 }, { { .12f, 0, 0, 0 }, { -.12f, 0, 0, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
@@ -71,7 +74,7 @@ static HandGrip Grip(Kind k) {                                     // the left h
 }
 
 // ---- drawn
-static int models[KINDS], bit = -1, guide_line = -1, wire = -1;
+static int models[KINDS], bit = -1, guide_line = -1, wire = -1, cable = -1;
 static float out[3];
 static double bit_turn = 0;
 void Shift(const float by[3], double turn) { memcpy(out, by, sizeof out); bit_turn = turn; }
@@ -89,6 +92,7 @@ static void Coil(const Pose& p, int model, double r, double thick) {      // som
 }
 void Draw(const Thing& t, const Pose& p) {
     if (t.kind == GUIDE_END) { Coil(p, guide_line, .15, .011); return; }
+    if (t.kind == CABLE_END) { Coil(p, cable, .15, .015); return; }
     if (t.kind == WIRE_END) { Coil(p, wire, .18, .02); return; }
     game::Draw(site, models[t.kind], p);
     if (t.kind == DRILL) {
@@ -131,7 +135,7 @@ static void LetGo(uintptr_t) { now_held = -1; work::LetGo(); }
 template <int... I> static void Tell(std::integer_sequence<int, I...>) {
     static void (*const held[])(HandHeld*) = { HeldOne<I>... };
     static void (*const draw[])(uintptr_t, const HandPose*, int) = { DrawOne<I>... };
-    static const char* const WORDS[] = { "tool", "tool", "tool", "insulator", "reel", "reel", "line", "wire", "bag ", "box " };
+    static const char* const WORDS[] = { "tool", "tool", "tool", "insulator", "reel", "reel", "line", "wire", "reel", "reel", "wire", "bag ", "box " };
     for (int i = 0; i < ALL; i++) {
         const Thing g = Of(i);
         const std::string id = Id(g);
@@ -150,6 +154,7 @@ static struct { bool on = false; Thing t; int tries = 0; } swap;
 bool TakeUp(const Thing& t) { return hands->TakeUp(site, Id(t).c_str()) != 0; }
 void UseUp() { if (const int c = game::Carried(site); c >= 0) game::RemoveRock(site, (size_t)c); now_held = -1; }
 void Swap(const Thing& t) { UseUp(); swap = { true, t, 0 }; if (TakeUp(t)) swap.on = false; }
+bool Swapping() { return swap.on; }
 
 bool Go(const double feet[3]) {
     Thing t;
@@ -177,6 +182,21 @@ bool Put(const Thing& t, const double at[3], double yaw_) {
 static int KindOf(size_t rock) {
     for (int i = 0; i < ALL; i++) { const HandHalf h = Half(Of(i)); if (game::IsPiece(site, rock, { h.x, h.y, h.z })) return i; }
     return -1;
+}
+std::vector<Lying> All(Kind k) {
+    std::vector<Lying> v;
+    for (size_t i = game::Rocks(site); i-- > 0;) {
+        Pose p;
+        if ((int)i == carried) continue;
+        if (const int n = KindOf(i); n < 0 || Of(n).kind != k || !game::RockAt(site, i, &p)) continue;
+        v.push_back({ i, { p.at[0], p.at[1], p.at[2] }, (float)std::atan2(p.z[0], p.z[2]) });
+    }
+    return v;
+}
+void Take(size_t rock) { game::RemoveRock(site, rock); }
+bool Named(const std::string& id, Thing* t) {
+    for (int i = 0; i < ALL; i++) if (Id(Of(i)) == id) { *t = Of(i); return true; }
+    return false;
 }
 bool Nearest(const Thing* sorts, int n, double within, size_t* rock, Thing* out_, double at[3]) {
     bool found = false;
@@ -231,9 +251,9 @@ static void Unpack() {
 }
 void Open() {
     now_held = -1; swap = {}; waiting.clear(); bit_turn = 0;
-    static const char* const FILES[] = { "lp_drill", "lp_cutters", "lp_remote", "lp_insulator", "lp_guide_reel", "lp_reel", nullptr, nullptr, "lp_bag", "lp_insulator_box" };
+    static const char* const FILES[] = { "lp_drill", "lp_cutters", "lp_remote", "lp_insulator", "lp_guide_reel", "lp_reel", nullptr, nullptr, "lp_guide_reel", "lp_reel", nullptr, "lp_bag", "lp_insulator_box" };
     for (int k = 0; k < KINDS; k++) models[k] = FILES[k] ? Model((std::string(FILES[k]) + ".mesh").c_str()) : -1;
-    bit = Model("lp_drill_bit.mesh"); guide_line = Model("lp_guide_line.mesh"); wire = Model("lp_wire.mesh");
+    bit = Model("lp_drill_bit.mesh"); guide_line = Model("lp_guide_line.mesh"); wire = Model("lp_wire.mesh"); cable = Model("lp_cable.mesh");
 }
 void Tick() {
     if (swap.on && (TakeUp(swap.t) || ++swap.tries > 40)) {

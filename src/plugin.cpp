@@ -4,9 +4,13 @@
 #include "host.h"
 #include "keep.h"
 #include "poles.h"
+#include "pulls.h"
+#include "reels.h"
 #include "tags.h"
 #include "trucks.h"
+#include "wires.h"
 #include "work.h"
+#include "company.h"
 #include <windows.h>
 
 using namespace host;
@@ -34,6 +38,7 @@ static void Tick(uintptr_t s) {
         if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; return; }
         goods::Join();
         keep::Join();
+        company::Join();
     }
     if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
         static bool said = false;
@@ -58,6 +63,9 @@ static void Tick(uintptr_t s) {
     if (ticks < SETTLED) return;
     bucket::Tick();
     trucks::Tick();
+    reels::Tick();
+    pulls::Tick();
+    wires::Tick();
     goods::Tick();
     work::Tick();
     keep::Tick(s);
@@ -67,6 +75,9 @@ static void Draw(uintptr_t s) {
     trucks::Draw();
     bucket::Draw();
     fit::Draw();
+    reels::Draw();
+    pulls::Draw();
+    wires::Draw();
 }
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {

@@ -38,6 +38,7 @@ struct GameBuild {
     // machines
     int pos_slot;                                                 // a machine's position, in its table of methods
     Routine foot, send_back;
+    Routine make, give;                                           // a new machine out of an item, and whose it is
     Routine place_at;                                             // sets a machine down anywhere, all of it. The figure on foot is one too
 };
 
@@ -75,6 +76,7 @@ inline const GameBuild kBuilds[] = {
       30,
       { 0xD4E440, "4157415641554154555756534881ec58" },
       { 0x10BF3A0, "5756534883ec404989ca4189d34c89c3" },
+      { 0x10B36F0, "415641554154555756534881ec100100" }, { 0x109EEE0, "4157415641554154555756534881ecb8" },
       { 0xFA56B0, "4157415641554154555756534881ec68" } },
 };
 

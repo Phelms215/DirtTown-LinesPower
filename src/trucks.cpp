@@ -198,7 +198,9 @@ void Tick() {
         const bool fills = t.rig->crane && (machine::Occupied(t.m) ? machine::Lever(t.m, "fill", &v) && v > .5 : bucket::Works(t) && bucket::Lever("push the dirt back in"));
         Digs(t, fills);
         Unhooks(t);
-        t.ask = t.boom.Step(*t.rig, t.read, Cab(t), 1 / 60.);
+        boom::Wish w = Cab(t);
+        t.draw = t.line ? w.winch * (t.boom.Slow() ? .45 : 1) : 0;
+        t.ask = t.boom.Step(*t.rig, t.read, w, 1 / 60.);
         if (!t.ask.says.empty()) SayNear(t.at, t.ask.says);
         Moves(t);
         if (tracing && t.rig->crane && machine::Occupied(t.m) && ticks % 30 == 0) {

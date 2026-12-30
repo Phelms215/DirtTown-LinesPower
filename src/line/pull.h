@@ -34,6 +34,9 @@ enum Stage { LAY, DRAW, SAG };
 enum Grip { HOLDS, TIGHT, SLIPPED };
 struct Strung { uint32_t a, b; double metres, sag; };              // one span that is up
 
+// A line follows the hand that holds it. good: the last place it could be held at
+Grip Follow(rope::Line& l, const V& hand, V* good);
+
 struct Job {
     uint32_t id = 0;
     Stage stage = LAY;

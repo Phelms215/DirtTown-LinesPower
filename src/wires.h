@@ -1,0 +1,52 @@
+// The wire that is up, three strands from pole to pole. It can be cut, it can come down, and it can be tied on again. And how any line
+// is held and drawn
+#pragma once
+#include "host.h"
+#include "line/pull.h"
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace wires {
+using rope::V;
+enum Sort { GUIDE, WIRE, CABLE };
+inline constexpr double THICK[] = { .011, .016, .015 };
+
+// ---- lines, whatever they are
+V Of(const double p[3]);
+double High(double x, double z);                                   // the ground, 0 off the map
+V Hands(const rope::Line& l);                                      // where the player holds it: before the chest, or over the rim of the bucket they stand in
+void Strand(Sort s, const std::vector<V>& line);                   // drawn, round every bucket it would run through
+void ToHands(Sort s, const V& at);                                 // from there into the player's hands
+std::vector<V> Hang(const V& a, const V& b, double metres, int parts);      // so much line between two points; what would hang lower lies on the ground
+
+// ---- the three wires. An end is a pole's number, or that of the grid's supply
+bool Pins(uint32_t id, V out[3], V* middle = nullptr);             // where they are tied there. false: it is gone
+bool Ready(uint32_t id);                                           // they can be tied there: it stands firm, with its three insulators
+bool Flipped(uint32_t a, uint32_t b);                              // its first wire goes to the third place of the other
+struct Span {
+    uint32_t id = 0, end[2] = {};
+    bool tied[2] = { true, true };
+    double metres = 0;
+    bool burnt = false;
+    // while one end is loose, or both: how it lies. Its start is the end that is tied
+    rope::Line loose;
+    int first = 0;                                                 // which end that is
+    std::vector<V> shape; bool moves = true;                       // where each metre of it is, and whether that has to be worked out again
+    bool Up() const { return tied[0] && tied[1]; }
+};
+void Open(std::vector<Span> was);
+std::vector<Span>& All();
+void Add(uint32_t a, uint32_t b, double metres);
+bool Between(uint32_t a, uint32_t b);
+void Cut(Span& s, int end);                                        // it falls down there
+unsigned Changes();                                                // goes up whenever something is tied or comes off
+
+void Tick();
+void Draw();
+bool Held(HandHeld* h);                                            // a loose end in the hands. false: it is no wire of this
+bool Holds();
+void LetGo();
+bool Cutters(HandHeld* h);
+bool Empty(bool pressed, bool held);                               // empty hands. true: it has shown its card
+}

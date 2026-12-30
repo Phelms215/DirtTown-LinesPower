@@ -7,7 +7,7 @@
 
 using namespace host;
 namespace fit {
-constexpr double ARM = 1.8,  LIFT = .055;                          // m one reaches; m a loose insulator stands out of its hole
+constexpr double ARM = 1.8, FAR_OFF = 4, LIFT = .055;                          // m one reaches; m a loose insulator stands out of its hole
 static All all;
 static int insulator = -1;
 void Open(const All& was) { all = was; insulator = Model("lp_insulator.mesh"); }
@@ -17,7 +17,10 @@ void Set(uint32_t pole, int state) { for (int& p : all[pole].pin) p = state; }
 
 static const char* const PINS[3] = { "insulator_1", "insulator_2", "insulator_3" };
 struct Spot { const poles::Pole* pole = nullptr; int pin = -1; double at[3] = {}; };
-static Spot Find(int state) {                                      // the hole one looks at, or the nearest one at hand
+static Spot Find(int state, double arm = ARM) {                    // the hole one looks at, or the nearest one at hand
+    static uint32_t on_pole = 0;                                   // it stays with the one it is at: two of them can be as near
+    static int on_pin = 0, on_state = 0;
+    static unsigned on_at = 0;
     Spot s;
     double best = 9;
     for (const poles::Pole& p : poles::All()) {
@@ -27,11 +30,14 @@ static Spot Find(int state) {                                      // the hole o
             double at[3];
             if ((on == all.end() ? EMPTY : on->second.pin[i]) != state || !World(p.m, host::At("pole", PINS[i]), at)) continue;
             const double d = work::Far(at), a = work::Off(at);
-            if (d > ARM || a > 1.5 || d + a * .6 >= best) continue;
-            best = d + a * .6;
+            const bool same = arm <= ARM && ticks - on_at < 4 && on_pole == p.id && on_pin == i && on_state == state;
+            const double score = d + a * .6 - (same ? .5 : 0);
+            if (d > arm + (same ? .15 : 0) || a > 1.5 || score >= best) continue;
+            best = score;
             s.pole = &p; s.pin = i; memcpy(s.at, at, sizeof at);
         }
     }
+    if (s.pole && arm <= ARM) { on_pole = s.pole->id; on_pin = s.pin; on_state = state; on_at = ticks; }
     return s;
 }
 static void Reach(const HandHeld* h, const double tip[3], const double to[3], double turn) {      // the thing in the hands goes there
@@ -45,10 +51,16 @@ static void Reach(const HandHeld* h, const double tip[3], const double to[3], do
     for (int k = 0; k < 3; k++) by[k] = (float)(l > .8 ? d[k] * .8 / l : d[k]);
     goods::Shift(by, turn);
 }
+static bool OutOfReach(const char* title, int state, const char* what) {      // one looks at it, but it is too far: the key must not do something else then
+    const Spot s = Find(state, FAR_OFF);
+    if (!s.pole || work::Off(s.at) > .45) return false;
+    Card(title, what, nullptr, nullptr, "Bring the bucket closer");
+    return true;
+}
 static bool Drill(HandHeld* h) {
     static double turn = 0;
     const Spot s = Find(LOOSE);
-    if (!s.pole) return false;
+    if (!s.pole) return OutOfReach("Drill", LOOSE, "The loose insulator is out of reach");
     const bool on = h->work_held != 0;
     if (on) {
         turn += .55;
@@ -67,7 +79,7 @@ static bool Drill(HandHeld* h) {
 }
 static bool Insulator(HandHeld* h) {
     const Spot s = Find(EMPTY);
-    if (!s.pole) return false;
+    if (!s.pole) return OutOfReach("Insulator", EMPTY, "The empty hole is out of reach");
     Card("Insulator", "An empty hole in the crossarm", "Set it in", nullptr, "Then tighten it with the drill");
     if (h->work_pressed) { all[s.pole->id].pin[s.pin] = LOOSE; goods::UseUp(); work::Changed(); }
     return true;
@@ -79,7 +91,7 @@ static bool Fill(const goods::Thing& t, HandHeld* h) {
     size_t rock;
     goods::Thing o;
     double at[3];
-    if (!goods::Nearest(&other, 1, 1.9, &rock, &o, at)) return false;
+    if (!goods::Nearest(&other, 1, 2.4, &rock, &o, at)) return false;
     const int have = bag ? t.n : o.n, box = bag ? o.n : t.n, n = std::min(goods::FULL - have, box);
     if (n <= 0) return false;
     Card(goods::Title(t).c_str(), bag ? Says("The box beside you has %d", box) : "The bag lies beside you", bag ? "Fill the bag" : "Fill the bag from it");
@@ -103,8 +115,8 @@ bool Held(const goods::Thing& t, HandHeld* h) {
 void Idle(const goods::Thing& t) {
     const char* s = nullptr;
     switch (t.kind) {
-    case goods::DRILL: s = "It tightens what you set on a pole"; break;
-    case goods::INSULATOR: s = "It goes in a hole of a pole's crossarm"; break;
+    case goods::DRILL: s = Find(LOOSE, FAR_OFF).pole ? "The loose insulator is out of reach. Bring the bucket closer" : "It tightens what you set on a pole"; break;
+    case goods::INSULATOR: s = Find(EMPTY, FAR_OFF).pole ? "The empty hole is out of reach. Bring the bucket closer" : "It goes in a hole of a pole's crossarm"; break;
     case goods::BAG: s = t.n ? "Hang it on a bucket and take them out up there" : "Fill it from a box of insulators"; break;
     case goods::BOX: s = "Fill the bag from it"; break;
     case goods::CUTTERS: s = "They cut wire on a pole, and the straps of a bundle"; break;
