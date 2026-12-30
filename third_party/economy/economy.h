@@ -102,7 +102,7 @@ typedef struct EconomyApi {
     int (*Note)(uint32_t tag, const char* key, char* out, int n); // your own text on it. 0: there is none
     void (*SetNote)(uint32_t tag, const char* key, const char* text);      // "" takes it away
     void (*Paid)(uintptr_t machine);                              // you made it out of something already paid for: do not charge for it
-    // Be asked when a machine leaves for another map: take what is yours off it and write down what you need to put it back. Return how
+    // Be asked when a machine leaves for another map or for the depot: take what is yours off it and write down what you need to put it back. Return how
     // long that text is, 0 for nothing. It comes back in put() on the other map, or right here when the machine could not leave
     int (*Hauls)(const char* mod, int (*take)(uintptr_t site, const EconomyTruck* truck, char* out, int room), void (*put)(uintptr_t site, const EconomyTruck* truck, const char* text));
 

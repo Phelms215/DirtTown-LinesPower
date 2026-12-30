@@ -16,6 +16,8 @@ void Open(const All& was);
 void Tick();
 void Draw();
 const All& Rims();
+Rim Strip(uint32_t truck);                                         // takes all off it
+void Hang(uint32_t truck, int hook, const goods::Thing& t);
 constexpr double RIM = 1.10;                                       // m over the floor a line runs over the rim
 struct Floor { double at[3], half[2]; machine::Part body; };       // half: of its inside, to the left and ahead
 bool FloorOf(const trucks::Truck& t, Floor* f);

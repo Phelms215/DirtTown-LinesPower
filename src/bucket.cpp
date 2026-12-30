@@ -1,5 +1,6 @@
 #include "bucket.h"
 #include "pots.h"
+#include "tags.h"
 #include "game/hold.h"
 #include "work.h"
 #include <algorithm>
@@ -15,6 +16,15 @@ static uint32_t aboard = 0, near_ = 0, over = 0, remote = 0;      // over: its b
 static unsigned remote_at = 0, moved = 0;
 
 const All& Rims() { return rims; }
+Rim Strip(uint32_t truck) {
+    const auto i = rims.find(truck);
+    if (i == rims.end()) return {};
+    const Rim r = i->second;
+    rims.erase(i);
+    work::Changed();
+    return r;
+}
+void Hang(uint32_t truck, int hook, const goods::Thing& t) { if (truck && hook >= 0 && hook < HOOKS) rims[truck].hook[hook] = { true, t }; }
 struct Rests { size_t rock; double at[3]; };
 static std::map<uint32_t, std::pair<Floor, std::vector<Rests>>> lying;      // what lies in each bucket, and where the bucket was then
 void Open(const All& was) { rims = was; lying.clear(); aboard = near_ = over = remote = 0; moved = 0; }
@@ -219,6 +229,7 @@ static void Along() {
 }
 
 void Tick() {
+    if (ticks % 60 == 0 && ticks > 300) std::erase_if(rims, [](const auto& r) { return !tags::Of(r.first); });
     Along();
     const uint32_t was = aboard;
     aboard = near_ = over = 0;
