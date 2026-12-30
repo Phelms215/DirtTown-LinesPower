@@ -174,7 +174,7 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
     if (touched || stowing) {
         if (rolls) { s = l = u = o = t = h = f = 0; Say(a, "Stop the truck first"); }
         else if (!steady && !stowing) { s = l = u = o = t = h = f = 0; Say(a, "Set the legs down first"); }
-        else if (n.off > 7 && !stowing) {                          // it tips at 14 degrees and more, and sooner the longer the boom is: whoever is up there always gets down
+        else if (n.off > (n.chained ? 7 : 9) && !stowing) {                          // it tips at 14 degrees and more, and sooner the longer the boom is: whoever is up there always gets down
             if (o > 0) { o = 0; Say(a, "The truck leans: the boom must not get longer. Stow it and set the truck on its legs again"); }
             if (l < 0 && sum > .34 * r.reach * r.reaches && (n.off > 10 || r.limit > 0)) { l = 0; Say(a, "The truck leans: make the boom short before you let it down"); }
         }

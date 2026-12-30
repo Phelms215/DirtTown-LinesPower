@@ -154,7 +154,9 @@ int main() {
         if (r.upper) { w = {}; w.upper = 1; t.Go(w, 20); }
         w = {}; w.slew = 1; t.Go(w, 5); w = {}; w.reach = 1; t.Go(w, 20);
         const double high = t.n.lower, far = t.n.reach[0];
-        t.n.off = 11; w = {}; w.reach = 1; t.said = ""; t.Go(w, 2); CHECK(t.n.reach[0] < far + .06);
+        t.n.off = 8; t.said = ""; w = {}; w.reach = .01; t.Go(w, 1); CHECK(t.said.empty());
+        if (r.crane) { t.n.chained = true; t.Go(w, 1); CHECK(t.said.rfind("The truck leans", 0) == 0); t.n.chained = false; }
+        t.n.off = 11; w = {}; w.reach = 1; t.said = ""; t.Go(w, 2); CHECK(t.n.reach[0] < far + .06); t.Go({}, 3);
         w = {}; w.lower = -1; t.Go(w, 2); CHECK(t.n.lower > high - 1 && t.said == "The truck leans: make the boom short before you let it down");
         w = {}; w.reach = -1; t.Go(w, 40); w = {}; w.lower = -1; t.Go(w, 30); CHECK(t.n.reach[0] < .1 && t.n.lower < high - 15);
         w = {}; w.stow = true; t.Go(w, 200); CHECK(t.b.Stowed(r, t.n));
