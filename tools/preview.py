@@ -1,0 +1,112 @@
+"""Draws the built models as PNG pictures, to look at them without the game.
+usage: preview.py <models folder> <items folder> <folder for the pictures> [name ...]"""
+import os, struct, sys, zlib
+from concurrent.futures import ProcessPoolExecutor
+import tomllib
+import numpy as np
+sys.dont_write_bytecode = True
+from rig import Item, even, parts, rot
+
+def load(path): P = parts(path); return np.concatenate([p[2] for p in P.values()]), np.concatenate([p[3] for p in P.values()])
+def put(mesh, at=(0, 0, 0), yaw=0, scale=(1, 1, 1), pitch=0): R = rot((0, 1, 0), yaw) @ rot((1, 0, 0), pitch); return (mesh[0] * scale) @ R.T + at, mesh[1]
+def ground(x0, x1, z0, z1, n=1.0, y=-.002):
+    T, C = [], []
+    for i, x in enumerate(np.arange(x0, x1, n)):
+        for k, z in enumerate(np.arange(z0, z1, n)):
+            a, b, c, d = (x, y, z), (x, y, z + n), (x + n, y, z + n), (x + n, y, z); T += [(a, b, c), (a, c, d)]; C += [(146, 120, 88) if (i + k) % 2 else (140, 114, 83)] * 2
+    return np.array(T, float), np.array(C, float)
+
+def draw(meshes, eye, at, w=900, h=640, f=2.1, fine=2):
+    T = np.concatenate([m[0] for m in meshes]); C = np.concatenate([m[1] for m in meshes]); W, H = w * fine, h * fine
+    eye, at = np.array(eye, float), np.array(at, float); z = at - eye; z /= np.linalg.norm(z); x = np.cross(z, (0, 1, 0)); x /= np.linalg.norm(x); y = np.cross(x, z)
+    N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); N /= np.linalg.norm(N, axis=1)[:, None] + 1e-12; keep = ((T - eye) @ z > .02).all(1) & (np.einsum('ij,ij->i', N, T[:, 0] - eye) < 0)
+    T, C, N = T[keep], C[keep], N[keep]; L = np.array([.45, .8, .4]); L /= np.linalg.norm(L); col = C * (.45 + .55 * np.clip(N @ L, 0, 1))[:, None]
+    Q = T - eye; cz = Q @ z; X = W / 2 + Q @ x / cz * f * H / 2; Y = H / 2 - Q @ y / cz * f * H / 2; img = np.full((H, W, 3), (176, 198, 214), float); zb = np.zeros((H, W))
+    for i in range(len(T)):
+        px, py, iz = X[i], Y[i], 1 / cz[i]; x0, x1, y0, y1 = max(int(px.min()), 0), min(int(px.max()) + 1, W - 1), max(int(py.min()), 0), min(int(py.max()) + 1, H - 1)
+        if x0 > x1 or y0 > y1: continue
+        d = (px[1] - px[0]) * (py[2] - py[0]) - (px[2] - px[0]) * (py[1] - py[0])
+        if abs(d) < 1e-9: continue
+        gx, gy = np.arange(x0, x1 + 1)[None] + .5, np.arange(y0, y1 + 1)[:, None] + .5
+        u = ((gx - px[0]) * (py[2] - py[0]) - (px[2] - px[0]) * (gy - py[0])) / d; v = ((px[1] - px[0]) * (gy - py[0]) - (gx - px[0]) * (py[1] - py[0])) / d
+        q = iz[0] + u * (iz[1] - iz[0]) + v * (iz[2] - iz[0]); zz = zb[y0:y1 + 1, x0:x1 + 1]; m = (u >= 0) & (v >= 0) & (u + v <= 1) & (q > zz); zz[m] = q[m]; img[y0:y1 + 1, x0:x1 + 1][m] = col[i]
+    return img.reshape(h, fine, w, fine, 3).mean((1, 3)).clip(0, 255).astype('u1')
+
+def png(path, a):
+    h, w, _ = a.shape; raw = b''.join(b'\0' + a[i].tobytes() for i in range(h)); c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    with open(path, 'wb') as f: f.write(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>2I5B', w, h, 8, 2, 0, 0, 0)) + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b''))
+def sheet(path, pictures, across=2):
+    rows = [np.concatenate(pictures[i:i + across], 1) for i in range(0, len(pictures), across)]; png(path, np.concatenate([r for r in rows if r.shape == rows[0].shape], 0))
+
+def flicker(meshes, near=.0012):
+    """Pairs of faces that look the same way, lie in one plane, overlap, and differ in colour: those shimmer in the game."""
+    T = np.concatenate([m[0] for m in meshes]); C = np.concatenate([m[1] for m in meshes]); N = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); A = np.linalg.norm(N, axis=1); ok = A > 1e-8; T, C, N = T[ok], C[ok], N[ok] / A[ok][:, None]
+    D = np.einsum('ij,ij->i', N, T[:, 0]); order = np.argsort(D); bad = []
+    for a_, i in enumerate(order):
+        for j in order[a_ + 1:]:
+            if D[j] - D[i] > near: break
+            if N[i] @ N[j] < .9999 or np.abs(C[i] - C[j]).max() < 1: continue
+            u = T[i][1] - T[i][0]; u /= np.linalg.norm(u); v = np.cross(N[i], u); a, b = [np.stack([t @ u, t @ v], 1) for t in (T[i], T[j])]; apart = False
+            for s, o in ((a, b), (b, a)):                                       # do they overlap by more than a millimetre?
+                for k in range(3):
+                    e = s[(k + 1) % 3] - s[k]; m = np.array([-e[1], e[0]]) / (np.linalg.norm(e) + 1e-12); p, q = s @ m, o @ m
+                    apart |= p.max() < q.min() + .001 or q.max() < p.min() + .001
+            if not apart: bad.append((T[i].mean(0).round(3).tolist(), C[i].tolist(), C[j].tolist()))
+    return bad
+
+if __name__ == '__main__':
+    M, S, OUT = sys.argv[1:4]; only = sys.argv[4:]; os.makedirs(OUT, exist_ok=True); F = tomllib.load(open(f'{M}/figures.toml', 'rb')); JOBS = []
+    def add(name, views, across=2, **k):                                        # views: (meshes, eye, at) or (meshes, eye, at, zoom)
+        if not only or any(name.startswith(o) for o in only): JOBS.append((name, views, across, k))
+    want = lambda n: not only or any(o.startswith(n) or n.startswith(o) for o in only)
+    def rod(a, b, r=.011, col=(30, 32, 35)):                                    # a line, as the mod's code will draw it
+        T, C = load(f'{M}/lp_hook_line.mesh'); a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); z = (b - a) / L; x = np.cross((1, 0, 0) if abs(z[0]) < .9 else (0, 1, 0), z); x /= np.linalg.norm(x); y = np.cross(z, x); return (T * (r, r, L)) @ np.stack([x, y, z]) + (a + b) / 2, np.full(C.shape, col, float)
+    def rigged(name, **q):
+        """A truck in a pose, with its hook line, standing on its legs when they are down."""
+        it, info = Item(S, 'lp_' + name), F[name]; T = it.pose(**even(it, info, q)); out = [it.mesh(T)]
+        if 'line_drum' in info: P = [it.place(T, info[k]['body'], info[k]['at']) for k in ('line_drum', 'line_roller', 'line_sheave', 'line_end', 'hook_top')]; out += [rod(P[0], P[1]), rod(P[1], P[2])] + ([rod(P[3], P[4])] if np.linalg.norm(P[4] - P[3]) > .01 else [])
+        up = q.get('leg_fl', 0) * .93675 - .50; up = max(up, 0); return [put(m, (0, up, 0)) for m in out]
+    LEGS = {n: .60 for n in ('leg_fl', 'leg_fr', 'leg_rl', 'leg_rr')}; far = lambda e, a, k=1.0: tuple(np.array(a) + (np.array(e) - a) * k)
+    s = lambda n: load(f'{S}/lp_{n}.mesh'); m = lambda n: load(f'{M}/lp_{n}.mesh')
+    for n in ('bucket_truck', 'bucket_crane', 'crane_digger', 'cherry_picker'):
+        if not want(n): continue
+        g = ground(-9, 9, -11, 10); at = (0, 2.0, -1); st = [g] + rigged(n); add(n + '_stowed', [(st, (9.5, 5.0, 8.5), at), (st, (-8.5, 4.4, -11.5), at), (st, (15, 3.0, -1.2), (0, 2.0, -1.2), 2.2), (st, (4.5, 9.5, -11), (0, 2.4, -2.6))])
+        G = ground(-16, 16, -24, 16, 2.0)
+        if n == 'bucket_truck':
+            a = [G] + rigged(n, **LEGS, slew=-55, lower=62, upper=95, reach=2.0); add(n + '_up', [(a, (17, 6, 13), (1, 4.6, -2)), (a, (-14, 8, -14), (1, 4.6, -2))]); b = [G] + rigged(n, **LEGS, slew=40, lower=35, upper=22); add(n + '_low', [(b, (12, 5, -13), (-1, 2.4, -3)), (b, (-13, 5, -10), (-1, 2.4, -3))])
+        if n in ('bucket_crane', 'crane_digger'):
+            t = dict(turn=90) if n == 'bucket_crane' else {}
+            a = [G] + rigged(n, **LEGS, slew=-50, lower=52, reach_a=3.0, reach_b=3.0, hoist=4.0, **t); add(n + '_up', [(a, (22, 7, 10), (2, 5.2, -4)), (a, (-20, 9, -20), (3, 5.2, -4))])
+            b = [G] + rigged(n, **LEGS, slew=0, lower=14, reach_a=1.0, hang=True, auger_feed=.5, claw_l=60, claw_r=60, hoist=.3, **t); add(n + '_auger', [(b, (-13, 4.4, -14), (0, 2.6, -4)), (b, (12, 4, -15), (0, 2.6, -5))]); near = (0, 4.9, -7.2); add(n + '_head', [(b, (3.6, 6.4, -10.8), near), (b, (-4.4, 5.6, -10.2), near), (b, (-3.4, 7.4, -4.6), near), (b, (4.4, 3.6, -8.0), near)])
+            z = (0, 3.1, -5.9); add(n + '_rear', [(st, (2.8, 4.8, -9.6), z), (st, (-3.4, 4.6, -9.0), z), (st, (-2.6, 5.6, -3.6), (0, 3.2, -1.4)), (st, (4.6, 4.2, -6.4), z)])
+        if n == 'cherry_picker': a = [ground(-20, 20, -24, 40, 4.0)] + rigged(n, **LEGS, slew=-60, lower=62, reach_a=6, reach_b=6, reach_c=6, reach_d=6, turn=40); add(n + '_up', [(a, (52, 16, 26), (-8, 15, -2)), (a, (-40, 10, -40), (-8, 15, 0))]); b = [G] + rigged(n, **LEGS, slew=-40, lower=20, turn=-60); add(n + '_low', [(b, (-15, 6, 13), (-3, 4, 1)), (b, (6, 7, 16), (-3, 4, 1))]); add(n + '_bucket', [(st, (3.2, 3.0, 9.0), (0, 1.8, 5.8)), (st, (.62, 2.946, 2.12), (.4, 2.0, 9.0), 1.3)])
+        if n != 'cherry_picker': add(n + '_seat', [(st, (.62, 2.946, 2.12), (.5, 2.0, 9.0), 1.3), (st, (0, 4.6, 3.2), (0, 2.6, -4.0), 1.5)])
+    g = ground(-8, 8, -9, 10)
+    if want('pole_trailer'):
+        it = Item(S, 'lp_pole_trailer'); a = [g, it.mesh(it.pose())]; o = F['pole_trailer']['bundle']['at']; B = [put(s('pole_bundle'), o, 180)]; add('pole_trailer', [(a, (6, 4, 8.5), (0, .8, 1.6)), (a, (-5, 3.2, -6.5), (0, .8, 1.6)), (a + B, (8, 4, 10), (0, 1.0, 0)), (a + B, (-6.5, 3.6, -11), (0, 1.0, 0))])
+    if want('pole'):
+        a = [g, s('pole')]; add('pole', [(a, (4.5, 3.2, 9.5), (0, .3, 1.5)), (a, (1.6, 1.5, 7.6), (0, .25, 5.2)), (a, (1.0, 1.0, 5.4), (0, .25, 4.2)), (a, (.9, .9, 3.2), (0, .25, 2.3))]); a = [g, s('pole_bundle')]; add('pole_bundle', [(a, (5.5, 3.6, 10), (0, .5, 1.0)), (a, (2.6, 1.7, 8.8), (0, .5, 5.6)), (a, (-4.5, 2.5, -8), (0, .5, -1)), (a, (2.2, 1.7, 1.6), (0, .7, 0))])
+        up = lambda p, at=(0, 0, 0): (p[0] @ rot((1, 0, 0), -90).T + at, p[1]); H = 5.64; O = np.array(F['pole']['transformer']['at']); c = lambda q: rot((1, 0, 0), -90) @ np.array(q, float); top = [up(s('pole'))] + [put(m('insulator'), c(F['pole']['insulator_%d' % i]['at'])) for i in (1, 2, 3)] + [put(m('transformer_hung'), c(O), 180)] + [put(m('bolt'), c(F['pole']['transformer_bolt_%d' % i]['at']) + (0, 0, -.06), 180) for i in (1, 2)]
+        add('pole_top', [(top, (2.4, 6.6, -3.2), (0, 5.1, 0)), (top, (-1.5, 4.0, -1.6), (0, 4.4, -.3)), (top, (2.2, 5.2, 2.4), (0, 5.1, 0)), (top, (0, 6.0, -2.6), (.4, 5.9, 0))])
+    if want('wire_trailer'):
+        it = Item(S, 'lp_wire_trailer'); a = [g, it.mesh(it.pose())]; b = a + [put(m('trailer_reel'), F['wire_trailer']['shaft']['at'])]; add('wire_trailer', [(a, (4, 3, 5), (0, 1, .6)), (b, (4, 3, 5), (0, 1.1, .6)), (b, (3.0, 2.6, -4.2), (0, 1.2, 0)), (b, (2.6, 2.5, 1.2), (.7, 1.8, 0))])
+    if want('generator'): it = Item(S, 'lp_generator_trailer'); a = [g, it.mesh(it.pose())]; add('generator_trailer', [(a, (4, 2.6, 4.4), (0, 1, .7)), (a, (-3.4, 2.4, -3.6), (0, 1, .4))]); a = [g, s('generator'), put(m('breaker'), F['generator']['breaker']['at'])]; add('generator', [(a, (3, 2, 2.6), (0, .8, 0)), (a, (-2.8, 1.8, -2.4), (0, .8, 0)), (a, (1.8, 1.2, 1.3), (.5, .85, .75)), (a, (0, 3.6, 2.2), (0, .8, 0))])
+    if want('supply'): a = [g, s('supply'), put(m('breaker'), F['supply']['breaker']['at'])]; add('supply', [(a, (3.4, 3.0, 3.6), (0, 1.3, 0)), (a, (-3.6, 3.4, 2.2), (0, 1.3, 0))])
+    if want('transformer'): a = [g, s('transformer')]; add('transformer', [(a, (1.5, 1.5, 1.7), (0, .7, 0)), (a, (-1.4, 1.2, -1.7), (0, .7, 0))])
+    if want('big_reel'): a = [g, s('big_reel')]; add('big_reel', [(a, (3, 2.4, 2.8), (0, 1, 0)), (a, (-3.6, 1.2, .8), (0, 1, 0))])
+    for n in ('house', 'workshop'):
+        if not want(n): continue
+        f = F[n]; x = f['meter']['at'][0]; a = [ground(-12, 12, -10, 10), s(n), put(m('meter'), f['meter']['at']), put(m('panel'), f['panel']['at'])] + [put(m('panel_breaker'), np.array(f['panel']['at']) + b) for b in F['panel']['breakers']]; z = f['meter']['at'][2]
+        add(n, [(a, (13 if n == 'house' else 19, 6, 11 if n == 'house' else 15), (0, 1.8, 0)), (a, (-12 if n == 'house' else -18, 6, -11), (0, 1.8, 0)), (a, (x + 3.2, 2.6, z + 2.2), (x, 2.2, z - .3)), (a, (x + 1.1, 1.7, z - .1), (x, 1.45, z - .35))])
+    for n, e in (('reels', (1.5, 1.2, 1.6)), ('insulators', (1.4, 1.1, 1.4)), ('tools', (.8, 1.1, 1.1))):
+        if want(n): a = [g, s(n)]; add(n, [(a, e, (0, .22, 0)), (a, (-e[0] * .9, e[1], -e[2] * .8), (0, .22, 0))])
+    if want('hand'):
+        g2 = ground(-2, 2, -2, 2, .25); row = [put(m(n), at) for n, at in (('drill', (-.55, .16, 0)), ('drill_bit', (-.55, .16, 0)), ('cutters', (-.25, .03, 0)), ('bag', (.05, .30, 0)), ('remote', (.38, .10, 0)), ('insulator', (.68, .18, 0)), ('splice', (.82, .03, 0)), ('bolt', (.92, .05, 0)))]
+        add('hand_things', [([g2] + row, (.3, 1.0, 1.7), (.12, .1, 0)), ([g2] + row, (-.2, .8, -1.5), (.12, .1, 0)), ([g2] + row, (-.40, .55, .75), (-.35, .12, .05), 2.6), ([g2] + row, (.45, .45, .60), (.42, .12, 0), 2.6)])
+        row = [put(m(n), at) for n, at in (('reel', (-1.3, .28, 0)), ('reel_empty', (-.65, .28, 0)), ('guide_reel', (0, .28, 0)), ('guide_reel_empty', (.65, .28, 0)), ('insulator_box', (1.3, 0, 0)), ('roller', (1.8, .21, 0)), ('board', (-1.9, .05, 0)))]; add('line_things', [([g2] + row, (1.2, 1.4, 2.8), (0, .2, 0)), ([g2] + row, (1.9, .9, 1.3), (1.3, .15, 0), 2.4)])
+        row = [put(m('meter'), (0, .6, .4)), put(m('panel'), (0, .6, -.3)), put(m('breaker'), (0, .6, .7))] + [put(m('panel_breaker'), np.array((0, .6, -.3)) + b) for b in F['panel']['breakers']]; add('wall_things', [(row, (1.2, .9, .5), (0, .6, .1), 2.4), (row, (1.0, .7, -.6), (0, .6, -.2), 2.4)])
+    from functools import partial
+    with ProcessPoolExecutor() as X:
+        R = {}
+        for name, views, across, k in JOBS: R[name] = ([X.submit(draw, v[0], v[1], v[2], 760, 540, v[3] if len(v) > 3 else 2.1) for v in views], across)
+        for name, (v, across) in R.items(): sheet(f'{OUT}/{name}.png', [q.result() for q in v], across); print('drew', f'{OUT}/{name}.png', flush=True)

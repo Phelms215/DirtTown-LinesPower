@@ -1,0 +1,24 @@
+#!/bin/bash
+# Makes the models and the station's items of Lines & Power: build/lines_power and build/lines_power_items. "./build.sh check" also
+# runs the checker, "./build.sh preview" draws the pictures into build/preview.
+set -e; cd "$(dirname "$0")"
+ITEMS=build/lines_power_items/official/lines_power; MODELS=build/lines_power/lines_power_models
+rm -rf build/lines_power build/lines_power_items; mkdir -p "$ITEMS" "$MODELS"
+
+# ---- the plugin's build goes here (see concrete/build.sh): lines_power.dll, mod/*.toml and the licences into build/lines_power/
+
+# The loader takes a folder with "official" in it for items alone and leaves its .dll out, so the items have a folder of their own
+python3 tools/models.py "$MODELS" "$ITEMS"
+cat > build/lines_power_items/mod.toml <<'T'
+name = "Lines & Power, station items"
+version = "0.1.0"
+author = "Phelms215"
+description = "The trucks, trailers, poles, transformers and houses at the station. Belongs to Lines & Power."
+loader = "4.0"
+T
+! grep -hE '^id = ".*_[0-9]+"' "$ITEMS/mod.toml" || { echo "the game refuses items whose name ends in _ and digits"; exit 1; }
+for f in "$ITEMS"/* "$MODELS"/*; do case "$(basename "$f")" in lp_*|mod.toml|figures.toml) ;; *) echo "$f must start with lp_"; exit 1;; esac; done
+python3 tools/docs.py "$MODELS" "$ITEMS" docs/items.md
+echo "built build/lines_power and build/lines_power_items"
+[ "$1" != check ] || python3 tools/check.py "$MODELS" "$ITEMS"
+[ "$1" != preview ] || python3 tools/preview.py "$MODELS" "$ITEMS" build/preview
