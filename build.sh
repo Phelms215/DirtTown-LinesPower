@@ -1,12 +1,13 @@
 #!/bin/bash
 # Makes the models and the station's items of Lines & Power: build/lines_power and build/lines_power_items. "./build.sh check" also
-# runs the checker, "./build.sh preview" draws the pictures into build/preview.
+# runs the checker and builds the example of the SDK, build/lines_power_example, "./build.sh preview" draws the pictures into build/preview.
 set -e; cd "$(dirname "$0")"
 ITEMS=build/lines_power_items/official/lines_power; MODELS=build/lines_power/lines_power_models
-rm -rf build/lines_power build/lines_power_items; mkdir -p "$ITEMS" "$MODELS"
+rm -rf build/lines_power build/lines_power_items build/lines_power_example; mkdir -p "$ITEMS" "$MODELS"
 
-./dll.sh
+./dll.sh "$([ "$1" != check ] || echo example)"
 cp build-dll/lines_power.dll mod/*.toml build/lines_power/
+[ "$1" != check ] || { mkdir -p build/lines_power_example; cp build-dll/lines_power_example.dll sdk/example/mod.toml build/lines_power_example/; }
 
 # The loader takes a folder with "official" in it for items alone and leaves its .dll out, so the items have a folder of their own
 python3 tools/models.py "$MODELS" "$ITEMS"

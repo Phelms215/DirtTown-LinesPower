@@ -20,8 +20,17 @@ void Renew(uint32_t id);
 double Use(uint32_t id);                                           // of a transformer, 0 to 1
 double Volts(uint32_t id);
 double Kw(uint32_t id);
+double LineVolts(uint32_t id);                                     // at a pole, or a source that feeds the line
+double WireAmps(uint32_t wire);
+double CableAmps(uint32_t cable);
+bool Runs(uint32_t building);                                      // it has power behind its main breaker
+std::string Why(uint32_t building);                                // it has none: what is missing
 struct Counts { int poles = 0, transformers = 0, powered = 0; double line_m = 0, kw = 0; };
 const Counts& Now();
-// Buildings and sources of other mods, through the SDK
-struct Guest { uint32_t id = 0; std::string key, title; double at[3] = {}, kw = 0; bool gives = false; };
+struct Own { const char* title = ""; double kw = 0; bool source = false, line = false; };
+bool Ours(const std::string& item, Own* out);                      // what this item of ours takes or gives. false: neither
+// Buildings and sources of other mods. What they are is in api::Guests()
+void Comes(uint32_t id, bool on);                                  // a new one, its breaker like that
+void Goes(uint32_t id);
+const char* Switch(uint32_t id, bool on);                          // null, or why not
 }

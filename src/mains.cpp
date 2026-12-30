@@ -1,4 +1,5 @@
 #include "mains.h"
+#include "api.h"
 #include "bucket.h"
 #include "cables.h"
 #include "company.h"
@@ -37,9 +38,30 @@ const grid::Switch& Of(uint32_t id) { return net.Of(id); }
 double Use(uint32_t id) { return net.Use(id); }
 double Volts(uint32_t id) { return net.Volts(id); }
 double Kw(uint32_t id) { return net.Kw(id); }
+double LineVolts(uint32_t id) { return net.LineVolts(id); }
+double WireAmps(uint32_t id) { return net.WireAmps(id); }
+double CableAmps(uint32_t id) { return net.CableAmps(id); }
+bool Runs(uint32_t id) { return net.Runs(id); }
+std::string Why(uint32_t id) { return net.Why(id); }
+void Comes(uint32_t id, bool on) { net.switches[id] = { on, false, false, 0 }; }
+void Goes(uint32_t id) { net.New(id); }
+const char* Switch(uint32_t id, bool on) {
+    if (net.On(id) == on) return nullptr;
+    const char* no = net.Flip(id);
+    if (no && !*no) { net.switches[id].on = on; no = nullptr; }    // the map has only just opened, and there is no net yet
+    return no;
+}
 static double Hour() { return std::fmod(17.5 + ticks / 18000., 24); }      // five minutes are an hour
 static const User* UserOf(const std::string& item) { for (const User& u : USERS) if (item == u.item) return &u; return nullptr; }
 static bool Generator(const std::string& item) { return item == "lp_generator" || item == "lp_generator_trailer"; }
+
+bool Ours(const std::string& item, Own* out) {
+    if (const User* u = UserOf(item)) *out = { u->title, u->kw };
+    else if (item == "lp_supply") *out = { "Grid supply", grid::SUPPLY_KVA, true, true };
+    else if (Generator(item)) *out = { "Generator", grid::GENERATOR_KVA, true, false };
+    else return false;
+    return true;
+}
 
 static std::string Soil(double x, double z) {                      // what a wire lies on there
     static const char* const NAMES[] = { "clay", "topsoil", "duff", "wet_concrete", "concrete", "dirt", "moraine", "sand", "snow", "gravel", "asphalt", "ice", "rock", "quartz" };
@@ -63,6 +85,12 @@ static void Build() {
         else continue;
         add(t.id);
     }
+    for (const guests::Thing& g : api::Guests().All()) {
+        if (!g.here || g.kind == guests::CLAMP) continue;
+        if (g.Source()) m.sources.push_back({ g.id, g.kw, g.kind == guests::LINE, g.title });
+        else m.users.push_back({ g.id, g.kw, "flat", g.amps });
+        add(g.id, (int)g.kind, g.amps); text += g.title + " ";
+    }
     for (const wires::Span& s : wires::All()) {
         grid::Wire w{ s.id, s.end[0], s.end[1], s.metres, s.Up(), "", 0 };
         if (!w.up) {
@@ -80,6 +108,14 @@ static void Build() {
     net.Set(m);
 }
 static void Tell(const grid::News& n) {
+    if (const guests::Thing* g = api::Guests().Of(n.id)) {
+        if (n.kind == "trip") api::Tripped(n.id, n.amps);
+        const std::string s = n.kind == "trip" ? g->title + Says(": its breaker tripped at %.0f A", n.amps) : n.kind == "on" && !g->Source() ? g->title + ": it has power" : "";
+        if (s.empty()) return;
+        if (!g->no_card) SayNear(g->at, s, 400);
+        ml->Log(MOD, "power: %s", s.c_str());
+        return;
+    }
     const tags::Thing* t = tags::Of(n.id);
     if (!t) return;
     const User* u = UserOf(t->item);
@@ -119,12 +155,14 @@ static void Danger() {
 void Tick() {
     if (ticks % STEP == 0 && ticks > 90) {
         Build();
+        for (const guests::Thing& g : api::Guests().All()) if (g.here) { if (g.Source()) net.Gives(g.id, g.kw); else net.Wants(g.id, g.kw); }
         for (const grid::News& n : net.Step(STEP / 60., Hour())) if (ticks > 400 || (n.kind != "on" && n.kind != "dark")) Tell(n);
         Counts c;
         for (const poles::Pole& p : poles::All()) c.poles += p.state.firm;
         for (const wires::Span& s : wires::All()) if (s.Up()) c.line_m += s.metres;
         for (const pots::Pot& p : pots::All()) c.transformers += p.On();
         for (const tags::Thing& t : tags::All()) if (UserOf(t.item)) if (const double k = net.Kw(t.id); k > 0) { c.powered++; c.kw += k; }
+        for (const guests::Thing& g : api::Guests().All()) if (g.kind == guests::BUILDING) if (const double k = net.Kw(g.id); k > 0) { c.powered++; c.kw += k; }
         counts = c;
     }
     if (ticks % 6 == 0) Danger();
@@ -140,12 +178,15 @@ static bool Leads(bool held) {                                     // up at the 
     for (const poles::Pole& p : poles::All()) {
         V pin[3], mid{}, high[3], from{};
         if (std::hypot(p.at[0] - me[0], p.at[2] - me[2]) > 6 || !wires::Pins(p.id, pin, &mid) || work::Far(&mid.x) > 3) continue;
-        for (const tags::Thing& t : tags::All()) {
-            if (t.item != "lp_supply" || wires::Between(p.id, t.id) || !wires::Pins(t.id, high, &from) || rope::Far(from, mid) > SUPPLY_LEADS) continue;
+        std::vector<std::pair<uint32_t, const char*>> supplies;
+        for (const tags::Thing& t : tags::All()) if (t.item == "lp_supply") supplies.push_back({ t.id, "Grid supply" });
+        for (const guests::Thing& g : api::Guests().All()) if (g.here && g.kind == guests::LINE) supplies.push_back({ g.id, g.title.c_str() });
+        for (const auto& [id, title] : supplies) {
+            if (wires::Between(p.id, id) || !wires::Pins(id, high, &from) || rope::Far(from, mid) > SUPPLY_LEADS) continue;
             const double d = rope::Far(from, mid);
-            const char* no = !wires::Ready(p.id) ? "This pole has to stand firm and have its three insulators first" : net.On(t.id) ? "Its breaker is on. Switch it off first" : nullptr;
-            Card("Grid supply", work::Share() > 0 ? Says("Tying its wires on, %.0f%%", work::Share() * 100) : no ? no : Says("It stands %.0f m from this pole", d), no ? nullptr : "Hold to pull up its three wires and tie them on");
-            if (!no && work::Takes(0xE0000 + t.id, 5, held)) { wires::Add(t.id, p.id, d * 1.006); ml->Toast("The line hangs on the supply now"); }
+            const char* no = !wires::Ready(p.id) ? "This pole has to stand firm and have its three insulators first" : net.On(id) ? "Its breaker is on. Switch it off first" : nullptr;
+            Card(title, work::Share() > 0 ? Says("Tying its wires on, %.0f%%", work::Share() * 100) : no ? no : Says("It stands %.0f m from this pole", d), no ? nullptr : "Hold to pull up its three wires and tie them on");
+            if (!no && work::Takes(0xE0000 + id, 5, held)) { wires::Add(id, p.id, d * 1.006); ml->Toast("The line hangs on the supply now"); }
             return true;
         }
     }
@@ -167,6 +208,16 @@ bool Empty(bool pressed, bool held) {
             Card(u->title, why.empty() ? Says("%.1f kW at %.0f V", net.Kw(t.id), net.Volts(t.id)) : why, on ? "Switch its main breaker off" : "Switch its main breaker on");
         } else continue;
         if (pressed) Flip(t.id);
+        return true;
+    }
+    for (const guests::Thing& g : api::Guests().All()) {
+        const V h = g.Hand();
+        if (!g.here || g.no_card || g.kind == guests::CLAMP || work::Far(&h.x) > 2 || work::Off(&h.x) > .5) continue;
+        const bool on = net.On(g.id);
+        const std::string why = g.Source() ? "" : net.Why(g.id);
+        if (g.Source()) Card(g.title.c_str(), !on ? "Its breaker is off" : g.kw > 0 ? Says("Its breaker is on, it gives %.1f of %.0f kW", net.Kw(g.id), g.kw) : "Its breaker is on, but it has nothing to give now", on ? "Switch it off" : "Switch it on");
+        else Card(g.title.c_str(), why.empty() ? Says("%.1f kW at %.0f V", net.Kw(g.id), net.Volts(g.id)) : why, on ? "Switch its main breaker off" : "Switch its main breaker on");
+        if (pressed) Flip(g.id);
         return true;
     }
     return false;

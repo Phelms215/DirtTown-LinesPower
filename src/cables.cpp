@@ -1,4 +1,5 @@
 #include "cables.h"
+#include "api.h"
 #include "bucket.h"
 #include "mains.h"
 #include "pots.h"
@@ -24,6 +25,11 @@ static bool Gives(const std::string& item) { return item == "lp_generator" || it
 static bool Uses(const std::string& item) { return item == "lp_house" || item == "lp_workshop"; }
 static bool Where(const End& e, V* at) {                           // false: it is gone
     double p[3];
+    if (const guests::Thing* g = api::Guests().Of(e.id)) {         // also one whose mod has not come back yet: its cable stays on it
+        if (g->kind != guests::BUILDING && g->kind != guests::LOW) return false;
+        *at = g->End(e.plug - 1);
+        return true;
+    }
     const tags::Thing* t = tags::Of(e.id);
     if (!t) return false;
     if (t->item == "lp_transformer") { const pots::Pot* pot = pots::Of(e.id); if (!pot || !pots::Low(*pot, p)) return false; }
@@ -31,7 +37,8 @@ static bool Where(const End& e, V* at) {                           // false: it 
     *at = Of(p);
     return true;
 }
-static bool IsUser(uint32_t id) { const tags::Thing* t = tags::Of(id); return t && Uses(t->item); }
+static bool Waits(uint32_t id) { const guests::Thing* g = api::Guests().Of(id); return g && !g->here; }      // the mod it belongs to is not there, or not yet
+static bool IsUser(uint32_t id) { if (const guests::Thing* g = api::Guests().Of(id)) return g->kind == guests::BUILDING; const tags::Thing* t = tags::Of(id); return t && Uses(t->item); }
 bool Building(const Cable& c, uint32_t* from, uint32_t* to) {
     if (!c.Up()) return false;
     const bool first = IsUser(c.end[0].id);
@@ -45,6 +52,11 @@ static bool High(const Cable& c) {                                 // one of its
 }
 
 static bool Mast(const End& e, double p[3]) {                       // where one gets hold of a building's cable: at its mast, an arm's length over the meter
+    if (const guests::Thing* g = api::Guests().Of(e.id)) {
+        const V h = g->Hand();
+        p[0] = h.x; p[1] = h.y + .8; p[2] = h.z;
+        return g->kind == guests::BUILDING;
+    }
     const tags::Thing* t = tags::Of(e.id);
     machine::Part b;
     if (!t || !Uses(t->item) || !World(t->m, host::At(t->item.c_str() + 3, "meter"), p, &b)) return false;
@@ -54,7 +66,8 @@ static bool Mast(const End& e, double p[3]) {                       // where one
 static double Reached(const End& e, const V& at) { double p[3]; const double d = work::Far(&at.x); return Mast(e, p) ? std::min(d, work::Far(p)) : d; }      // the top of the mast will do as well, from a bucket
 static double Aside(const End& e, const V& at) { double p[3]; const double a = work::Off(&at.x); return Mast(e, p) ? std::min(a, work::Off(p)) : a; }
 
-static const char* Through(const std::vector<V>& line) {           // the building it would run through
+static std::string Through(const std::vector<V>& line) {           // the building it would run through
+    if (const guests::Thing* g = api::Guests().Through(line)) return "It would run through something: " + g->title;
     for (const tags::Thing& t : tags::All()) {
         machine::Part b;
         if (!Uses(t.item) || !machine::Body(t.m, "thing", &b)) continue;
@@ -67,7 +80,7 @@ static const char* Through(const std::vector<V>& line) {           // the buildi
             if (x < w && z < l && y > 0 && y < ridge - (ridge - eaves) * z / l) return t.item == "lp_house" ? "It would run through a house" : "It would run through a workshop";
         }
     }
-    return nullptr;
+    return "";
 }
 
 struct Near { End end; V at{}; const char *what = nullptr, *no = nullptr; };
@@ -89,9 +102,14 @@ static Near Here(const Cable* mine) {                              // what it co
         else if (Uses(t.item)) look_at({ t.id, 0 }, MAST, t.item == "lp_house" ? "The house's mast" : "The workshop's mast", Taken({ t.id, 0 }) ? "It has a cable already" : nullptr);
         else if (Gives(t.item)) for (int i = 1; i <= 3; i++) if (!Taken({ t.id, i })) look_at({ t.id, i }, PLUG, "A free plug of the generator", nullptr);
     }
+    for (const guests::Thing& g : api::Guests().All()) {
+        if (!g.here) continue;
+        if (g.kind == guests::BUILDING) look_at({ g.id, 0 }, MAST, g.title.c_str(), Taken({ g.id, 0 }) ? "It has a cable already" : nullptr);
+        else if (g.kind == guests::LOW) for (int i = 1; i <= g.end_count; i++) if (!Taken({ g.id, i })) look_at({ g.id, i }, PLUG, g.title.c_str(), nullptr);
+    }
     return n;
 }
-static const char* Live(const End& e) { return mains::Live(e.id) ? pots::Of(e.id) ? "It is live. Open the transformer's fuse first" : IsUser(e.id) ? "It is live. Switch it off where the power comes from" : "The generator runs. Stop it first" : nullptr; }
+static const char* Live(const End& e) { return mains::Live(e.id) ? pots::Of(e.id) ? "It is live. Open the transformer's fuse first" : IsUser(e.id) ? "It is live. Switch it off where the power comes from" : api::Guests().Of(e.id) ? "It gives power. Switch it off first" : "The generator runs. Stop it first" : nullptr; }
 
 static void Lie(Cable& c, const V* hand) {                         // how it hangs or lies now
     V a, b;
@@ -202,7 +220,8 @@ bool Held(const goods::Thing& t, HandHeld* h) {
     }
     const char* no = n.no ? n.no : straight * 1.01 > METRES ? "It is too short to reach" : Live(n.end);
     const bool up_high = High(*c) || pots::Of(n.end.id);
-    if (!no && up_high) no = Through(wires::Hang(from, n.at, straight * TIGHT, 24));
+    const std::string through = !no && up_high ? Through(wires::Hang(from, n.at, straight * TIGHT, 24)) : "";
+    if (!through.empty()) no = through.c_str();
     Card("Service cable", work::Share() > 0 ? Says("Connecting it, %.0f%%", work::Share() * 100) : no ? no : n.what, no ? nullptr : up_high && IsUser(n.end.id) ? "Hold to pull it up the mast and connect it" : "Hold to connect it here", up);
     if (no || !work::Takes(0xC0000 + n.end.id * 4 + (uint32_t)n.end.plug, 1.6, h->work_held != 0)) return true;
     c->end[1] = n.end;
@@ -219,7 +238,9 @@ bool Empty(bool held) {
         const bool pot = pots::Of(e.id) != nullptr, user = IsUser(e.id);
         if (!e.id || !Where(e, &p) || Reached(e, p) > (pot ? ARM : user ? MAST : PLUG) || Aside(e, p) > .4) continue;
         const char* no = Live(e);
-        Card("Service cable", work::Share() > 0 ? Says("%.0f%%", work::Share() * 100) : no ? no : Says("%.0f m of it", all[i].Up() ? all[i].metres : (double)all[i].line.Len()), no ? nullptr : "Hold to take it off");
+        const bool waits = Waits(all[i].end[0].id) || Waits(all[i].end[1].id);
+        if (!no && waits) for (const End& other : all[i].end) if (!no) no = Live(other);      // nobody asks the one that is not there
+        Card("Service cable", work::Share() > 0 ? Says("%.0f%%", work::Share() * 100) : no ? no : Says("%.0f m of it", all[i].Up() ? all[i].metres : (double)all[i].line.Len()), no ? nullptr : "Hold to take it off", nullptr, waits ? "What it goes to belongs to a mod that is not here" : nullptr);
         if (no || !work::Takes(0xD0000 + e.id * 4 + (uint32_t)e.plug, 1.6, held)) return true;
         const bool whole = all[i].Up();
         all.erase(all.begin() + (ptrdiff_t)i);

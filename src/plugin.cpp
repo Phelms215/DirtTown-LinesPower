@@ -1,4 +1,5 @@
 // Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and what flows through all of it
+#include "api.h"
 #include "bucket.h"
 #include "cables.h"
 #include "fit.h"
@@ -40,7 +41,7 @@ static void Tick(uintptr_t s) {
     if (!on) return;
     if (!joined) {
         joined = true;
-        if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; return; }
+        if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; api::Offer(false); return; }
         goods::Join();
         keep::Join();
         company::Join();
@@ -79,6 +80,7 @@ static void Tick(uintptr_t s) {
     goods::Tick();
     work::Tick();
     keep::Tick(s);
+    api::Tick();                                                   // last: it calls other mods, and they may change anything
 }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;
@@ -112,6 +114,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     if (!machine::Init(api, MOD)) { ml->Log(MOD, "off: the trucks cannot be reached in this version of the game"); return TRUE; }
     if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
     on = true;
+    api::Offer(true);
     ml->Log(MOD, "ready");
     return TRUE;
 }

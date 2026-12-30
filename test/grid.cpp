@@ -48,5 +48,25 @@ int main() {
     { Grid g; Map m = Whole(); m.pots[0].pole = 0; g.Set(m); g.Flip(SUPPLY); Run(g, 1); Check("its lead is not on the wire", g.Why(HOUSE) == "The transformer is not connected to the line");
       m.cables[0].from = 77; m.wires.push_back({ 50, 88, 99, 10 }); g.Set(m); Run(g, 1); Check("what is gone does no harm", !g.Live(HOUSE));
       Grid e; Run(e, 1); Check("nor does an empty map", !e.Live(3) && e.Kw(3) == 0 && e.Why(3) == "It has no cable yet"); }
+    // what other mods bring
+    { Grid g; Check("asking about a building before it is there leaves its main breaker alone", !g.On(HOUSE) && !g.Of(HOUSE).blown);
+      g.Set(Whole()); Check("it comes switched on", g.On(HOUSE) && !g.On(SUPPLY)); }
+    { Grid g = Up(); Check("a line's volts and amps", g.LineVolts(P3) > 12000 && g.LineVolts(P3) < 13000 && g.WireAmps(W3) > .5 && g.WireAmps(W3) < 2 && g.CableAmps(CABLE) > 25 && g.CableAmps(CABLE) < 40);
+      Check("none where there is none", g.LineVolts(HOUSE) == 0 && g.LineVolts(77) == 0 && g.WireAmps(77) == 0 && g.CableAmps(77) == 0 && !g.Runs(77) && g.Runs(HOUSE)); }
+    { Grid g; Map m = Whole(); m.users[0] = { HOUSE, 0, "flat", 0 }; g.Set(m); g.Flip(SUPPLY); g.Flip(POT); Run(g, 2);
+      Check("a pump that wants nothing has power all the same", g.Runs(HOUSE) && g.Kw(HOUSE) == 0);
+      g.Wants(HOUSE, 12); Run(g, 1); Check("it wants more and gets it, night and day", g.Kw(HOUSE) > 11 && g.Kw(HOUSE) < 13);
+      g.Wants(HOUSE, 24); Run(g, 1800, 3); Check("its breaker bears what it wants", g.On(HOUSE) && g.Kw(HOUSE) > 21);
+      m.users[0].kw = 24; m.users[0].amps = 40; g.Set(m); all.clear(); Run(g, 600); Check("one of 40 A does not", Said("trip", HOUSE) && !g.On(HOUSE) && !g.Runs(HOUSE) && g.Live(HOUSE));
+      g.Wants(HOUSE, 5); g.Flip(HOUSE); Run(g, 600); Check("until it wants less", g.On(HOUSE) && g.Runs(HOUSE));
+      g.Wants(77, 5); g.Gives(77, 5); }
+    { Grid g; Map m = Whole(); m.wires.clear(); m.pots.clear(); m.sources[1] = { GEN, 0, false, "The wind turbine" }; m.users[0] = { HOUSE, 8, "flat", 0 }; m.cables = { { CABLE, GEN, HOUSE, 20 } }; g.Set(m); g.Flip(GEN); Run(g, 600);
+      Check("no wind, no power, and nothing trips", !g.Live(HOUSE) && g.On(GEN) && g.Kw(GEN) == 0 && g.Why(HOUSE) == "The wind turbine does not run");
+      g.Gives(GEN, 20); Run(g, 1); Check("the wind comes up", g.Runs(HOUSE) && g.Kw(GEN) > 7 && g.Kw(GEN) < 9);
+      all.clear(); g.Gives(GEN, 4); Run(g, 600); Check("too little of it, and it trips", Said("trip", GEN) && !g.On(GEN) && !g.Runs(HOUSE));
+      g.Gives(GEN, 0); g.Flip(GEN); Run(g, 5); Check("switched on in a calm it waits", g.On(GEN) && !g.Live(HOUSE)); g.Gives(GEN, 20); Run(g, 1); Check("for the wind", g.Runs(HOUSE)); }
+    { Grid g; Map m = Whole(); m.sources[0] = { SUPPLY, 3000, true }; m.users[0] = { HOUSE, 20, "flat", 0 }; g.Set(m); g.Flip(SUPPLY); g.Flip(POT); Run(g, 5); Check("a plant on the line", g.Runs(HOUSE) && g.Kw(SUPPLY) > 19);
+      all.clear(); g.Gives(SUPPLY, 10); Run(g, 900); Check("run down it trips", Said("trip", SUPPLY) && !g.Live(P1));
+      g.Gives(SUPPLY, 0); g.Flip(SUPPLY); Run(g, 60); Check("shut down it gives nothing", !g.Live(P1) && g.On(SUPPLY)); }
     return Done();
 }

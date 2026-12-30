@@ -43,6 +43,8 @@ bool Between(uint32_t a, uint32_t b);
 void Cut(Span& s, int end);                                        // it falls down there
 unsigned Changes();                                                // goes up whenever something is tied or comes off
 
+std::vector<V> Wire(const Span& s, const V a[3], const V b[3], int j);      // one that is up, between the pins of its ends: how its strand j hangs
+
 void Tick();
 void Draw();
 bool Held(HandHeld* h);                                            // a loose end in the hands. false: it is no wire of this
