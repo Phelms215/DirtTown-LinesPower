@@ -20,6 +20,7 @@ struct Cable {
 void Open(std::vector<Cable> was);
 const std::vector<Cable>& All();
 bool Building(const Cable& c, uint32_t* from, uint32_t* to);       // from what gives power to what uses it. false: it is not connected
+bool Add(uint32_t gives, uint32_t building);                       // connects the two, as if somebody had. false: not yet
 void Tick();
 void Draw();
 bool Held(const goods::Thing& t, HandHeld* h);

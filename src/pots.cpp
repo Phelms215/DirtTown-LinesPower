@@ -6,6 +6,7 @@
 #include "loads.h"
 #include "mains.h"
 #include "poles.h"
+#include "setdown.h"
 #include "tags.h"
 #include "wires.h"
 #include "work.h"
@@ -33,20 +34,7 @@ const Pot* Of(uint32_t id) { for (const Pot& p : all) if (p.id == id) return &p;
 void Open(const std::vector<Pot>& was) { all = was; ways.clear(); bolt = Model("lp_bolt.mesh"); }
 
 // ---- where it is, and where it should be
-struct Quat { double x, y, z, w; };
-static Quat Times(const Quat& a, const Quat& b) { return { a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x, a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z }; }
-static Quat Back(const Quat& q) { return { -q.x, -q.y, -q.z, q.w }; }
-static Quat Of(const double a[3][3]) {                             // a[k]: where the k-th axis of the thing points
-    const double t = a[0][0] + a[1][1] + a[2][2];
-    Quat q;
-    if (t > 0) { const double s = 2 * std::sqrt(1 + t); q = { (a[1][2] - a[2][1]) / s, (a[2][0] - a[0][2]) / s, (a[0][1] - a[1][0]) / s, s / 4 }; }
-    else if (a[0][0] > a[1][1] && a[0][0] > a[2][2]) { const double s = 2 * std::sqrt(1 + a[0][0] - a[1][1] - a[2][2]); q = { s / 4, (a[1][0] + a[0][1]) / s, (a[2][0] + a[0][2]) / s, (a[1][2] - a[2][1]) / s }; }
-    else if (a[1][1] > a[2][2]) { const double s = 2 * std::sqrt(1 + a[1][1] - a[0][0] - a[2][2]); q = { (a[1][0] + a[0][1]) / s, s / 4, (a[2][1] + a[1][2]) / s, (a[2][0] - a[0][2]) / s }; }
-    else { const double s = 2 * std::sqrt(1 + a[2][2] - a[0][0] - a[1][1]); q = { (a[2][0] + a[0][2]) / s, (a[2][1] + a[1][2]) / s, s / 4, (a[0][1] - a[1][0]) / s }; }
-    const double l = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-    return { q.x / l, q.y / l, q.z / l, q.w / l };
-}
-struct Place { double at[3], axis[3][3]; };                        // of its model: left, up, away from the pole
+using setdown::Place;                                              // of its model: left, up, away from the pole
 static bool Bracket(const poles::Pole& p, Place* to) {             // on this pole
     double a[3];
     const Point& mine = host::At("transformer", "pole");
@@ -76,22 +64,10 @@ static bool InPlace(const Fit& f) { return f.known && f.ahead && f.out < AWAY &&
 static bool Mass(uintptr_t m, double at[3]) { machine::Part b; if (!machine::Body(m, "thing", &b)) return false; machine::Place(b, MASS, at); return true; }
 static bool Chained(uintptr_t m) { double e[3]; game::Chain c; return World(m, host::At("transformer", "eye"), e) && game::ChainAt(site, e, .3, &c); }
 
-// The physics keeps a body by its middle and a turn of its own. How those lie to the model is seen from how they are now
 static bool Goal(uintptr_t m, const poles::Pole& p, Way* w) {
-    machine::Part b;
     Place to;
-    double mid[3];
-    if (!Mass(m, mid) || !machine::Body(m, "thing", &b) || !Bracket(p, &to) || !game::Lies(site, m, mid, KG, DAMP, &w->from)) return false;
-    double is[3][3], c[3] = {};
-    for (int k = 0; k < 3; k++) { is[0][k] = b.left[k]; is[1][k] = b.up[k]; is[2][k] = b.forward[k]; }
-    for (int a = 0; a < 3; a++) for (int k = 0; k < 3; k++) c[a] += (w->from.at[k] - b.at[k]) * is[a][k];
-    const float* t = w->from.turned;
-    const Quat q = Times(Times(Of(to.axis), Back(Of(is))), { t[0], t[1], t[2], t[3] });
-    const double same = q.x * t[0] + q.y * t[1] + q.z * t[2] + q.w * t[3] < 0 ? -1 : 1;
-    w->to.turned[0] = (float)(q.x * same); w->to.turned[1] = (float)(q.y * same); w->to.turned[2] = (float)(q.z * same); w->to.turned[3] = (float)(q.w * same);
-    for (int k = 0; k < 3; k++) w->to.at[k] = to.at[k] + to.axis[0][k] * c[0] + to.axis[1][k] * c[1] + to.axis[2][k] * c[2];
     w->n = 0;
-    return true;
+    return Bracket(p, &to) && setdown::Goal(m, MASS, KG, DAMP, to, &w->from, &w->to);
 }
 static bool Glide(uint32_t id, uintptr_t m) {                      // true: it is there, and held
     const auto i = ways.find(id);
@@ -108,6 +84,17 @@ static bool Glide(uint32_t id, uintptr_t m) {                      // true: it i
     if (w.n < GLIDE) return true;
     ways.erase(i);
     return game::Hold(site, m, l.at, KG, DAMP);
+}
+
+bool Set(uint32_t id, uint32_t pole, int wire) {                   // it hangs there, wired, as if a crew had done it
+    const tags::Thing* t = tags::Of(id);
+    const poles::Pole* p = poles::Of(pole);
+    Way w;
+    if (!t || !p || !p->state.firm || On(pole) || Of(id) || !Goal(t->m, *p, &w) || !game::Lay(site, t->m, w.from.at, KG, DAMP, w.to) || !game::Hold(site, t->m, w.to.at, KG, DAMP)) return false;
+    Pot n;
+    n.id = id; n.pole = pole; n.bolt[0] = n.bolt[1] = true; n.joined = wire >= 0; n.wire = std::clamp(wire, 0, 2);
+    all.push_back(n);
+    return true;
 }
 
 static void Falls(size_t i, const char* why) {

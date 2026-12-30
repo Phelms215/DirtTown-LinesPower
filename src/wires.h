@@ -38,6 +38,7 @@ struct Span {
 void Open(std::vector<Span> was);
 std::vector<Span>& All();
 void Add(uint32_t a, uint32_t b, double metres);
+void Fallen(uint32_t on, uint32_t off, bool tied, const V& from, const V& to, double metres);      // one that is down: from where it is tied yet, if it is, along the ground to where it was tied at the other
 bool Between(uint32_t a, uint32_t b);
 void Cut(Span& s, int end);                                        // it falls down there
 unsigned Changes();                                                // goes up whenever something is tied or comes off

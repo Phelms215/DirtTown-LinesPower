@@ -50,7 +50,7 @@ def poles(out):
         p.cbox((0, .86, z), (.95, .07, .09), YELLOW, .015, 0); p.box((0, .775, z), (.14, .04, .12), DARK); p.box((0, .955, z), (.86, .03, .07), WOOD); sh.append(box((.95, .10, .09), (0, .885, z)))
         for s in (1, -1):
             p.cbox((s * .92, 1.24, z), (.04, .33, .05), DARK, .01, 1); p.box((s * .92, 1.585, z), (.045, .018, .055), RED); p.tube((s * .80, .95, z), (s * .885, 1.16, z), .025, DARK, 8); sh.append(box((.04, .34, .06), (s * .92, 1.26, z)))
-    p.cbox((0, .80, -2.99), (1.02, .06, .04), DARK, .01, 0); p.box((0, .72, -2.97), (.09, .08, .03), DARK); p.cbox((.36, .85, 4.55), (.24, .14, .30), DARK, .02, 0); p.box((.12, .75, 4.55), (.08, .03, .20), DARK)       # the lamp bar, a chain box
+    p.cbox((0, .80, -2.99), (1.02, .06, .04), DARK, .01, 0); p.box((0, .72, -2.97), (.09, .08, .03), DARK); p.cbox((.36, .82, 4.55), (.24, .14, .30), DARK, .02, 0); p.box((.12, .75, 4.55), (.08, .03, .20), DARK)       # the lamp bar, a chain box
     j = jack(p, 5.2, .89); W = [('wheel_fr', -1, AXZ), ('wheel_fl', 1, AXZ), ('wheel_rr', -1, -AXZ), ('wheel_rl', 1, -AXZ)]
     for n, z in (('front', CR[1]), ('rear', CR[0])): T.point('cradle_' + n, (0, .985, z), 'the top of a cradle, 1.76 m between its posts')
     T.point('bundle', (0, .985 - things.LIFT, .5), 'origin of lp_pole_bundle when it lies here, turned half round: its bearers hang between the cradles'); T.info.update(poles=6, cradle_half_width=.88)

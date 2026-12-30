@@ -14,6 +14,7 @@ struct Pot {
 };
 void Open(const std::vector<Pot>& was);
 const std::vector<Pot>& All();                                     // those with a bolt in them
+bool Set(uint32_t id, uint32_t pole, int wire);                    // hangs it there, bolts and lead and all. wire below 0: no lead. false: not yet
 const Pot* On(uint32_t pole);
 const Pot* Of(uint32_t id);
 void Tick();                                                       // also before the map has settled: what hung there is held at once

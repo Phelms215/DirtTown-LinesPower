@@ -175,6 +175,12 @@ static void Loosen(Span& s, int end, const V& there, const V* other) {      // i
     l.most = n;
     l.holds = { { 0, rope::TIED, s.end[1 - end], *other } };
 }
+void Fallen(uint32_t on, uint32_t off, bool tied, const V& from, const V& to, double metres) {
+    Add(on, off, metres);
+    Span& s = all.back();
+    Loosen(s, 1, to, &from);
+    if (!tied) { s.tied[0] = false; s.loose.holds.clear(); }
+}
 void Cut(Span& s, int end) {
     V p[3], here{}, other{};
     if (!s.tied[end]) return;

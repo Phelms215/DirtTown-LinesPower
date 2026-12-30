@@ -3,6 +3,7 @@
 #include "cables.h"
 #include "fit.h"
 #include "host.h"
+#include "jobs.h"
 #include "keep.h"
 #include "loads.h"
 #include "mains.h"
@@ -74,6 +75,7 @@ static void Tick(uintptr_t s) {
     wires::Tick();
     cables::Tick();
     mains::Tick();
+    jobs::Tick();
     goods::Tick();
     work::Tick();
     keep::Tick(s);

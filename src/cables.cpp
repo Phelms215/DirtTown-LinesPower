@@ -110,6 +110,20 @@ static void Lie(Cable& c, const V* hand) {                         // how it han
     l.holds = { { 0, rope::TIED, c.end[0].id, a }, { l.Len(), rope::TIED, c.end[1].id, b } };
     c.shape = l.Shape(wires::High);
 }
+bool Add(uint32_t gives, uint32_t building) {
+    Cable c;
+    const tags::Thing* t = tags::Of(gives);
+    V a, b;
+    c.end[0] = { gives, t && Gives(t->item) ? 1 : 0 }; c.end[1] = { building, 0 };
+    if (!t || !Where(c.end[0], &a) || !Where(c.end[1], &b)) return false;
+    c.id = next++; c.metres = rope::Far(a, b) * TIGHT;
+    c.line.Start(gives, a); c.line.most = std::max(METRES, (int)c.metres + 1);
+    if (!High(c)) for (int i = 1, n = (int)std::ceil(c.metres); i <= n; i++) c.line.Carry(a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n);
+    c.line.reel = false;
+    all.push_back(std::move(c));
+    Lie(all.back(), nullptr);
+    return true;
+}
 void Tick() {
     if (ticks % 30 == 0) for (const goods::Lying& r : goods::All(goods::CABLE_END)) goods::Take(r.rock);
     if (ticks % 60 == 0) for (const goods::Lying& r : goods::All(goods::CABLE_OUT)) {      // its cable was taken off, or what it was tied to is gone: it is a whole reel again
