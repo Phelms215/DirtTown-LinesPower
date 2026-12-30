@@ -9,7 +9,6 @@ namespace tags {
 static const char* const ITEMS[] = { "lp_pole", "lp_pole_bundle", "lp_big_reel", "lp_transformer", "lp_wire_trailer", "lp_house", "lp_workshop", "lp_supply", "lp_generator", "lp_generator_trailer",
     "lp_bucket_truck", "lp_bucket_crane", "lp_crane_digger", "lp_cherry_picker" };
 constexpr unsigned WAITS = 240;                                    // ticks: after that what was saved and did not turn up is gone
-constexpr double NEAR_TO = 1.2;                                    // m it may have rolled or sunk since
 static std::vector<Thing> all;
 static std::vector<Saved> waiting;
 static uint32_t next = 1;
@@ -22,12 +21,12 @@ void Open(const std::vector<Saved>& was) {
     for (const Saved& s : was) next = std::max(next, s.id + 1);
 }
 static uint32_t Number(const std::string& item, const double at[3]) {
-    double best = NEAR_TO;
+    double best = 99;
     size_t k = waiting.size();
     for (size_t i = 0; i < waiting.size(); i++) {
         const Saved& s = waiting[i];
         if (s.item != item) continue;
-        if (const double d = std::hypot(s.at[0] - at[0], s.at[1] - at[1], s.at[2] - at[2]); d < best) { best = d; k = i; }
+        if (const double d = std::hypot(s.at[0] - at[0], s.at[1] - at[1], s.at[2] - at[2]); d < std::min(best, s.within)) { best = d; k = i; }
     }
     if (k == waiting.size()) return next++;
     const uint32_t id = waiting[k].id;
@@ -58,7 +57,7 @@ void Tick() {
 }
 std::vector<Saved> Keep() {
     std::vector<Saved> v = waiting;
-    for (const Thing& t : all) v.push_back({ t.item, t.id, { t.at[0], t.at[1], t.at[2] } });
+    for (const Thing& t : all) v.push_back({ t.item, t.id, { t.at[0], t.at[1], t.at[2] }, 1.2 });
     return v;
 }
 size_t Place(uintptr_t m) {

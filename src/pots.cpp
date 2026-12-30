@@ -111,13 +111,20 @@ void Tick() {
         if (!t || !on) { if (ticks > SETTLES) Falls(i, "The transformer came down with its pole"); continue; }
         if (!on->state.firm && ticks > SETTLES) { Falls(i, "The transformer came down with its pole"); continue; }
         if (ticks > SETTLES && !p.On() && ticks % 15 == 0 && !Chained(t->m)) { Falls(i, "One bolt does not hold it"); continue; }
-        if (game::Held(t->m)) continue;
+        if (!on->state.firm) continue;                             // its pole may be about to be put up again: where the bracket is now says nothing
+        const Fit f = Fits(t->m, *on);
+        if (game::Held(t->m)) {
+            if (!f.known || (f.out < .3 && std::fabs(f.high) < .3)) continue;
+            game::LetGo(t->m);                                     // it hangs in the air somewhere else
+        }
         if (Glide(p.id, t->m)) continue;
         double mid[3];
         Way w;
-        const Fit f = Fits(t->m, *on);
         if (f.known && f.out < .05 && std::fabs(f.high) < .05 && f.turned < 4) { if (Mass(t->m, mid)) game::Hold(site, t->m, mid, KG, DAMP); }
-        else if (f.known && f.out < 1.5 && Goal(t->m, *on, &w)) ways[p.id] = w;
+        else if (f.known && ((f.out < 1.5 && std::fabs(f.high) < 1.5) || ticks <= SETTLES) && Goal(t->m, *on, &w)) {
+            if (f.out > 1.5 || std::fabs(f.high) > 1.5) w.n = GLIDE;      // from far off at once, not through everything on the way
+            ways[p.id] = w;
+        }
         else if (ticks > SETTLES) Falls(i, nullptr);
     }
     if (ticks < SETTLES / 4) return;

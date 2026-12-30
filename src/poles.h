@@ -14,7 +14,10 @@ struct Pole {
     pole::Look look;
     double was[2][3] = {};                                         // where its ends were a tick ago
 };
-void Open(const std::vector<uint32_t>& half);                      // half: the numbers of those in a hole that was not filled in yet, but gripped them
+struct Stood { uint32_t id = 0; double at[3], up[3], front[3]; };   // how one stood that was firm
+// half: the numbers of those in a hole that was not filled in yet, but gripped them. stood: they are put up again if they do not stand like that.
+// While the mod is off, after an update of the game or so, nothing holds them, and they sink and fall over
+void Open(const std::vector<uint32_t>& half, std::vector<Stood> stood);
 void Close();
 void Tick();
 bool Grip(Pole& p);                                                // dirt is about to go in round it: it is kept as it stands. False: it does not stand right

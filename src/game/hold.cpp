@@ -135,13 +135,23 @@ bool Lies(uintptr_t site, uintptr_t m, const double at[3], float kg, float damp,
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
 }
+static bool Asleep(const float* motion) { return *(const uint32_t*)&motion[0x70 / 4] == 0xFFFFFFFF; }      // its place among those that are awake
+// What has lain still for a while the physics leaves out. The game's own routine that gives a body a speed wakes it. It wants the body's
+// number: the lower 23 bits of that are its place in the list, so a number that is none is noticed
+static bool Wake(uintptr_t site, const Fixed& f) {
+    const uint32_t id = At<uint32_t>(f.body + 0x80);
+    if ((id & 0x7FFFFF) != f.i || !Still(f)) return false;
+    alignas(16) const float v[4] = { 0, .02f, 0, 0 };
+    Fn<void (*)(uintptr_t, uint32_t, const float*)>(B->body_speed)(site + B->physics, id, v);
+    return !Asleep(Motion(f.body));
+}
 bool Lay(uintptr_t site, uintptr_t m, const double at[3], float kg, float damp, const Lying& l) {
     double v[3], w[3];
     const float* q = l.turned;
     if (std::fabs(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3] - 1) > .01f || !std::isfinite(l.at[0] + l.at[1] + l.at[2]) || !Speed(site, m, at, kg, damp, v, w)) return false;
     __try {
         float* n = Motion(hand.body);
-        if (*(uint32_t*)&n[0x70 / 4] == 0xFFFFFFFF) return false;      // asleep: the physics would not notice
+        if (Asleep(n) && !Wake(site, hand)) return false;           // asleep the physics would not notice
         memcpy((void*)hand.body, l.at, sizeof l.at);
         memcpy((void*)(hand.body + 0x20), l.turned, sizeof l.turned);
         for (int k = 0; k < 3; k++) n[k] = n[4 + k] = 0;

@@ -7,7 +7,7 @@
 
 namespace tags {
 struct Thing { uintptr_t m = 0; uint32_t id = 0; std::string item; double at[3] = {}; };
-struct Saved { std::string item; uint32_t id = 0; double at[3] = {}; };
+struct Saved { std::string item; uint32_t id = 0; double at[3] = {}, within = 1.2; };      // within: m it may be from there and still be the same
 void Open(const std::vector<Saved>& was);
 void Tick();                                                       // before anything else of ours
 const std::vector<Thing>& All();

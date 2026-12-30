@@ -1,6 +1,7 @@
 #include "poles.h"
 #include "game/hold.h"
 #include "host.h"
+#include "setdown.h"
 #include "tags.h"
 #include <algorithm>
 #include <cmath>
@@ -19,7 +20,8 @@ Pole* Near(double x, double z, double within) {
     return best;
 }
 static std::vector<uint32_t> half;
-void Open(const std::vector<uint32_t>& was) { all.clear(); half = was; game::ForgetHeld(); }
+static std::vector<Stood> stood;
+void Open(const std::vector<uint32_t>& was, std::vector<Stood> firm) { all.clear(); half = was; stood = std::move(firm); game::ForgetHeld(); }
 void Close() { all.clear(); game::ForgetHeld(); }
 
 static void Find() {
@@ -45,6 +47,25 @@ static bool Read(Pole& p, pole::Lie* l) {                          // where it i
         l->speed = std::max(l->speed, 60 * std::hypot(end[e][0] - p.was[e][0], end[e][1] - p.was[e][1], end[e][2] - p.was[e][2]));
         memcpy(p.was[e], end[e], sizeof p.was[e]);
     }
+    return true;
+}
+constexpr double MASS[3] = { 0, .175, 0 };
+static bool Again(Pole& p) {                                       // true: it is not back up yet
+    const auto s = std::find_if(stood.begin(), stood.end(), [&](const Stood& k) { return k.id == p.id; });
+    if (s == stood.end()) return false;
+    double off = 0;
+    for (int k = 0; k < 3; k++) off = std::max({ off, std::fabs(p.at[k] - s->at[k]), std::fabs(p.up[k] - s->up[k]) * 2, std::fabs(p.front[k] - s->front[k]) });
+    if (off < .01 || ticks > 240) {                                // exactly: a little further over, and the ground would not take it any more
+        if (off >= .01) ml->Log(MOD, "pole %u could not be put up again, it is %.2f off", p.id, off);
+        stood.erase(s);
+        return false;
+    }
+    const Point& butt = host::At("pole", "butt");
+    setdown::Place to{};
+    for (int k = 0; k < 3; k++) { to.axis[1][k] = s->front[k]; to.axis[2][k] = s->up[k]; to.axis[0][k] = s->front[(k + 1) % 3] * s->up[(k + 2) % 3] - s->front[(k + 2) % 3] * s->up[(k + 1) % 3]; }
+    for (int k = 0; k < 3; k++) to.at[k] = s->at[k] - to.axis[0][k] * butt.at[0] - to.axis[1][k] * butt.at[1] - to.axis[2][k] * butt.at[2];
+    game::LetGo(p.m);
+    if (setdown::Put(p.m, MASS, KG, DAMP, to) && off > .3) ml->Log(MOD, "pole %u had come down while the mod was off: it stands again", p.id);
     return true;
 }
 static bool Keep(Pole& p) {
@@ -77,7 +98,7 @@ void Tick() {
     for (size_t i = 0; i < all.size(); i++) {
         Pole& p = all[i];
         pole::Lie l;
-        if (!Read(p, &l)) continue;
+        if (!Read(p, &l) || Again(p)) continue;
         if (p.state.firm ? (ticks + i) % 30 == 0 : (ticks + i) % 6 == 0 || !p.state.seen) p.look = pole::At(l, high);      // a firm one does not run away
         const bool first = !p.state.seen;
         if (const auto h = std::find(half.begin(), half.end(), p.id); h != half.end()) { half.erase(h); Grip(p); }
