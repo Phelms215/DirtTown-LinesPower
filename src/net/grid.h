@@ -12,6 +12,9 @@ namespace grid {
 constexpr double KV = 12.47, HOUSE_KV = .24;                       // between two wires of a line; across a house's two hot legs
 constexpr double SUPPLY_KVA = 500, SUPPLY_AMPS = 25, POT_KVA = 25, FUSE_AMPS = 6, GENERATOR_KVA = 60, LINE_AMPS = 400, CABLE_AMPS = 250;
 
+struct Takes { double kw, amps; const char* curve; };              // at most; of its main breaker; how that goes over the day
+constexpr Takes HOUSE_TAKES{ 8, 100, "house" }, WORKSHOP_TAKES{ 18, 200, "shop" };
+
 struct Wire { uint32_t id = 0, a = 0, b = 0; double metres = 0; bool up = true; std::string soil; double wet = 0; };      // not up: it is tied at a only, and lies on that soil
 struct Pot { uint32_t id = 0, pole = 0; int wire = 0; };           // a transformer whose lead is clamped to that one of the pole's three wires. pole 0: to none yet
 struct Cable { uint32_t id = 0, from = 0, to = 0; double metres = 0; };      // from a transformer or a generator to a building

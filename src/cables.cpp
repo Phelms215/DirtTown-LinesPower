@@ -2,6 +2,7 @@
 #include "api.h"
 #include "bucket.h"
 #include "mains.h"
+#include "net/layout.h"
 #include "pots.h"
 #include "tags.h"
 #include "work.h"
@@ -12,7 +13,7 @@ using namespace host;
 using rope::V;
 using wires::Of;
 namespace cables {
-constexpr double ARM = 2.8, MAST = 2.2, PLUG = 1.7, TIGHT = 1.003;  // m one reaches to a transformer's cable, to a building's meter (it is pulled up the mast from there), to a plug; how much longer than straight it hangs
+constexpr double ARM = 2.8, MAST = 2.2, PLUG = 1.7, TIGHT = layout::TIGHT;      // m one reaches to a transformer's cable, to a building's meter (it is pulled up the mast from there), to a plug; how much longer than straight it hangs
 static std::vector<Cable> all;
 static uint32_t next = 1;
 

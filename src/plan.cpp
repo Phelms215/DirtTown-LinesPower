@@ -1,0 +1,329 @@
+#include "plan.h"
+#include "api.h"
+#include "cables.h"
+#include "host.h"
+#include "jobs.h"
+#include "line/pole.h"
+#include "loads.h"
+#include "net/layout.h"
+#include "poles.h"
+#include "pots.h"
+#include "tags.h"
+#include "wires.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+using namespace host;
+using rope::V;
+namespace plan {
+static_assert(layout::PLANNED == (int)PLAN_PLANNED && layout::BUILT == (int)PLAN_BUILT && layout::DAMAGED == (int)PLAN_DAMAGED && layout::REEL == cables::METRES);
+constexpr unsigned LOOKS = 60, AFTER = 400;                        // ticks from look to look at what stands there; and before the first, for everything to be in its place again
+constexpr const char *SECTION = "power", *TYPES = "power.", *MARK = "power.stands";      // the last: our note on a piece
+
+struct Sort { layout::Kind kind; const char *type, *title, *about; float w, l, h, step; const char* model; };
+static const Sort SORTS[] = {
+    { layout::SUPPLY, "power.supply", "Grid supply", "Where a line gets its power. Stand it within 25 m of the first pole.", 2.7f, 1.9f, 2.8f, 10, "supply" },
+    { layout::POLE, "power.pole", "Wood pole, 12 m", "Carries the wire. Drag a row of them and the line hangs between. The long side of its box is the crossarm.", 2.5f, .4f, 10.2f, (float)layout::STEP, "pole" },
+    { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply.", .032f, 0, 0, 0, nullptr },
+    { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and makes 240 V for the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
+    { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to a house or a workshop. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
+    { layout::HOUSE, "power.house", "House, 8 x 6 m", "Takes up to 8 kW. The cable goes to the mast on its side.", 8, 6, 4.8f, 20, "house" },
+    { layout::WORKSHOP, "power.workshop", "Workshop, 14 x 9 m", "Takes up to 18 kW. The cable goes to the mast on its side.", 14, 9, 5.4f, 24, "workshop" },
+    { layout::GENERATOR, "power.generator", "Generator, 60 kVA", "Power where there is no line. It has plugs for three cables.", 1.1f, 2.6f, 1.7f, 10, "generator" },
+};
+static const Sort* Of(const char* type) { for (const Sort& s : SORTS) if (!strcmp(s.type, type)) return &s; return nullptr; }
+static const Sort& Of(layout::Kind k) { for (const Sort& s : SORTS) if (s.kind == k) return s; return SORTS[0]; }
+static bool Joins(layout::Kind k) { return k == layout::LINE || k == layout::CABLE; }
+
+static layout::Sizes sizes;
+static layout::Plan drawn;                                         // the plan, as it was when `seen`
+static layout::Loads loads;
+static unsigned seen = 0, seen_at = 0;
+static bool fresh = false, worked = false;                         // drawn is what Planner has; loads go with it
+static double Ground(double x, double z) { return planner->Ground(x, z); }
+static double Yaw(const float ahead_[3]) { return std::atan2(ahead_[0], ahead_[2]); }
+
+// ---- the plan, with what is built where it really stands
+static std::string Note(uint32_t id) { char s[96] = ""; planner->Note(id, MARK, s, sizeof s); return s; }
+static std::vector<PlanPiece> Pieces() {
+    std::vector<PlanPiece> v((size_t)std::max(0, planner->Pieces(TYPES, nullptr, 0)));
+    v.resize((size_t)std::clamp(planner->Pieces(TYPES, v.data(), (int)v.size()), 0, (int)v.size()));
+    return v;
+}
+static bool Really(uint32_t tag, layout::Thing* t) {               // where that one is, and where its wires and cables are tied
+    const tags::Thing* g = tags::Of(tag);
+    machine::Part b;
+    double p[3];
+    if (!g) return false;
+    if (t->kind == layout::POLE) {
+        const poles::Pole* o = poles::Of(tag);
+        if (!o || !wires::Pins(tag, t->tie)) return false;
+        const double y = Ground(o->at[0], o->at[2]);
+        t->at = { o->at[0], std::isfinite(y) ? y : o->at[1] + pole::RIGHT_DEPTH, o->at[2] }; t->yaw = std::atan2(o->front[0], o->front[2]);
+        return true;
+    }
+    if (!machine::Body(g->m, g->item == "lp_generator_trailer" ? "frame" : "thing", &b)) return false;
+    t->at = wires::Of(b.at); t->yaw = Yaw(b.forward);
+    if (t->kind == layout::SUPPLY) return wires::Pins(tag, t->tie);
+    if (t->kind == layout::TRANSFORMER) {
+        const pots::Pot* o = pots::Of(tag);
+        if (!o || !pots::Low(*o, p)) return false;
+        t->wire = o->joined ? o->wire : -1;
+        t->tie[0] = t->tie[1] = t->tie[2] = wires::Of(p);
+        return true;
+    }
+    for (int i = 0; i < 3; i++) {
+        if (!World(g->m, host::At(g->item.c_str() + 3, t->kind == layout::GENERATOR ? Says("plug_%d", i + 1).c_str() : "service"), p)) return false;
+        t->tie[i] = wires::Of(p);
+    }
+    return true;
+}
+static void Read() {
+    if (fresh && seen == planner->Changes() && ticks - seen_at < 120) return;
+    seen = planner->Changes(); seen_at = ticks; fresh = true; worked = false;
+    drawn = {};
+    std::map<uint32_t, uint32_t> tag;
+    for (const PlanPiece& p : Pieces()) {
+        const Sort* s = Of(p.type);
+        if (!s) continue;
+        const layout::State state = (layout::State)p.state;
+        if (Joins(s->kind)) { if (p.ends[0] && p.ends[1]) drawn.runs.push_back({ p.id, s->kind, state, p.ends[0], p.ends[1], 0 }); continue; }
+        layout::Thing t;
+        t.id = p.id; t.kind = s->kind; t.state = state; t.at = t.drawn = wires::Of(p.at); t.yaw = p.yaw;
+        if (state == layout::BUILT && site) if (const uint32_t k = layout::Read(Note(p.id)).tag) {
+            layout::Thing real = t;
+            if (Really(k, &real)) { drawn.things.push_back(real); tag[p.id] = k; continue; }
+        }
+        layout::Stand(sizes, &t);
+        drawn.things.push_back(t);
+    }
+    if (tag.empty()) return;
+    for (layout::Run& r : drawn.runs) if (r.state == layout::BUILT && tag.count(r.a) && tag.count(r.b)) {
+        const uint32_t a = tag[r.a], b = tag[r.b];
+        if (r.kind == layout::LINE) { for (const wires::Span& s : wires::All()) if (s.Up() && ((s.end[0] == a && s.end[1] == b) || (s.end[0] == b && s.end[1] == a))) r.metres = s.metres; }
+        else for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && ((from == a && to == b) || (from == b && to == a))) r.metres = c.metres;
+    }
+    // what other mods brought, where it is joined to one of these
+    std::map<uint32_t, uint32_t> piece;
+    for (const auto& [id, t] : tag) piece[t] = id;
+    for (const guests::Thing& o : api::Guests().All()) {
+        if (o.kind == guests::LINE) { for (const wires::Span& s : wires::All()) for (int e = 0; e < 2; e++) if (s.Up() && s.end[e] == o.id && piece.count(s.end[1 - e])) drawn.guests.push_back({ piece[s.end[1 - e]], o.kw, o.amps, s.metres }); }
+        else if (o.kind == guests::BUILDING) for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && to == o.id && piece.count(from)) drawn.guests.push_back({ piece[from], o.kw, o.amps, c.metres });
+    }
+}
+static const layout::Load& LoadOf(uint32_t id) {
+    static const layout::Load none;
+    if (!worked) { loads = layout::Work(drawn); worked = true; }
+    const auto i = loads.find(id);
+    return i == loads.end() ? none : i->second;
+}
+
+// ---- what Planner asks
+static int No(char* why, int n, const std::string& what) { if (why && n > 0) snprintf(why, (size_t)n, "%s", what.c_str()); return 0; }
+static int PlacePole(PlanPiece* p, char* why, int n) {
+    Read();
+    return layout::Pole(drawn, p->at[0], p->at[2], layout::APART) ? No(why, n, "There is a pole already. To go on from it, draw a line") : 1;
+}
+static int PlaceTransformer(PlanPiece* p, char* why, int n) {
+    Read();
+    const layout::Thing* on = layout::Pole(drawn, p->at[0], p->at[2], 4);
+    if (!on) return No(why, n, "It hangs on a pole. Click on one");
+    if (layout::On(drawn, *on)) return No(why, n, "That pole has a transformer already");
+    const V at = layout::Out(*on, sizes.hung);
+    p->at[0] = at.x; p->at[1] = at.y; p->at[2] = at.z; p->yaw = (float)on->yaw;
+    return 1;
+}
+static int Join(const char* type, const PlanPiece* from, const PlanPiece* to, char* why, int n) {
+    Read();
+    const Sort* s = Of(type);
+    const layout::Thing *a = from ? drawn.Of(from->id) : nullptr, *b = drawn.Of(to->id);
+    if (!s || (from && !a)) return No(why, n, "It cannot begin there");
+    if (!b) return No(why, n, s->kind == layout::LINE ? "A power line goes from pole to pole, or to a grid supply" : "A cable goes from a transformer or a generator to a house or a workshop");
+    const std::string no = layout::May(drawn, s->kind, a, *b);
+    return no.empty() ? 1 : No(why, n, no);
+}
+static bool Ends(const PlanPiece* p, const layout::Thing** a, const layout::Thing** b, double* metres) {
+    Read();
+    *a = drawn.Of(p->ends[0]); *b = drawn.Of(p->ends[1]); *metres = 0;
+    for (const layout::Run& r : drawn.runs) if (p->id && r.id == p->id) *metres = r.metres;
+    return *a && *b;
+}
+static int Path(const PlanPiece* p, int strand, PlanPoint* out, int most) {
+    const layout::Thing *a, *b;
+    double metres;
+    if (!Ends(p, &a, &b, &metres)) return 0;
+    const std::vector<V> v = layout::Strand(*a, *b, metres, strand, std::clamp((int)(rope::Flat(a->at, b->at) / 3), 6, 26), Ground);
+    const int n = std::min((int)v.size(), most);
+    for (int i = 0; i < n; i++) out[i] = { v[(size_t)i].x, v[(size_t)i].y, v[(size_t)i].z };
+    return n;
+}
+struct Lines {                                                     // the facts about a piece, one after the other
+    PlanFact* out;
+    int most, n = 0;
+    void Add(const char* title, const std::string& text) { if (n < most) { snprintf(out[n].title, sizeof out[n].title, "%s", title); snprintf(out[n].text, sizeof out[n].text, "%s", text.c_str()); n++; } }
+};
+static int RunFacts(const PlanPiece* p, PlanFact* out, int most) {
+    const layout::Thing *a, *b;
+    double metres;
+    Lines l{ out, most };
+    const Sort* s = Of(p->type);
+    if (!s || !Ends(p, &a, &b, &metres)) return 0;
+    const layout::Hung h = layout::Look(*a, *b, metres, Ground);
+    l.Add(s->kind == layout::LINE ? "Wire" : "Cable", Says(s->kind == layout::LINE ? "%.0f m" : "%.0f of 60 m", h.metres));
+    if (h.low > 1e8) { if (s->kind == layout::CABLE) l.Add("It lies", "on the ground"); return l.n; }
+    l.Add("Sag", Says("%.1f m", h.sag));
+    l.Add("Lowest", h.low < .1 ? "on the ground" : Says("%.1f m over the ground", h.low));
+    return l.n;
+}
+static int Facts(const PlanPiece* p, PlanFact* out, int most) {
+    Read();
+    Lines l{ out, most };
+    const layout::Thing* t = drawn.Of(p->id);
+    if (!t) return 0;
+    const layout::Load& w = LoadOf(t->id);
+    double off = 0;
+    switch (t->kind) {
+    case layout::POLE:
+        l.Add("Hole", Says("%.1f m deep", pole::RIGHT_DEPTH));
+        l.Add("Crossarm", !layout::Askew(drawn, *t, &off) ? "no line yet" : std::fabs(off) < 5 ? "square to the line" : Says("turn it %.0f deg %s", std::fabs(off), off > 0 ? "left" : "right"));
+        if (layout::On(drawn, *t)) l.Add("Carries", "a transformer");
+        break;
+    case layout::TRANSFORMER: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::POT_KVA)); break;
+    case layout::GENERATOR: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::GENERATOR_KVA)); break;
+    case layout::SUPPLY: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::SUPPLY_KVA)); break;
+    default:
+        l.Add("Takes", Says("up to %.0f kW", t->kind == layout::HOUSE ? grid::HOUSE_TAKES.kw : grid::WORKSHOP_TAKES.kw));
+        l.Add("Gets", w.fed ? Says("%.0f V", w.volts) : "no power yet");
+    }
+    return l.n;
+}
+static int Needs(const PlanPiece* p, PlanNeed* out, int most) {
+    Read();
+    const Sort* s = Of(p->type);
+    int n = 0;
+    if (!s) return 0;
+    const layout::Run r{ p->id, s->kind, layout::PLANNED, p->ends[0], p->ends[1], 0 };
+    for (const layout::Need& k : layout::Needs(drawn, s->kind, &r)) if (n < most) { snprintf(out[n].item, sizeof out[n].item, "%s", k.item); out[n++].amount = k.amount; }
+    return n;
+}
+static void Check() {
+    fresh = false;                                                 // the ground may have been dug since
+    Read();
+    LoadOf(0);
+    for (const layout::Warning& w : layout::Check(drawn, loads, Ground)) planner->Warn(w.id, w.text.c_str());
+}
+static void Tell() {
+    sizes = layout::Measure(host::At);
+    if (!sizes.whole) { ml->Log(MOD, "nothing for Planner: lines_power_models/figures.toml is not whole. Unpack the mod again"); return; }
+    const PlanSection section = { SECTION, "Power", layout::COLOR, Check };
+    planner->Section(&section);
+    for (const Sort& s : SORTS) {
+        const std::string model = folder + "lines_power_models/lp_plan_" + (s.model ? s.model : ""), bars = model + ".mesh", solid = model + "_solid.mesh";
+        PlanKind k = {};
+        k.type = s.type; k.title = s.title; k.about = s.about; k.section = SECTION; k.flags = PLAN_FREE;
+        k.w = s.w; k.l = s.l; k.h = s.h; k.step = s.step; k.needs = Needs;
+        if (Joins(s.kind)) { k.shape = PLAN_LINE; k.join = Join; k.path = Path; k.facts = RunFacts; }
+        else { k.shape = PLAN_THING; k.facts = Facts; k.model = bars.c_str(); k.solid = solid.c_str(); }
+        if (s.kind == layout::POLE) { k.link = "power.line"; k.place = PlacePole; }
+        if (s.kind == layout::TRANSFORMER) k.place = PlaceTransformer;
+        if (!planner->Tell(&k)) ml->Log(MOD, "Planner did not take %s: its own lines in this log say why", s.type);
+    }
+}
+
+// ---- what stands on the map
+struct Rest { V at{}; bool stands = false; };                      // of what is set down: where it came to rest
+static std::map<uint32_t, Rest> rests;
+static bool looked = false;
+static bool Rests(const tags::Thing& t, const char* body, double* yaw_) {      // upright on the ground, on no hook and no truck, and no longer moving
+    machine::Part b;
+    Rest& r = rests[t.id];
+    if (!machine::Body(t.m, body, &b)) return r.stands = false;
+    const V now = wires::Of(b.at);
+    const double g = game::Ground(site, now.x, now.z), moved = rope::Far(now, r.at);
+    *yaw_ = Yaw(b.forward);
+    if (b.up[1] < .97f || !std::isfinite(g) || std::fabs(now.y - g) > (t.item == "lp_house" || t.item == "lp_workshop" ? 1.2 : .8) || loads::PullOn(t.m) > 500) { r = { now, false }; return false; }
+    if (moved < .05) r.stands = true;
+    else if (!r.stands || moved > 1.5) r = { now, false };         // a push does not make it another one
+    return r.stands;
+}
+static std::vector<layout::Real> Standing() {
+    static const struct { const char *item, *body; layout::Kind kind; } SET[] = { { "lp_supply", "thing", layout::SUPPLY }, { "lp_house", "thing", layout::HOUSE }, { "lp_workshop", "thing", layout::WORKSHOP },
+        { "lp_generator", "thing", layout::GENERATOR }, { "lp_generator_trailer", "frame", layout::GENERATOR } };
+    std::vector<layout::Real> v;
+    for (const poles::Pole& p : poles::All()) if (p.state.firm) {
+        const double g = game::Ground(site, p.at[0], p.at[2]);
+        v.push_back({ p.id, layout::POLE, { p.at[0], std::isfinite(g) ? g : p.at[1] + pole::RIGHT_DEPTH, p.at[2] }, std::atan2(p.front[0], p.front[2]), false });
+    }
+    for (const pots::Pot& p : pots::All()) if (const tags::Thing* t = tags::Of(p.id); t && p.On()) if (machine::Part b; machine::Body(t->m, "thing", &b)) v.push_back({ p.id, layout::TRANSFORMER, wires::Of(b.at), Yaw(b.forward), false });
+    std::erase_if(rests, [](const auto& r) { return !tags::Of(r.first); });
+    for (const tags::Thing& t : tags::All()) for (const auto& s : SET) if (double yaw_ = 0; t.item == s.item && Rests(t, s.body, &yaw_)) v.push_back({ t.id, s.kind, rests[t.id].at, yaw_, !strcmp(s.body, "frame") });
+    return v;
+}
+static std::vector<layout::Strung> Hanging() {
+    std::vector<layout::Strung> v;
+    for (const wires::Span& s : wires::All()) if (s.Up()) v.push_back({ layout::LINE, s.end[0], s.end[1] });
+    for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to)) v.push_back({ layout::CABLE, from, to });
+    return v;
+}
+static uint32_t Add(const layout::Piece& p, const PlanPiece* like = nullptr) {      // like: on the drawing of that one
+    PlanPiece q = {};
+    if (like) q = *like;
+    snprintf(q.type, sizeof q.type, "%s", Of(p.kind).type);
+    q.id = 0; q.state = (int)p.state; q.at[0] = p.at.x; q.at[1] = p.at.y; q.at[2] = p.at.z; q.yaw = (float)p.yaw; q.ends[0] = p.ends[0]; q.ends[1] = p.ends[1];
+    const uint32_t id = planner->Add(&q);
+    if (id) planner->SetNote(id, MARK, p.note.c_str());
+    return id;
+}
+static void Do(const layout::Step& s) {
+    const layout::Piece& p = s.piece;
+    switch (s.what) {
+    case layout::Step::TURN: planner->SetState(p.id, (int)p.state); break;
+    case layout::Step::NOTE: planner->SetNote(p.id, MARK, p.note.c_str()); break;
+    case layout::Step::REMOVE: planner->Remove(p.id); break;
+    case layout::Step::ADD: Add(p); break;
+    case layout::Step::MOVE: {                                     // Planner cannot move a piece for us: a new one takes its place, and the planned lines that hung on it
+        PlanPiece was;
+        const uint32_t id = planner->Piece(p.id, &was) ? Add(p, &was) : 0;
+        if (!id) break;
+        for (const PlanPiece& l : Pieces()) if (const Sort* k = Of(l.type); k && (l.ends[0] == p.id || l.ends[1] == p.id)) {
+            layout::Piece n;
+            n.kind = k->kind; n.state = (layout::State)l.state; n.note = Note(l.id);
+            for (int e = 0; e < 2; e++) n.ends[e] = l.ends[e] == p.id ? id : l.ends[e];
+            Add(n, &l);
+        }
+        planner->Remove(p.id);
+    }
+    }
+}
+static void Follow() {
+    static std::vector<layout::Real> stood;
+    static std::vector<layout::Strung> hung;
+    static unsigned left = 0;                                      // Planner's count when we were done
+    static bool added = false;
+    std::vector<layout::Real> things = Standing();
+    std::vector<layout::Strung> runs = Hanging();
+    if (!looked) { looked = true; stood.clear(); hung.clear(); left = planner->Changes() - 1; return; }      // whether something moves shows the second time
+    const bool add = planner->IsOpen() != 0;                       // what nobody planned comes on it once somebody looks at the plan
+    const auto same = [](const layout::Real& a, const layout::Real& b) { return a.tag == b.tag && a.kind == b.kind && rope::Flat(a.at, b.at) < .05; };
+    const auto alike = [](const layout::Strung& a, const layout::Strung& b) { return a.kind == b.kind && a.a == b.a && a.b == b.b; };
+    if (left == planner->Changes() && added >= add && std::equal(things.begin(), things.end(), stood.begin(), stood.end(), same) && std::equal(runs.begin(), runs.end(), hung.begin(), hung.end(), alike)) return;
+    for (int n = 0; n < 6; n++) {
+        std::vector<layout::Piece> pieces;
+        for (const PlanPiece& p : Pieces()) if (const Sort* s = Of(p.type)) pieces.push_back({ p.id, s->kind, (layout::State)p.state, wires::Of(p.at), p.yaw, { p.ends[0], p.ends[1] }, Note(p.id) });
+        const std::vector<layout::Step> steps = layout::Match(things, runs, pieces, add);
+        if (steps.empty()) break;
+        for (const layout::Step& s : steps) Do(s);
+    }
+    stood = std::move(things); hung = std::move(runs); left = planner->Changes(); added = add;
+}
+void Tick() {
+    static bool told = false;
+    if (!planner && ticks % 300 == 0) planner = PlannerBind();     // it may have come after us
+    if (!planner) return;
+    if (!told) { told = true; Tell(); }
+    if (ticks < AFTER || ticks % LOOKS != 23 || !sizes.whole || !*planner->Map() || !jobs::Keep().empty()) return;      // a contract's site is still being set up
+    Follow();
+}
+void Close() { drawn = {}; loads.clear(); rests.clear(); fresh = worked = looked = false; }
+}

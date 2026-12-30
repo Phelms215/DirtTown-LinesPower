@@ -53,7 +53,11 @@ A mod of its own, one for lines and power together. It needs Hand Tools (drill, 
 
 ## Economy and Planner
 - Prices, shop department "Line work" and the existing jobs as data files. Counts: `poles`, `line_m`, `transformers`, `powered`, `kw`. `Lays("power.")` puts down a contract's poles and wires. `Hauls` sends poles, reels and what is on a truck along.
-- Planner: its section "Power" with pole, line, transformer, service drop; checks span, load and volts.
+- Planner: the section "Power" (`src/plan.cpp`, all sums in `src/net/layout.cpp`, tried in `test/plan.cpp`): pole, line, transformer, service cable, grid supply, house, workshop, generator. Lines hang on the plan as `wires.cpp` hangs them, with the same tie points, slack and longest span. Loads and volts come from the grid the map runs on, with the plan and what stands taken together.
+  - Checks: span and cable too long, wire too near the ground, a line without a supply or without a transformer, things nothing is joined to, too much on a transformer, generator or supply, under 228 V at a building, a crossarm more than 15 degrees off its line. Only where something is still to be built.
+  - What stands on the map is matched to the plan once a second, whether Planner is open or shut: by a mark on the piece (`power.stands`), else by what is nearest. Built when it stands, damaged when it comes down. What stands there and was never planned comes on the plan as built while Planner is open, so a planned line can begin at it, and goes again with the thing.
+  - Planner cannot turn or move a piece for us. A row turns its poles square to it by itself; at a corner the plan says how far to turn the pole.
+  - Shopping list: `mod/lines_power.planner.toml` has the names and prices of `lines_power.prices.toml`. Holograms: `lp_plan_*.mesh` from `tools/holograms.py`.
 
 ## To be tried in the game before anything is built on it
 1. The auger's hole in dirt: how wide do its sides fall in, does a 12 m pole stand in it.

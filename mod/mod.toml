@@ -84,9 +84,9 @@ help = "In a bucket, or with the remote control: brings the booms home."
 [[setting]]
 name = "legs down"
 default = "Delete"
-help = "In a bucket, or with the remote control: with the remote control only."
+help = "Only with the remote control."
 
 [[setting]]
 name = "legs up"
 default = "Insert"
-help = "In a bucket, or with the remote control: with the remote control only."
+help = "Only with the remote control."
