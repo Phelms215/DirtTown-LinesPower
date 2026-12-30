@@ -1,6 +1,6 @@
 # Lines & Power: how it is built
 
-A mod of its own, one for lines and power together. It needs Hand Tools (drill, cutters, remote, reels and boxes are carried through its SDK). Economy, Planner and Concrete are used when they are there, through their SDKs. Nothing of `core/` is linked in; `rope.h` and the power calculation move over with their tests. Everything native; no script anywhere.
+A mod of its own, one for lines and power together. It needs Hand Tools (drill, cutters, remote, reels and boxes are carried through its SDK). Economy, Planner and Concrete are used when they are there, through their SDKs. Nothing of `core/` is linked in; `rope.h` moves over with its tests. Everything native; no script anywhere.
 
 ## Never
 - Nothing pops into place. No "press here, then go there". A pole that lies is the same pole that stands later.
@@ -14,7 +14,7 @@ A mod of its own, one for lines and power together. It needs Hand Tools (drill, 
 3. **Lifting:** hook on, lift, swing, lower into the hole. The claws at the boom's head keep it upright. All of it is the game's own physics.
 4. **Filling in:** the spoil goes back with a shovel, a machine, or from the truck with the auger's own scraper; or concrete from a mixer. 
 5. **It holds** when it stands within 3 degrees of upright, its foot is at least 1.5 m under the ground round it, and the ground (or hard concrete) is closed round it. Then it stands firm and wire may hang on it. Before that it leans on the claws and falls when it is let go. Dug free, or knocked with enough force, it is loose again and what hangs on it comes down.
-6. The storm job uses the same: the fallen pole is loose, a new one goes in the hole.
+6. Mending a line uses the same: the fallen pole is loose, a new one goes in the hole.
 
 ## Trucks and trailers (settled by the user; models from the old mod, new names, every ram that has to hold on a hand pump)
 | Item | Does |
@@ -39,22 +39,33 @@ A mod of its own, one for lines and power together. It needs Hand Tools (drill, 
 - A pole or trailer that goes away in the middle of the work: the line drops to the ground there, nothing is lost from the reel.
 
 ## Power
-- The calculation of `core/src/core/power.*` (volts, amps, breakers, fuses, heat), with its tests.
-- What burns stays burnt until it is replaced. Fuse at each transformer, breakers at the supply and in the house's panel: they trip in play, and are reset or renewed by hand.
-- Supply, generator (also on a trailer), house and workshop with a meter and panel. Service drop from the pole to the house with cable and the drill.
-- A live wire that lies on the ground is dangerous, and says so: sparks, the breaker trips, one gets hurt near it.
+A thing has power or it has not. Nothing else counts, and there is no limit to how many hang on one transformer.
+- A line is live when it is joined, over poles, to a grid supply that is switched on. A transformer gives power when both its bolts are in, its lead is on a live line and its fuse is shut. A generator gives power when it runs. A building has power when a cable joins it to one of the two and its main breaker is on.
+- `src/net/grid` works that out in one walk over what is joined, with its tests in `test/grid.cpp`. `mains.cpp` says twice a second what there is, and at once when something is switched; it is only worked out again when something is different.
+- Supply, generator (also on a trailer), the transformer's fuse and the main breaker are plain switches. Only the player changes them, or another mod through the SDK. A building's main breaker comes on, all else comes off, and a save keeps only those that are different. What older saves say of blown fuses, burnt transformers and heat is left alone.
+- Nobody works on a live line, and the card says why. Nothing hurts anybody.
+- A wire that came down is no line any more: what is behind it is dark.
+
+### Put off on purpose
+Not decided yet, so nothing is built for them:
+- fires from shorts
+- players getting hurt
+- how realistic failures are: phases, volts, overload
+- where generation comes in
+
+The git tag `full-power` has the detailed calculation: volts, amps, heat, fuses that blow and wires that are dangerous on the ground.
 
 ## For other mods
-`sdk/power.h`, told in `docs/sdk.md`, with an example in `sdk/example`: buildings that take power, sources on a cable or on the line, asking what is live and how much flows, clamps on poles, and news. Fiber for the Data mod hangs on the same poles through it.
+`sdk/power.h`, told in `docs/sdk.md`, with an example in `sdk/example`: buildings that take power, sources on a cable or on the line, asking what is live, clamps on poles, and news. Fiber for the Data mod hangs on the same poles through it.
 - What others brought is in `src/net/guests`, with numbers from 0x10000000 on, so that a cable or a wire can end there as at a thing of our own. `src/api.cpp` only hands it on.
 - A save keeps all of it. After loading it waits, cables and wires and all, until its mod adds it again. Without that mod the cable stays, and can be taken off by hand.
 - The top of every pole, from 1 m under where the service cable starts, is ours, even when nothing hangs there yet. Others get what is below, and our own work never asks them.
 - Nobody is called in the middle of our work. `src/net/news` compares poles and wires with how they were, and `api::Tick` tells it last of all.
 
 ## Economy and Planner
-- Prices, shop department "Line work" and the existing jobs as data files. Counts: `poles`, `line_m`, `transformers`, `powered`, `kw`. `Lays("power.")` puts down a contract's poles and wires. `Hauls` sends poles, reels and what is on a truck along.
-- Planner: the section "Power" (`src/plan.cpp`, all sums in `src/net/layout.cpp`, tried in `test/plan.cpp`): pole, line, transformer, service cable, grid supply, house, workshop, generator. Lines hang on the plan as `wires.cpp` hangs them, with the same tie points, slack and longest span. Loads and volts come from the grid the map runs on, with the plan and what stands taken together.
-  - Checks: span and cable too long, wire too near the ground, a line without a supply or without a transformer, things nothing is joined to, too much on a transformer, generator or supply, under 228 V at a building, a crossarm more than 15 degrees off its line. Only where something is still to be built.
+- Prices, shop department "Line work" and the existing jobs as data files. Counts: `poles`, `line_m`, `transformers`, `powered`, `broken`. `Lays("power.")` puts down a contract's poles and wires. `Hauls` sends poles, reels and what is on a truck along.
+- Planner: the section "Power" (`src/plan.cpp`, all sums in `src/net/layout.cpp`, tried in `test/plan.cpp`): pole, line, transformer, service cable, grid supply, house, workshop, generator. Lines hang on the plan as `wires.cpp` hangs them, with the same tie points, slack and longest span. Who will have power comes from the same walk as on the map, with the plan and what stands taken together and all of it switched on.
+  - Checks: span and cable too long, wire too near the ground, a line without a supply or without a transformer, things nothing is joined to, a crossarm more than 15 degrees off its line. Only where something is still to be built.
   - What stands on the map is matched to the plan once a second, whether Planner is open or shut: by a mark on the piece (`power.stands`), else by what is nearest. Built when it stands, damaged when it comes down. What stands there and was never planned comes on the plan as built while Planner is open, so a planned line can begin at it, and goes again with the thing.
   - Planner cannot turn or move a piece for us. A row turns its poles square to it by itself; at a corner the plan says how far to turn the pole.
   - Shopping list: `mod/lines_power.planner.toml` has the names and prices of `lines_power.prices.toml`. Holograms: `lp_plan_*.mesh` from `tools/holograms.py`.

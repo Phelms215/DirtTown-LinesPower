@@ -79,7 +79,7 @@ def wire(out):
     return finish(out, T, [p, j, tyre('wheel_r', -TRK / 2), tyre('wheel_l', TRK / 2)], ('wheel_r', 'wheel_l'), 980, (0, .74, .16), 700, sh, 3.46, 2.72, TRK, (('axle', 0),), 340, 2500, ((.86, FY + .10, 1.3), (.86, FY + .10, -1.4)), '[0.96, 0.77, 0.16]')
 
 def generator(out):
-    T = Trailer('lp_generator_trailer', 'Generator on a Trailer, 60 kVA', 'The same generator, to tow where it is needed. 240 V.')
+    T = Trailer('lp_generator_trailer', 'Generator on a Trailer, 60 kVA', 'The same generator, to tow where it is needed.')
     TRK, FY = 1.72, .60; p = Part('body')
     for s in (1, -1):
         p.cbox((s * .46, FY, .10), (.05, .07, 1.45), DARK, .012, 2); p.cbox((s * TRK / 2, .90, 0), (.15, .020, .52), DARK, .01, 0); p.box((s * .62, .86, 0), (.10, .03, .05), DARK); p.tube((s * .44, FY, 1.50), (s * .05, FY, 2.5), .045, DARK, 10)

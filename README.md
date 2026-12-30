@@ -61,13 +61,14 @@ Poles stand 80 m apart at most.
 - **Grid supply:** stands within 25 m of the first pole. Its wires are tied from a bucket. Its breaker has to be off for that.
 - **Transformer:** a crane holds it before its bracket, and you drill in two bolts from a bucket. Clamp its lead to one of the wires, take the hook off, then shut its fuse.
 - **Service cable:** 60 m on a reel, from a transformer or a generator to the meter of a house or workshop.
-- **Breakers and fuses:** the supply, each generator and each building have a breaker, and each transformer a fuse. Too much on them for too long, and they go.
-- **Never work on a live line.** It lets you know, and a live wire on the ground gives a shock to whoever comes near.
+- **Switches:** the supply and each building have a breaker, each transformer a fuse, and a generator is started and stopped. They stay as you leave them.
+- **Never work on a live line.** The card tells you when it is live. Switch the supply off first.
 
-A transformer gives 25 kW. A house takes up to 8 kW and a workshop up to 18.
+A house or workshop has power or it has not. The card at its meter says what is missing, such as "The transformer's fuse is open". One transformer does for as many
+buildings as its cables reach, and a generator has plugs for three.
 
 ## When something comes down
-A pole that is knocked over or dug free takes its wires down with it. They come off on that side and stay tied at the other.
+A pole that is knocked over or dug free takes its wires down with it. They come off on that side and stay tied at the other. What is behind them is dark until the line is up again.
 
 Set a new pole, go to the wire's **loose end** and pick it up. The card says how far away it is. Take it up in the bucket and hold `E` to tie the three wires on. The loose end
 has a little length to spare. If it is still too short for where the new pole stands, cut it at its other end, wind it up, and draw a new one.

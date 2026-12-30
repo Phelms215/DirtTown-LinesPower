@@ -53,7 +53,7 @@ lp_wire_trailer = "Carries a big reel of wire and lets it run off with a brake."
 lp_generator_trailer = "Power for a house or a workshop, wherever you park it."
 lp_pole = "With its crossarm on. Stand it in a hole of 1.8 m and fill it in."
 lp_pole_bundle = "Six poles strapped together, for the pole trailer."
-lp_transformer = "Hangs on a pole and makes 240 V for the houses near it."
+lp_transformer = "Hangs on a pole and gives power to the houses near it."
 lp_big_reel = "For the wire trailer. Too heavy to carry."
 lp_reels = "A light line that you walk along the poles first. It pulls the heavy wire after it."
 lp_cables = "Brings the power from the transformer, or from a generator, to a house."
@@ -62,7 +62,7 @@ lp_tools = "A drill, wire cutters, a bag for insulators, and a remote control fo
 lp_supply = "Where a line gets its power from."
 lp_generator = "Power without a line. It stands on the ground."
 lp_house = "A finished house with a meter on its wall. It wants power."
-lp_workshop = "A finished workshop with a meter on its wall. It wants more power than a house."
+lp_workshop = "A finished workshop with a meter on its wall. It wants power."
 
 [needs]
 lp_pole = "a truck with an auger and a crane"

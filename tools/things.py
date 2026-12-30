@@ -93,12 +93,12 @@ def bundle(out):
 
 def transformer(out, mod):
     """Stands on its own flat foot, its back to -z. Its middle is MID up, and the pole's middle line is AWAY behind it once it hangs."""
-    T = Thing('lp_transformer', 'Pole Transformer, 25 kVA', 'Hangs on a pole\'s bracket with two bolts. Turns 12 000 V into 240 V.'); MID, AWAY = goods.TR_MID, goods.TR_AWAY
+    T = Thing('lp_transformer', 'Pole Transformer, 25 kVA', 'Hangs on a pole\'s bracket with two bolts. Gives power to the buildings near it.'); MID, AWAY = goods.TR_MID, goods.TR_AWAY
     p = Part('body'); goods.transformer(p, V(0, MID, 0)); h = Part('body'); goods.transformer(h, V(0, 0, AWAY)); write_mesh(f'{mod}/lp_transformer_hung.mesh', [h])
     top = V(0, MID + goods.TR_EYE, 0); P = T.point; P('eye', top, 'the lifting eye'); P('pole', (0, MID, -AWAY), 'comes to lie on the pole\'s point `transformer`, z to the pole\'s front')
     P('bolt_1', (0, MID + .25, -AWAY + .145), 'upper bolt'); P('bolt_2', (0, MID - .25, -AWAY + .145), 'lower bolt')
-    for i, x in enumerate((.12, -.12), 1): P('high_%d' % i, (x, MID + .74, .05), '12 000 V goes on here')
-    for i, x in enumerate((.09, 0, -.09), 1): P('low_%d' % i, (x, MID + .22, .33), '240 V comes off here')
+    for i, x in enumerate((.12, -.12), 1): P('high_%d' % i, (x, MID + .74, .05), 'the lead from the line goes on here')
+    for i, x in enumerate((.09, 0, -.09), 1): P('low_%d' % i, (x, MID + .22, .33), 'the cable side: power comes off here')
     P('fuse', (.31, MID + .30, .0), 'its fuse')
     return write(out, T, p, 250, (0, .47, 0), (.30, .5, .30), [((.25, .45, .25), (0, .45, 0)), ((.05, .35, .06), (0, MID, -.30)), ((.16, .13, .06), (0, 1.09, 0))], [('lifting eye', 'left', top)])
 
@@ -154,8 +154,8 @@ def supply(out):
     for x in (-.6, .6): p.box((x, 1.05, .81), (.55, .85, .015), (72, 112, 86)); p.box((x + .42, 1.05, .835), (.03, .12, .02), STEEL); p.convex([[(x - .1, 1.4, .828), (x + .1, 1.4, .828), (x, 1.58, .828)], [(x - .1, 1.4, .836), (x + .1, 1.4, .836), (x, 1.58, .836)]], YELLOW)
     p.box((1.215, 1.25, .30), (.02, .30, .22), DARK); p.box((1.24, 1.42, .30), (.006, .06, .14), PALE)                                          # the breaker's plate; the mod draws its lever
     for i, z in enumerate((-.45, 0, .45), 1):                                   # three posts on its roof for the line
-        p.tube((-.55, 2.18, z), (-.55, 2.26, z), .07, STEEL, 12); [p.tube((-.55, 2.26 + .09 * k, z), (-.55, 2.31 + .09 * k, z), .085, GLASS, 14, .06) for k in range(5)]; p.tube((-.55, 2.70, z), (-.55, 2.80, z), .025, STEEL, 8); T.point('high_%d' % i, (-.55, 2.78, z), 'the line, 12 000 V')
-    T.point('breaker', (1.245, 1.20, .30), 'its breaker: lp_breaker.mesh, +x is out of the wall'); T.info.update(kva=500, volts=12000)
+        p.tube((-.55, 2.18, z), (-.55, 2.26, z), .07, STEEL, 12); [p.tube((-.55, 2.26 + .09 * k, z), (-.55, 2.31 + .09 * k, z), .085, GLASS, 14, .06) for k in range(5)]; p.tube((-.55, 2.70, z), (-.55, 2.80, z), .025, STEEL, 8); T.point('high_%d' % i, (-.55, 2.78, z), 'a wire of the line is tied here')
+    T.point('breaker', (1.245, 1.20, .30), 'its breaker: lp_breaker.mesh, +x is out of the wall')
     return write(out, T, p, 2200, (0, .9, 0), (1.3, 1.1, .9), [((1.3, 1.1, .9), (0, 1.1, 0))], [('lifting eye', 'left', V(1.2, 2.1, 0))])
 def gen_box(p, at, T, body='thing'):
     """The generator's housing, 1.04 x 1.24 x 2.5 m, its foot at `at`."""
@@ -164,11 +164,10 @@ def gen_box(p, at, T, body='thing'):
     for k in range(7): B((.525, .32 + k * .09, -.5), (.012, .02, .4), DARK); B((-.525, .32 + k * .09, -.5), (.012, .02, .4), DARK)
     p.tube(o + (0, 1.23, -.8), o + (0, 1.52, -.8), .05, STEEL, 10); p.tube(o + (-.3, 1.23, .3), o + (-.3, 1.30, .3), .08, RED, 12)
     B((.53, .72, .75), (.02, .28, .34), DARK); B((.552, .87, .62), (.006, .08, .12), (120, 200, 150)); [p.tube(o + (.55, .88, .84 + .07 * k), o + (.565, .88, .84 + .07 * k), .022, c, 10) for k, c in enumerate(((70, 190, 90), RED))]
-    for i, z in enumerate((.62, .75, .88), 1): p.tube(o + (.54, .52, z), o + (.60, .52, z), .038, (DARK, WHITE, RED)[i - 1], 12); T.points['plug_%d' % i] = (body, o + (.60, .52, z), 'a cable goes in here, 240 V')
+    for i, z in enumerate((.62, .75, .88), 1): p.tube(o + (.54, .52, z), o + (.60, .52, z), .038, (DARK, WHITE, RED)[i - 1], 12); T.points['plug_%d' % i] = (body, o + (.60, .52, z), 'a cable goes in here')
     B((.555, .70, .985), (.008, .10, .055), PALE); T.points['breaker'] = (body, o + (.566, .70, .985), 'its breaker: lp_breaker.mesh, +x is out of the wall'); T.points['start'] = (body, o + (.565, .88, .84), 'the start button'); T.points['exhaust'] = (body, o + (0, 1.52, -.8), 'smoke comes out here')
-    T.info.update(kva=60, volts=240)
 def generator(out):
-    T = Thing('lp_generator', 'Generator, 60 kVA', 'Power where there is no line. 240 V.'); p = Part('body'); skid(p, .55, 1.3); gen_box(p, (0, .18, 0), T); [eye(p, (0, 1.46, z), .06) for z in (.62,)]; p.box((0, 1.42, .62), (.04, .02, .08), STEEL)
+    T = Thing('lp_generator', 'Generator, 60 kVA', 'Power where there is no line.'); p = Part('body'); skid(p, .55, 1.3); gen_box(p, (0, .18, 0), T); [eye(p, (0, 1.46, z), .06) for z in (.62,)]; p.box((0, 1.42, .62), (.04, .02, .08), STEEL)
     return write(out, T, p, 1400, (0, .7, 0), (.6, .75, 1.3), [((.55, .71, 1.3), (0, .71, 0))], [('lifting eye', 'left', V(0, 1.46, .62))])
 
 # ---------------------------------------------------------------- the two buildings: works.py of the test mod, with a mast, a meter and a panel outside
@@ -189,23 +188,23 @@ def gable(p, W, L, H, up, col, over, roof, t):
         p.convex([[(s * W, H, -L), (s * W, H, L), (s * W, H + up, 0)], [(s * (W - .1), H, -L), (s * (W - .1), H, L), (s * (W - .1), H + up, 0)], [(s * W, H, -L), (s * W, H, L), (s * (W - .1), H, L), (s * (W - .1), H, -L)], [(s * W, H, L), (s * W, H + up, 0), (s * (W - .1), H + up, 0), (s * (W - .1), H, L)], [(s * W, H, -L), (s * W, H + up, 0), (s * (W - .1), H + up, 0), (s * (W - .1), H, -L)]], col)
         a = [(-W - over, H - up / L * over + .02, s * (L + over)), (W + over, H - up / L * over + .02, s * (L + over)), (W + over, H + up + .02, 0), (-W - over, H + up + .02, 0)]; b = [(x, y + t, z) for x, y, z in a]; p.convex([a, b] + [[a[i], a[(i + 1) % 4], b[(i + 1) % 4], b[i]] for i in range(4)], roof)
 def house(out, mod):
-    T = Thing('lp_house', 'House, 8 x 6 m', 'Takes 240 V from a pole: tie the cable to its mast. Meter and breakers are outside.'); p, lit = Part('body'), Part('body'); W, L, H = 4.0, 3.0, 2.7
+    T = Thing('lp_house', 'House, 8 x 6 m', 'Wants power: tie the cable to its mast. Meter and breakers are outside.'); p, lit = Part('body'), Part('body'); W, L, H = 4.0, 3.0, 2.7
     p.box((0, -.35, 0), (W + .06, .60, L + .06), CONC); p.box((0, .25 + (H - .25) / 2, 0), (W, (H - .25) / 2, L), (214, 200, 172)); gable(p, W, L, H, 1.9, (198, 182, 152), .4, (140, 66, 48), .14)
     p.box((-2.2, H + 1.7, -.9), (.32, .9, .32), (150, 92, 72)); p.box((-2.2, H + 2.64, -.9), (.38, .06, .38), CONC)
     p.box((0, 1.25, L + .02), (.48, 1.0, .03), (74, 92, 66)); p.box((0, .12, L + .5), (.9, .13, .5), CONC); p.tube((.34, 1.2, L + .05), (.34, 1.2, L + .10), .035, STEEL, 8)
     for x in (-2.3, 2.3): window(p, lit, x, 1.65, L + .02, .6, .5, 'z'); window(p, lit, x, 1.65, -L - .02, .6, .5, 'z')
     window(p, lit, -W - .02, 1.65, 0, .6, .5, 'x'); lit.box((.8, 2.25, L + .10), (.09, .12, .06), GLASS_ON); p.box((.8, 2.25, L + .07), (.07, .10, .05), DARK)
-    service(T, p, W, 0, H + 1.9 + .16); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + 1.9 + .16); write_mesh(f'{mod}/lp_house_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_house_lit.mesh')
+    service(T, p, W, 0, H + 1.9 + .16); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + 1.9 + .16); write_mesh(f'{mod}/lp_house_lit.mesh', [lit]); T.info.update(lit='lp_house_lit.mesh')
     return write(out, T, p, 60000, (0, 1.2, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .45, 1.6), (0, H + .45, 0)), ((W, .45, .6), (0, H + 1.35, 0))], [('lifting eye', 'left', V(W, H, 0))])
 def workshop(out, mod):
-    T = Thing('lp_workshop', 'Workshop, 14 x 9 m', 'Draws more than a house. Tie the cable to its mast. Meter and breakers are outside.'); p, lit = Part('body'), Part('body'); W, L, H = 7.0, 4.5, 4.4
+    T = Thing('lp_workshop', 'Workshop, 14 x 9 m', 'Wants power: tie the cable to its mast. Meter and breakers are outside.'); p, lit = Part('body'), Part('body'); W, L, H = 7.0, 4.5, 4.4
     p.box((0, -.35, 0), (W + .1, .55, L + .1), CONC); p.box((0, H / 2 + .1, 0), (W, H / 2 - .1, L), (96, 118, 128))
     for i in range(29):
         for s in (1, -1): p.box((-W + i * .5, H / 2 + .1, s * (L + .02)), (.05, H / 2 - .1, .03), (112, 134, 144))
     gable(p, W, L, H, .85, (86, 106, 116), .25, GREY, .12); p.box((-2.6, 1.85, L + .06), (1.9, 1.65, .06), PALE); [p.box((-2.6, .4 + k * .42, L + .125), (1.9, .015, .01), GREY) for k in range(8)]
     p.box((2.0, 1.25, L + .06), (.5, 1.05, .06), RED); [window(p, lit, x, 3.3, L + .06, .8, .4, 'z') for x in (2.0, 4.8)]; [window(p, lit, x, 3.0, -L - .06, .9, .5, 'z') for x in (-4.5, -1.5, 1.5, 4.5)]
     lit.box((-2.6, 3.80, L + .22), (.4, .06, .10), GLASS_ON); p.box((-2.6, 3.92, L + .18), (.45, .05, .16), DARK)
-    service(T, p, W, 0, H + .85 + .14); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + .85 + .14); write_mesh(f'{mod}/lp_workshop_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_workshop_lit.mesh')
+    service(T, p, W, 0, H + .85 + .14); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + .85 + .14); write_mesh(f'{mod}/lp_workshop_lit.mesh', [lit]); T.info.update(lit='lp_workshop_lit.mesh')
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
 def make(out, mod):

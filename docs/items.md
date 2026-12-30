@@ -467,9 +467,9 @@ The generator on one axle.
 
 | point | on | at | what it is |
 |---|---|---|---|
-| plug_1 | frame | (0.6, 1.21, 0.62) | a cable goes in here, 240 V |
-| plug_2 | frame | (0.6, 1.21, 0.75) | a cable goes in here, 240 V |
-| plug_3 | frame | (0.6, 1.21, 0.88) | a cable goes in here, 240 V |
+| plug_1 | frame | (0.6, 1.21, 0.62) | a cable goes in here |
+| plug_2 | frame | (0.6, 1.21, 0.75) | a cable goes in here |
+| plug_3 | frame | (0.6, 1.21, 0.88) | a cable goes in here |
 | breaker | frame | (0.566, 1.39, 0.985) | its breaker: lp_breaker.mesh, +x is out of the wall |
 | start | frame | (0.565, 1.57, 0.84) | the start button |
 | exhaust | frame | (0, 2.21, -0.8) | smoke comes out here |
@@ -536,11 +536,11 @@ Stands on its feet. The two lugs at its back (-z) fit the bracket of the pole.
 | pole | thing | (0, 0.5, -0.5) | comes to lie on the pole's point `transformer`, z to the pole's front |
 | bolt_1 | thing | (0, 0.75, -0.355) | upper bolt |
 | bolt_2 | thing | (0, 0.25, -0.355) | lower bolt |
-| high_1 | thing | (0.12, 1.24, 0.05) | 12 000 V goes on here |
-| high_2 | thing | (-0.12, 1.24, 0.05) | 12 000 V goes on here |
-| low_1 | thing | (0.09, 0.72, 0.33) | 240 V comes off here |
-| low_2 | thing | (0, 0.72, 0.33) | 240 V comes off here |
-| low_3 | thing | (-0.09, 0.72, 0.33) | 240 V comes off here |
+| high_1 | thing | (0.12, 1.24, 0.05) | the lead from the line goes on here |
+| high_2 | thing | (-0.12, 1.24, 0.05) | the lead from the line goes on here |
+| low_1 | thing | (0.09, 0.72, 0.33) | the cable side: power comes off here |
+| low_2 | thing | (0, 0.72, 0.33) | the cable side: power comes off here |
+| low_3 | thing | (-0.09, 0.72, 0.33) | the cable side: power comes off here |
 | fuse | thing | (0.31, 0.8, 0) | its fuse |
 
 Chains and hooks take hold at: lifting eye (0, 1.42, 0).
@@ -631,9 +631,9 @@ Where the power comes from. Fixed switchgear on a slab.
 
 | point | on | at | what it is |
 |---|---|---|---|
-| high_1 | thing | (-0.55, 2.78, -0.45) | the line, 12 000 V |
-| high_2 | thing | (-0.55, 2.78, 0) | the line, 12 000 V |
-| high_3 | thing | (-0.55, 2.78, 0.45) | the line, 12 000 V |
+| high_1 | thing | (-0.55, 2.78, -0.45) | a wire of the line is tied here |
+| high_2 | thing | (-0.55, 2.78, 0) | a wire of the line is tied here |
+| high_3 | thing | (-0.55, 2.78, 0.45) | a wire of the line is tied here |
 | breaker | thing | (1.245, 1.2, 0.3) | its breaker: lp_breaker.mesh, +x is out of the wall |
 
 Chains and hooks take hold at: lifting eye (1.2, 2.1, 0).
@@ -648,9 +648,9 @@ Chains and hooks take hold at: lifting eye (1.2, 2.1, 0).
 
 | point | on | at | what it is |
 |---|---|---|---|
-| plug_1 | thing | (0.6, 0.7, 0.62) | a cable goes in here, 240 V |
-| plug_2 | thing | (0.6, 0.7, 0.75) | a cable goes in here, 240 V |
-| plug_3 | thing | (0.6, 0.7, 0.88) | a cable goes in here, 240 V |
+| plug_1 | thing | (0.6, 0.7, 0.62) | a cable goes in here |
+| plug_2 | thing | (0.6, 0.7, 0.75) | a cable goes in here |
+| plug_3 | thing | (0.6, 0.7, 0.88) | a cable goes in here |
 | breaker | thing | (0.566, 0.88, 0.985) | its breaker: lp_breaker.mesh, +x is out of the wall |
 | start | thing | (0.565, 1.06, 0.84) | the start button |
 | exhaust | thing | (0, 1.7, -0.8) | smoke comes out here |

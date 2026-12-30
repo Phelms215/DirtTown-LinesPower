@@ -4,9 +4,11 @@ With one C header, `sdk/power.h`, your mod can
 
 * have **buildings that take power**, and the player leads a service cable to them just as to a house
 * have **sources** that give it: a turbine, a plant
-* **ask** what stands and hangs on the map, what is live and how much flows
+* **ask** what stands and hangs on the map, and what is live
 * **hang something on the poles**, such as fiber
 * **be told** when power comes and goes, when a pole stands or falls, and when a wire goes up or comes down
+
+Power is a plain yes or no: a building has it or it has not. There is no limit to what one source or transformer feeds.
 
 Lines & Power stays optional for your mod. `sdk/example` is a small mod with a pump house and a clamp on a pole.
 
@@ -42,25 +44,22 @@ static void AddOurs(uintptr_t site) {
     b.size[0] = 4; b.size[1] = 3; b.size[2] = 6;             // wide, high, long
     b.cable[0] = 2.2; b.cable[1] = 3.4;                      // the cable is tied here: 2.2 m to the left of its middle, 3.4 m up
     b.hand[0] = 2.1; b.hand[1] = 1.4;                        // and here is its meter
-    b.kw = 7.5;
     pump = power->Building(site, &b);                        // 0: refused
 }
 ```
-Your mod draws the building and its meter. Lines & Power draws the cable. The player connects it from the meter or from a bucket, sees there what the building
-gets, and switches its main breaker. If you want a card of your own at that place, set `no_card = 1` and use `Switch`.
+Your mod draws the building and its meter. Lines & Power draws the cable. The player connects it from the meter or from a bucket, sees there whether it
+has power, and switches its main breaker. If you want a card of your own at that place, set `no_card = 1` and use `Switch`.
 
 * `cable` and `hand` go with the building: to its left, up, and forward.
 * The same `mod` and `key` again puts the new one in the place of the old one, with the same number. That is how you move a building. A cable that no longer
   reaches comes off. Two mods may use the same key.
-* `SetKw(pump, 0.2)` changes what it wants, as often as you like. With 0 kW it still counts as having power.
-* A transformer on a pole gives 25 kW, our generator 60 kW. With more than that on it for long, the fuse blows or the breaker trips.
+* `off = 1` brings a new one with its main breaker off. After that it stays as the player or your mod leaves it.
 
 ```cpp
 PowerState s;
-if (power->State(pump, &s)) { s.has; s.volts; s.kw; s.why; }
+if (power->State(pump, &s)) { s.has; s.why; }
 ```
-`has` is 1 when it can run. `kw` is what it really gets: a little more or less than it wants, as the volts are. When `has` is 0, `why` says what is missing, such as
-"The transformer's fuse is open". A new building shows its power after half a second.
+`has` is 1 when it can run. When it is 0, `why` says what is missing, such as "The transformer's fuse is open". A new building shows its power after half a second.
 
 `Remove(pump)` takes it away for good. Its cable then lies there, wound up.
 
@@ -71,14 +70,13 @@ w.mod = "mymod"; w.key = "turbine"; w.title = "Wind turbine";
 w.at[0] = x; w.at[1] = y; w.at[2] = z;
 w.end_count = 1; w.ends[0][1] = 1.2; w.ends[0][2] = 0.8;     // one plug, 1.2 m up at its front
 w.hand[1] = 1.4; w.hand[2] = 0.8;                            // its breaker
-w.kw = 12;
 turbine = power->Source(site, &w);
 ```
-This one gives 240 V to service cables, as a generator does, and has one to three plugs. With `line = 1` it feeds a line with 12 470 V, as the grid supply does. Then
+This one gives power to service cables, as a generator does, and has one to three plugs. With `line = 1` it feeds a line, as the grid supply does. Then
 `ends` are the three places where the wires are tied, and the player ties them from a bucket at a pole within 25 m.
 
-`SetKw` says what it can give now. 0 is allowed: no wind. When more is asked of it than it has, its breaker trips after a while, and you are told `POWER_TRIPPED`. The player
-switches it on again, or your mod does with `Switch`. When several sources feed one line, each gives its share by its size.
+It gives power as long as its breaker is on. The player switches it, and your mod can with `Switch(turbine, 0)`: no wind, no power. With `no_card = 1` there is no
+card at it, and only your mod switches it. Several sources may feed one line: it is live as long as one of them is on.
 
 A new source comes with its breaker off, because nothing can be tied to one that is on. `on = 1` changes that.
 
@@ -91,7 +89,7 @@ If you have no notes of your own on where your building stood, ask:
 PowerState s;
 if (uint32_t id = power->Id("mymod", "pump_1")) if (power->State(id, &s)) { s.at; s.yaw; s.waits; }
 ```
-Its kW are not kept: say them again. Numbers stay the same over a save of the same map.
+Numbers stay the same over a save of the same map.
 
 When a player takes your mod out, the cable stays where it was. The player can take it off by hand, and the card there says that a mod is missing. When your mod comes back
 first, everything is as before. A building that nothing is tied to is forgotten at the next save without your mod.
@@ -106,15 +104,15 @@ int n = power->Poles(poles, 256);            // how many there are, which may be
 
 | | |
 |---|---|
-| a pole | where its foot is, whether it stands firm, whether it is live and at how many volts, its transformer, how many lines are tied to it |
-| a wire | its two ends, whether it is up, live, how many amps flow and how many it bears. All three strands are one wire here |
-| a transformer | its pole, its fuse, whether it is burnt out, volts, and the share of what it is made for |
-| a cable | what it comes from and goes to, amps |
+| a pole | where its foot is, whether it stands firm, whether it is live, its transformer, how many lines are tied to it |
+| a wire | its two ends, whether it is up, and whether it is live: never while it is down. All three strands are one wire here |
+| a transformer | its pole, whether its lead is on the line, whether its fuse is shut, and whether it gives power |
+| a cable | what it comes from and goes to, its length, and whether it is live |
 
 The ends of wires and cables are numbers of poles, transformers, buildings and sources. `State` also answers for our own houses, workshops, generators and supplies.
 
-`Changes()` goes up when something comes, goes, is switched, goes live or goes dark. Read the lists again only then. What flows changes all the time and does not count, nor
-does a pole that is being moved.
+`Changes()` goes up when something comes, goes, is switched, goes live or goes dark. Read the lists again only then. A pole that is being
+moved does not count.
 
 After a map opens, poles take a few seconds to stand as they did. Wait for `Settled()` before you decide that one has fallen.
 
@@ -154,7 +152,6 @@ static void Told(uintptr_t site, const PowerNews* n) {
 | | |
 |---|---|
 | `POWER_ON`, `POWER_OFF` | one of your buildings. A new one counts as dark, so the first news is that it has power. After a map opens it is told again |
-| `POWER_TRIPPED` | the breaker of your building or source went. `amps` is what flowed |
 | `POWER_CLAMP_GONE` | the pole is not on this map any more, and the clamp went with it |
 | `POWER_POLE_FIRM`, `_LOOSE`, `_GONE` | any pole. A loose one may still be falling |
 | `POWER_WIRE_UP`, `_DOWN` | any wire, with its two `ends` |
