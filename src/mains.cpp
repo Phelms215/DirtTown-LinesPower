@@ -129,7 +129,8 @@ bool Empty(bool pressed, bool held) {
         const bool on = On(t.id);
         if (t.item == "lp_supply" && AtHand(t, what, "breaker", 2)) {
             const bool tied = std::any_of(wires::All().begin(), wires::All().end(), [&](const wires::Span& s) { return s.Up() && (s.end[0] == t.id || s.end[1] == t.id); });
-            Card("Grid supply", on ? "Its breaker is on" : "Its breaker is off", on ? "Switch it off" : "Switch it on", nullptr, tied ? nullptr : "It is not tied to a line yet: do that from a bucket, at the pole beside it");
+            const bool fell = !tied && std::any_of(wires::All().begin(), wires::All().end(), [&](const wires::Span& s) { return s.tied[s.first] && s.end[1 - s.first] == t.id; });
+            Card("Grid supply", on ? "Its breaker is on" : "Its breaker is off", on ? "Switch it off" : "Switch it on", nullptr, tied ? nullptr : fell ? "Its wire came off. Take the loose end and tie it on here again" : "It is not tied to a line yet: do that from a bucket, at the pole beside it");
         } else if (Generator(t.item) && (AtHand(t, what, "start", 1.7, .5) || AtHand(t, what, "breaker", 1.7, .5)))
             Card("Generator", on ? "It runs" : "It stands still", on ? "Stop it" : "Start it");
         else if (const User* u = UserOf(t.item); u && (AtHand(t, what, "panel", 2) || AtHand(t, what, "meter", 2, .5))) {

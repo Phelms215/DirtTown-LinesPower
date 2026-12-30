@@ -15,6 +15,12 @@ static bool Ours(uintptr_t r, const Half& h) {
     return std::fabs(e[0] - h.x) < 5e-4f && std::fabs(e[1] - h.y) < 5e-4f && std::fabs(e[2] - h.z) < 5e-4f;
 }
 bool IsPiece(uintptr_t site, size_t i, const Half& h) { return Ours(Rock(site, i), h); }
+void Pieces(uintptr_t site, std::vector<size_t>* out) {
+    out->clear();
+    const size_t n = Rocks(site);
+    const uintptr_t first = Rock(site, 0);
+    for (size_t i = 0; i < n; i++) if (const uintptr_t r = first + i * ROCK; At<uint64_t>(r + 0x80) == CORNERS && At<int>(r) != -1) out->push_back(i);
+}
 bool RockHalf(uintptr_t site, size_t i, Half* out) {
     const uintptr_t r = Rock(site, i);
     if (!r || At<int>(r) == -1) return false;

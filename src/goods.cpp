@@ -203,9 +203,23 @@ static int KindOf(size_t rock) {
     for (int i = 0; i < ALL; i++) { const HandHalf h = Half(Of(i)); if (game::IsPiece(site, rock, { h.x, h.y, h.z })) return i; }
     return -1;
 }
+// A map has ten thousand loose rocks and a handful of these. So the rocks are gone through once a tick, for all who ask, and again when there
+// are more or fewer of them. Whoever uses one looks at it with KindOf first
+static const std::vector<size_t>& Pieces() {
+    static std::vector<size_t> v;
+    static uintptr_t of = 0;
+    static unsigned at = 0;
+    static size_t n = 0;
+    if (of == site && at == ticks && n == game::Rocks(site)) return v;
+    of = site; at = ticks; n = game::Rocks(site);
+    game::Pieces(site, &v);
+    return v;
+}
 std::vector<Lying> All(Kind k) {
     std::vector<Lying> v;
-    for (size_t i = game::Rocks(site); i-- > 0;) {
+    const std::vector<size_t>& pieces = Pieces();
+    for (size_t at = pieces.size(); at-- > 0;) {
+        const size_t i = pieces[at];
         Pose p;
         if ((int)i == carried) continue;
         if (const int n = KindOf(i); n < 0 || Of(n).kind != k || !game::RockAt(site, i, &p)) continue;
@@ -220,7 +234,7 @@ bool Named(const std::string& id, Thing* t) {
 }
 bool Nearest(const Thing* sorts, int n, double within, size_t* rock, Thing* out_, double at[3]) {
     bool found = false;
-    for (size_t i = 0; i < game::Rocks(site); i++) {
+    for (const size_t i : Pieces()) {
         Pose p;
         if ((int)i == carried || !game::RockAt(site, i, &p)) continue;
         const double d = std::hypot(p.at[0] - me[0], p.at[1] - (me[1] - .5), p.at[2] - me[2]);

@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 struct Pose { float x[4], y[4], z[4], pad[4]; double at[4]; };     // the game's own layout: left, up, forward, place
 static_assert(sizeof(Pose) == 0x60);
@@ -44,6 +45,7 @@ bool AddPiece(uintptr_t site, const Half& half, float kg, const double at[3], fl
 // The same with another cross-section: four corners as shares of the half size, -1 to 1 across and up. A board with its braces is one
 bool AddBar(uintptr_t site, const Half& half, const float cross[4][2], float kg, const double at[3], float yaw);
 bool IsPiece(uintptr_t site, size_t i, const Half& half);
+void Pieces(uintptr_t site, std::vector<size_t>* out);              // all of ours, of any mod, in the order they lie in
 void CallPiece(const Half& half, const char* four_letters);        // what the game's prompt says in place of "rock"
 size_t Rocks(uintptr_t site);
 bool RockAt(uintptr_t site, size_t i, Pose* out);

@@ -193,8 +193,20 @@ void Remote(HandHeld* h) {                                         // it stays w
 // What lies in a bucket sleeps there, and the game would leave it hanging in the air when the bucket goes away under it. So it is woken with
 // the bucket's own speed: then it comes along
 static void Along() {
+    constexpr unsigned ROUND = 20;                                 // ticks for all the rocks there are, or it would be felt
+    static std::vector<size_t> close;                              // those near a bucket
+    const bool look_again = ticks % ROUND == 0;
+    if (!lying.empty()) for (size_t n = game::Rocks(site), i = n * (ticks % ROUND) / ROUND, end = n * (ticks % ROUND + 1) / ROUND; i < end; i++) {
+        Pose p;
+        if (!game::RockAt(site, i, &p)) continue;
+        for (const auto& [id, b] : lying) if (const double* at = b.first.at; std::fabs(p.at[0] - at[0]) + std::fabs(p.at[1] - at[1]) + std::fabs(p.at[2] - at[2]) < 5) { close.push_back(i); break; }
+    }
     std::vector<Rests> all;
-    const bool look_again = ticks % 20 == 0;
+    if (look_again) {
+        const int hand = game::Carried(site);
+        for (const size_t i : close) if (Pose p; (int)i != hand && game::RockAt(site, i, &p)) all.push_back({ i, { p.at[0], p.at[1], p.at[2] } });
+        close.clear();
+    }
     std::map<uint32_t, std::pair<Floor, std::vector<Rests>>> now;
     for (const trucks::Truck& t : trucks::All()) {
         Floor f;
@@ -214,9 +226,6 @@ static void Along() {
         std::vector<Rests> some;
         if (!look_again && was != lying.end()) {                   // it moves: only those that were in it
             for (const Rests& r : was->second.second) if (Pose p; game::RockAt(site, r.rock, &p)) some.push_back({ r.rock, { p.at[0], p.at[1], p.at[2] } });
-        } else if (all.empty()) {
-            const int hand = game::Carried(site);
-            for (size_t i = 0; i < game::Rocks(site); i++) if (Pose p; (int)i != hand && game::RockAt(site, i, &p)) all.push_back({ i, { p.at[0], p.at[1], p.at[2] } });
         }
         std::vector<Rests> in;
         for (const Rests& r : !look_again && was != lying.end() ? some : all) {

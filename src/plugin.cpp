@@ -20,6 +20,8 @@
 #include "company.h"
 #include <windows.h>
 #include <algorithm>
+#include <map>
+#include <string>
 
 using namespace host;
 constexpr unsigned SETTLED = 75;                                   // ticks after which everything on a map lies where it lies
@@ -39,15 +41,19 @@ static void CloseMap() {
 }
 // How long one round of ours takes, in the log every ten seconds when the setting for it is on
 struct Clock {
-    const char* of; double sum = 0, most = 0; int n = 0; LARGE_INTEGER from{};
-    void Start() { QueryPerformanceCounter(&from); }
+    const char* of; double sum = 0, most = 0; int n = 0; LARGE_INTEGER from{}, lap{};
+    std::map<std::string, double> parts;                           // the longest each took in one round
+    static double Since(LARGE_INTEGER then) { LARGE_INTEGER to, per; QueryPerformanceCounter(&to); QueryPerformanceFrequency(&per); return 1000. * (double)(to.QuadPart - then.QuadPart) / (double)per.QuadPart; }
+    void Start() { QueryPerformanceCounter(&from); lap = from; }
+    void Lap(const char* part) { double& longest = parts[part]; longest = std::max(longest, Since(lap)); QueryPerformanceCounter(&lap); }
     void Stop() {
-        LARGE_INTEGER to, per; QueryPerformanceCounter(&to); QueryPerformanceFrequency(&per);
-        const double ms = 1000. * (double)(to.QuadPart - from.QuadPart) / (double)per.QuadPart;
+        const double ms = Since(from);
         sum += ms; most = std::max(most, ms);
         if (++n < 600) return;
-        if (trucks::Traces()) ml->Log(MOD, "%s: %.3f ms on average, %.3f at most", of, sum / n, most);
-        sum = most = 0; n = 0;
+        std::string slow;
+        for (const auto& [part, longest] : parts) if (longest > .3) slow += Says(", %s %.1f", part.c_str(), longest);
+        if (trucks::Traces()) ml->Log(MOD, "%s: %.3f ms on average, %.3f at most%s", of, sum / n, most, slow.c_str());
+        sum = most = 0; n = 0; parts.clear();
     }
 };
 static Clock tick_clock{ "tick" }, draw_clock{ "draw" };
@@ -87,19 +93,12 @@ static void Tick(uintptr_t s) {
     poles::Tick();
     pots::Tick();
     if (ticks < SETTLED) { loads::Wait(); return; }
-    bucket::Tick();
-    trucks::Tick();
-    loads::Tick();
-    reels::Tick();
-    pulls::Tick();
-    wires::Tick();
-    cables::Tick();
-    mains::Tick();
-    jobs::Tick();
-    plan::Tick();
-    goods::Tick();
-    work::Tick();
-    keep::Tick(s);
+    static constexpr struct { const char* of; void (*tick)(); } PARTS[] = {
+        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
+        { "mains", mains::Tick }, { "jobs", jobs::Tick }, { "plan", plan::Tick }, { "goods", goods::Tick }, { "work", work::Tick } };
+    tick_clock.Lap("ground");
+    for (const auto& part : PARTS) { part.tick(); tick_clock.Lap(part.of); }
+    keep::Tick(s); tick_clock.Lap("keep");
     tick_clock.Stop();
     api::Tick();                                                   // last: it calls other mods, and they may change anything
 }

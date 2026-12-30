@@ -278,9 +278,9 @@ bool Held(HandHeld* h) {
     if (!s) return false;
     const pull::Grip g = pull::Follow(s->loose, Hands(s->loose), &good);
     if (g == pull::SLIPPED) { LetGo(); goods::UseUp(); work::Changed(); ml->Toast("It is tight: it slipped out of your hands"); return true; }
-    if (g == pull::TIGHT) { Card("Power wire", "It is tight", nullptr, nullptr, "It is not long enough to go any farther"); return true; }
     V at{};
     const uint32_t pole = PoleHere(&at), other = s->end[s->first];
+    if (g == pull::TIGHT && (!pole || pole == other)) { Card("Power wire", "It is tight", nullptr, nullptr, "It is not long enough to go any farther"); return true; }      // beside the insulators it is drawn tight anyway
     if (!pole || pole == other) {
         Card("Power wire", Says("%.0f m of it, tied at the other end", s->metres), nullptr, bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr, bucket::Aboard() ? "Bring the bucket up to the crossarm it goes to" : "Take it to the supply, or up in a bucket to the pole it goes to");
         return true;
