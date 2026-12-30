@@ -14,7 +14,7 @@ using namespace host;
 using pull::V;
 using wires::Of;
 namespace pulls {
-constexpr double REACH = 2.3, FOOT = 2.2;                          // m to a crossarm's roller; m to a pole's foot
+constexpr double REACH = 2.7, FOOT = 2.2;                          // m to a crossarm's roller; m to a pole's foot
 struct Line {
     pull::Job job;
     std::vector<V> guide, wire;                                    // where each metre of them is
@@ -210,7 +210,7 @@ bool Empty(bool pressed, bool other, bool held) {
         pull::Job& j = l.job;
         for (size_t k = 0; k < j.poles.size(); k++) {              // it runs over this pole
             const pull::Pole* p = world.PoleOf(j.poles[k]);
-            if (!p || work::Far(&p->roller.x) > REACH) continue;
+            if (!p || work::Far(&p->roller.x) > REACH + (work::Share() > 0 ? .4 : 0)) continue;
             const std::string going = Says("%.0f%%", work::Share() * 100);
             if (j.stage == pull::DRAW) {
                 if (j.run.stuck != (int)k) continue;
