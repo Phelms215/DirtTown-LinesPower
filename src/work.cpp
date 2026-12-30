@@ -49,7 +49,7 @@ void Held(const goods::Thing& t, HandHeld* h) {
         if (!pulls::Held(t, h) && ticks - since > 90) goods::UseUp();      // a line that is not there any more
         return;
     }
-    if (bucket::Aboard() && look < -.35 && bucket::Hangs(t, h->work_pressed != 0)) return;      // who looks down at a hook on the rim means the hook
+    if (bucket::Aboard() && bucket::Hangs(t, h->work_pressed != 0)) return;      // who looks down at a hook on the rim means the hook
     if (cables::Held(t, h) || fit::Held(t, h)) return;
     if (t.kind == goods::CUTTERS && (wires::Cutters(h) || reels::Cutters(h))) return;
     if (bucket::Hangs(t, h->work_pressed != 0)) return;

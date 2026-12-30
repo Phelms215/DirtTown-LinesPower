@@ -79,6 +79,7 @@ static bool HookAt(const trucks::Truck& t, int i, const Floor& f, double at[3], 
 }
 static int LookedAt(const trucks::Truck& t, bool with) {
     Floor f;
+    if (aboard && look > -.35) return -1;                          // they hang below the rim: who looks level works at something else
     if (!FloorOf(t, &f)) return -1;
     const auto rim = rims.find(t.id);
     int best = -1;
