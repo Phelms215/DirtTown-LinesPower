@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds build-dll/lines_power.dll with the Visual Studio 2022 Build Tools, from WSL
 set -e; cd "$(dirname "$0")"
-TEMP_WIN=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r'); W="$(wslpath "$TEMP_WIN")/dirt_town_power_build"
+TEMP_WIN=$(cd /mnt/c && cmd.exe /c 'echo %TEMP%' 2>/dev/null | tr -d '\r'); W="$(wslpath "$TEMP_WIN")/dirt_town_$(basename "$PWD")_build"
 rm -rf "$W"; mkdir -p "$W"; cp -r src third_party "$W/"
 cat > "$W/b.bat" <<'B'
 @echo off
