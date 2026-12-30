@@ -55,7 +55,10 @@ bool Pull(Hold* h, const Load& l, const double from[3], double yaw, Push* p) {
     for (int k = 0; k < 3; k++) heavy += l.kg / 3 * l.half[k] * l.half[k] * (1 - l.axis[k][1] * l.axis[k][1]);
     if (std::fabs(l.axis[h->by][1]) > .95) return true;            // it tipped over: which way it is turned means nothing then
     constexpr double FIRM = 4;                                     // a thin one is light to turn, but it scrapes along the wall of its hole and its chain twists it back
-    p->turn = std::clamp(FIRM * heavy * BRISK * (BRISK * Round(h->turned + yaw - Heading(l, h->by)) - 2 * l.spin[1]), -TURN, TURN);
+    double arm = 0;                                                // a long one is turned from further out, wherever one took it: by its middle nobody moves a bundle of poles
+    for (int k = 0; k < 3; k++) arm = std::max(arm, l.half[k] * std::sqrt(std::max(0., 1 - l.axis[k][1] * l.axis[k][1])));
+    const double most = std::max(TURN, arm > 2 ? .6 * arm * PULL : 0);
+    p->turn = std::clamp(FIRM * heavy * BRISK * (BRISK * Round(h->turned + yaw - Heading(l, h->by)) - 2 * l.spin[1]), -most, most);
     return true;
 }
 bool Guide(const Load& l, const double to[3], double along, Push* p) {

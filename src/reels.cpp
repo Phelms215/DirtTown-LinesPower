@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 #include <set>
 
 using namespace host;
@@ -20,6 +21,8 @@ struct Bundle { uintptr_t m; double at[3]; };
 static std::vector<uintptr_t> big;
 static std::vector<Bundle> bundles;
 static std::vector<uintptr_t> cradles;                             // the pole trailers
+struct Laid { uintptr_t on; unsigned when; };
+static std::map<uintptr_t, Laid> fresh;                            // bundles just laid on a trailer: do they come to lie right?
 static std::set<uintptr_t> sits;                                   // bundles that lie on one, and have not been lifted clear of it since
 static int full = -1, steel_full = -1, empty = -1, bar = -1;
 
@@ -31,7 +34,7 @@ Trailer* Near(const double at[3], double within) {
     return best;
 }
 void Open(const All& was) {
-    all.clear(); big.clear(); bundles.clear(); cradles.clear(); sits.clear(); were = was;
+    all.clear(); big.clear(); bundles.clear(); cradles.clear(); sits.clear(); fresh.clear(); were = was;
     full = Model("lp_trailer_reel.mesh"); steel_full = Model("lp_trailer_reel_hv.mesh"); empty = Model("lp_trailer_reel_empty.mesh"); bar = Model("lp_trailer_bar.mesh");
 }
 All Metres() {
@@ -97,6 +100,10 @@ static void Loads() {
             off[0] += d * b.left[k]; off[1] += d * b.up[k]; off[2] += d * b.forward[k]; along += (double)a.forward[k] * b.forward[k];
         }
         const steady::Cradle is = steady::Over(off, along);
+        if (const auto f = fresh.find(one.m); f != fresh.end() && f->second.on == t && ticks >= f->second.when + 90) {
+            fresh.erase(f);
+            if (is != steady::LIES) SayNear(seat, "The poles do not lie right: something is in their way. Lift them off, make room behind the trailer and try again", 60);
+        }
         if (is == steady::LIES) { sits.insert(one.m); break; }
         if (is == steady::CLEAR) continue;
         if (sits.count(one.m)) break;                              // it is just being lifted off
@@ -111,7 +118,7 @@ static void Loads() {
         if (!setdown::Goal(one.m, BUNDLE_MID, 2740, .35f, to, &from, &lies) || !game::Lay(site, one.m, from.at, 2740, .35f, lies)) continue;
         loads::Open();                                             // whoever steadied it lets go
         for (const uint32_t c : chains) if (!game::ChainOff(site, c)) ml->Log(MOD, "a chain of the bundle did not come off");
-        sits.insert(one.m);
+        sits.insert(one.m); fresh[one.m] = { t, ticks };
         SayNear(seat, "The poles are on the trailer, and the chain is off", 60);
         work::Changed();
         return;

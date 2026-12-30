@@ -39,6 +39,10 @@ int main() {
     { World s{ .kg = 450, .half = { .15, .15, 6 }, .up = 1.2, .rope = 6 }; const double from[3] = { 0, 1.5, -6.6 }; Hold h = Take(See(s), from, 0); Push p; bool kept = h.on;
       for (int i = 0; i < 1500; i++) { const double me[3] = { std::fmin(1.6, i * .004), 1.5, -6.6 }; kept = kept && Pull(&h, See(s), me, 0, &p); Step(s, p); }
       Check("a pole's end comes along", kept && std::fabs(s.x - 6 * std::sin(s.yaw) - 1.6) < .15 && s.yaw < -.15); }
+    // a bundle taken by its middle turns with the player too, against a chain that twists back
+    { World s{ .kg = 2740, .half = { .5, .33, 5.9 }, .up = 1.6, .rope = 5 }; const double me[3] = { -1.4, 1.5, 0 }; Hold h = Take(See(s), me, 1.57); Push p; bool kept = h.on; int when = -1;
+      for (int i = 0; i < 1500; i++) { kept = kept && Pull(&h, See(s), me, 1.57 + std::fmin(.8, i * .02), &p); p.turn += -250 * std::tanh(s.w * 200); Step(s, p); if (when < 0 && s.yaw > .7) when = i; }
+      Check("a bundle turns in ten seconds", kept && when > 0 && when < 600); Check("and stays there", Turn(s.yaw, .8) < .12 && std::fabs(s.w) < .02); }
     // over the trailer: it is eased into line, whichever way round it hangs
     for (const double from : { .4, .4 + 3.14159 }) { World s = reel; s.yaw = from; s.x = .3; s.vz = .4; Push p; bool kept = true; double most = 0;
       for (int i = 0; i < 480; i++) { const double to[3] = { .1, 0, 0 }; kept = kept && Guide(See(s), to, 1.5708, &p); Step(s, p); most = std::fmax(most, std::hypot(p.force[0], p.force[2])); }
