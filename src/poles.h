@@ -17,6 +17,7 @@ struct Pole {
 void Open();
 void Close();
 void Tick();
+bool Grip(Pole& p);                                                // dirt is about to go in round it: it is kept as it stands. False: it does not stand right
 std::vector<Pole>& All();
 Pole* Of(uint32_t id);
 Pole* Near(double x, double z, double within);                     // the nearest foot

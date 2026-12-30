@@ -46,6 +46,20 @@ static bool Read(Pole& p, pole::Lie* l) {                          // where it i
     }
     return true;
 }
+static bool Keep(Pole& p) {
+    machine::Part b;
+    double mid[3];
+    const double middle[3] = { 0, .175, 0 };
+    if (!machine::Body(p.m, "thing", &b)) return false;
+    machine::Place(b, middle, mid);
+    if (game::Hold(site, p.m, mid, KG, DAMP)) return true;
+    p.state.firm = p.state.grip = false; p.state.still = 0;
+    return false;
+}
+bool Grip(Pole& p) {
+    const bool was = p.state.grip || p.state.firm;
+    return p.state.Grip(p.look) && (was || Keep(p));
+}
 void Knock(const double at[3], double lost) {
     Pole* p = Near(at[0], at[2], 1.2);
     if (!p || !p->state.Hit(lost)) return;
@@ -55,27 +69,22 @@ void Knock(const double at[3], double lost) {
 void Tick() {
     static bool tracing = false;
     if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
-    if (tracing && ticks % 60 == 0) for (const Pole& p : all) ml->Log(MOD, "pole %u butt %.2f %.2f %.2f lean %.1f firm %d in %d deep %.2f", p.id, p.at[0], p.at[1], p.at[2], std::acos(std::clamp(p.up[1], -1., 1.)) * 180 / base::PI, p.state.firm, p.look.in, p.look.deep);
-    if (ticks % 15 == 0) Find();
+    if (tracing && ticks % 60 == 0) for (const Pole& p : all) ml->Log(MOD, "pole %u butt %.2f %.2f %.2f lean %.1f firm %d grip %d in %d deep %.2f over %.2f", p.id, p.at[0], p.at[1], p.at[2], std::acos(std::clamp(p.up[1], -1., 1.)) * 180 / base::PI, p.state.firm, p.state.grip, p.look.in, p.look.deep, p.look.over);
+    if (ticks % 15 == 0 || ticks < 60) Find();                     // at first at once: one that stood firm when the map was saved is kept before the ground pushes it
     game::KeepHeld(site);
     const pole::Ground high = [](double x, double z) { return (double)game::Ground(site, x, z); };
     for (size_t i = 0; i < all.size(); i++) {
         Pole& p = all[i];
         pole::Lie l;
         if (!Read(p, &l)) continue;
-        if (p.state.firm ? (ticks + i) % 30 == 0 : (ticks + i) % 6 == 0) p.look = pole::At(l, high);      // a firm one does not run away
-        const bool was = p.state.firm;
-        if (!p.state.Tick(l, p.look)) continue;
-        if (p.state.firm) {
-            machine::Part b;
-            double mid[3];
-            const double middle[3] = { 0, .175, 0 };
-            if (machine::Body(p.m, "thing", &b)) machine::Place(b, middle, mid);
-            if (!game::Hold(site, p.m, mid, KG, DAMP)) { p.state.firm = false; p.state.still = 0; continue; }
-            SayNear(p.at, Says("The pole stands firm, %.1f m in the ground", p.look.deep));
-        } else if (was) {
-            game::LetGo(p.m);
-            SayNear(p.at, "The pole is loose: the ground round it is gone");
+        if (p.state.firm ? (ticks + i) % 30 == 0 : (ticks + i) % 6 == 0 || !p.state.seen) p.look = pole::At(l, high);      // a firm one does not run away
+        const bool first = !p.state.seen;
+        switch (p.state.Tick(l, p.look)) {
+            case pole::SAME: break;
+            case pole::GRIPPED: Keep(p); break;
+            case pole::FIRM: if (Keep(p) && !first) SayNear(p.at, Says("The pole stands firm, %.1f m in the ground", p.look.deep)); break;
+            case pole::SLIPPED: game::LetGo(p.m); break;
+            case pole::CAME_LOOSE: game::LetGo(p.m); SayNear(p.at, "The pole is loose: the ground round it is gone"); break;
         }
     }
     if (carried >= 0 || !foot) return;

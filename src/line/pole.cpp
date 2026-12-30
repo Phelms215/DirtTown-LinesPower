@@ -34,6 +34,11 @@ Look At(const Lie& l, const Ground& g) {
         open += less > .35;
         miss += std::clamp(less, 0., k.deep);
     }
+    double by[8];
+    int m = 0;
+    for (int i = 0; i < 8; i++) if (const double a = i * .7853981633974483, y = g(l.foot[0] + .2 * std::cos(a), l.foot[2] + .2 * std::sin(a)); std::isfinite(y)) by[m++] = y;
+    std::sort(by, by + m);
+    if (m) k.over = std::max(0., by[m / 3] - l.foot[1]);           // a low one: on one side it may stand right against the wall of the hole
     if (n) { k.open = (double)open / n; k.fill = miss / n; }
     return k;
 }
@@ -55,20 +60,38 @@ std::string Says(const Look& k, bool firm) {
     }
     return s;
 }
-bool Pole::Tick(const Lie& l, const Look& k) {
-    if (!k.known) return false;
+bool Pole::Grip(const Look& k) {
+    if (firm || grip) return true;
+    if (!k.in || k.off > UPRIGHT || k.deep < DEEP) return false;
+    wait = WAIT;
+    return grip = true;
+}
+Turn Pole::Tick(const Lie& l, const Look& k) {
+    if (!k.known) return SAME;
+    const bool first = !seen, right = k.in && k.off <= UPRIGHT && k.deep >= DEEP;
+    seen = true;
+    if (wait > 0) wait--;
     if (firm) {
-        if (k.deep >= LOOSE || k.off > 60) return false;           // held firm it cannot move: only the ground can go
-        firm = false; still = 0;
-        return true;
+        if (k.deep >= LOOSE || k.off > 60) return SAME;            // held firm it cannot move: only the ground can go
+        firm = grip = false; still = 0;
+        return CAME_LOOSE;
     }
-    if (Is(k) != READY || l.speed > .05) { still = 0; return false; }
-    if (++still < STILL) return false;
-    return firm = true;
+    if (first && Is(k) == READY) { firm = true; return FIRM; }     // as it was saved
+    if (!grip) {
+        still = 0;
+        if (!right || k.over < EARTH || l.speed > 1) return SAME;
+        grip = true;
+        return GRIPPED;
+    }
+    if (k.deep < LOOSE || (!wait && k.over < EARTH * .5)) { grip = false; still = 0; return SLIPPED; }
+    if (Is(k) != READY) { still = 0; return SAME; }
+    if (++still < STILL) return SAME;
+    firm = true; grip = false;
+    return FIRM;
 }
 bool Pole::Hit(double lost) {
-    if (!firm || lost < KNOCK) return false;
-    firm = false; still = 0;
+    if (!(firm || grip) || lost < KNOCK) return false;
+    firm = grip = false; still = wait = 0;
     return true;
 }
 }

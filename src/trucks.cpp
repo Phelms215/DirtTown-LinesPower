@@ -1,5 +1,6 @@
 #include "trucks.h"
 #include "host.h"
+#include "game/chain.h"
 #include "game/hold.h"
 #include "poles.h"
 #include <algorithm>
@@ -98,6 +99,19 @@ static void Moves(const Truck& t) {
     ram("claw_l_ram", a.claws); ram("claw_r_ram", a.claws); ram("winch_ram", a.winch);
 }
 
+// What hangs on the hook comes off from the cab: a pole's eye is seven metres up once it stands. Only when nothing hangs on it any more
+constexpr double SLACK = 1200;                                     // N the hook may still carry: the chain itself
+static void Unhooks(const Truck& t) {
+    if (!t.rig->crane || !machine::Occupied(t.m) || !machine::Pressed(t.m, "unhook")) return;
+    double at[3];
+    game::Chain c;
+    const bool there = World(t.m, host::At(t.figures, "hook"), at) && game::ChainAt(site, at, .6, &c);
+    ml->Log(MOD, "hook at %.2f %.2f %.2f: chain %u, pull %.0f N", at[0], at[1], at[2], c.id, c.pull);
+    if (!there) { SayNear(t.at, "There is no chain on the hook"); return; }
+    if (c.pull > SLACK) { SayNear(t.at, "Something hangs on it. Let the hook down until the rope is slack"); return; }
+    SayNear(t.at, game::ChainOff(site, c.id) ? "The hook is open. The chain is off" : "The hook does not open");
+}
+
 // ---- the hole
 static bool Tip(const Truck& t, double out[3]) { return World(t.m, host::At(t.figures, "auger_tip"), out); }
 static void Digs(Truck& t, bool fills) {
@@ -126,15 +140,15 @@ static void Digs(Truck& t, bool fills) {
     if (t.read.digging) { if (ticks % 90 == 0) SayNear(t.at, "Bring the auger out of the hole first"); return; }
     // round the pole that stands in a hole near the end of the boom, whoever dug that. Else into its own
     double head[3];
-    const poles::Pole* p = World(t.m, host::At(t.figures, "line_sheave"), head) ? poles::Near(head[0], head[2], 4.5) : nullptr;
+    poles::Pole* p = World(t.m, host::At(t.figures, "line_sheave"), head) ? poles::Near(head[0], head[2], 4.5) : nullptr;
     if (p && p->look.in && !p->state.firm) {
         auger::Hole h;
         h.x = p->at[0]; h.z = p->at[2]; h.level = auger::Level(land, h.x, h.z);
-        auger::Shaft s;
-        for (int k = 0; k < 3; k++) { s.foot[k] = p->at[k]; s.up[k] = p->up[k]; }
-        if (std::isfinite(h.level) && auger::Back(land, h, BACK / 10, &s) < 1e-6 && ticks % 90 == 0) SayNear(t.at, "There is no dirt left round the hole. Bring some more");
+        if (!poles::Grip(*p)) { if (ticks % 90 == 0) SayNear(t.at, pole::Says(p->look, false)); return; }
+        if (std::isfinite(h.level) && auger::Back(land, h, BACK / 10) < 1e-6 && ticks % 90 == 0) SayNear(t.at, "There is no dirt left round the hole. Bring some more");
         return;
     }
+    if (p && p->state.firm && t.dug && auger::Same(t.hole, p->at[0], p->at[2])) { if (ticks % 90 == 0) SayNear(t.at, "The pole stands firm"); return; }
     if (!t.dug) { if (ticks % 90 == 0) SayNear(t.at, "There is no hole to fill in at the end of the boom"); return; }
     if (auger::Back(land, t.hole, BACK / 10) < 1e-6 && ticks % 90 == 0) SayNear(t.at, "There is nothing left to push back in");
 }
@@ -175,6 +189,7 @@ void Tick() {
         double v = 0;
         const bool fills = t.rig->crane && machine::Occupied(t.m) && machine::Lever(t.m, "fill", &v) && v > .5;
         Digs(t, fills);
+        Unhooks(t);
         t.ask = t.boom.Step(*t.rig, t.read, Cab(t), 1 / 60.);
         if (!t.ask.says.empty()) SayNear(t.at, t.ask.says);
         Moves(t);
@@ -183,6 +198,7 @@ void Tick() {
             Tip(t, p);
             ml->Log(MOD, "tip %.2f %.2f %.2f ground %.2f level %.2f hangs %.1f feed %.2f ask %.2f swing %.2f digging %d spins %d dug %d carries %.3f stopped %.2f bears %d off %.1f", p[0], p[1], p[2], game::Ground(site, p[0], p[2]), t.dug ? t.hole.level : 0., t.read.hangs, t.read.feed, t.ask.feed, t.ask.swing, t.read.digging, t.boom.Spins(), t.dug, t.hole.carries, t.stopped, t.boom.Bears(), t.read.off);
         }
+        if (tracing && (ticks < 700 ? ticks % 20 == 0 : ticks % 600 == 0) && t.read.leg[0] > .1) ml->Log(MOD, "legs of %s at tick %u: %.3f %.3f %.3f %.3f asked %.2f %.2f %.2f %.2f, high %.3f %.3f %.3f %.3f", t.rig->item, ticks, t.read.leg[0], t.read.leg[1], t.read.leg[2], t.read.leg[3], t.ask.legs[0], t.ask.legs[1], t.ask.legs[2], t.ask.legs[3], t.read.corner[0], t.read.corner[1], t.read.corner[2], t.read.corner[3]);
         Hits(t);
         GetsOut(t);
     }

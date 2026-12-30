@@ -45,9 +45,9 @@ static void Tick(uintptr_t s) {
     if (!site) return;
     ticks++;
     Look();
+    poles::Tick();
     if (ticks < SETTLED) return;
     trucks::Tick();
-    poles::Tick();
 }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;

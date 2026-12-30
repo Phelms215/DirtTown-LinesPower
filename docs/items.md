@@ -177,6 +177,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | spin | Auger on / off | B | press |  |
 | fill | Push the dirt back in | Y | hold |  |
 | claws | Claws | X | press |  |
+| unhook | Open the hook | N | press |  |
 | fine | Slow and careful, on / off | O | press |  |
 | stow | Stow everything | P | press |  |
 | hitch | Hitch / unhitch trailer | H | press |  |
@@ -296,6 +297,7 @@ How deep the auger gets beside the truck on flat ground, all the way down, the t
 | spin | Auger on / off | B | press |  |
 | fill | Push the dirt back in | Y | hold |  |
 | claws | Claws | X | press |  |
+| unhook | Open the hook | N | press |  |
 | fine | Slow and careful, on / off | O | press |  |
 | stow | Stow everything | P | press |  |
 | hitch | Hitch / unhitch trailer | H | press |  |

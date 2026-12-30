@@ -21,6 +21,5 @@ bool Same(const Hole& h, double x, double z);                      // the auger 
 // Cuts everything over the tip away, no more than `most` metres from each cell. hard: the materials it does not cut
 Bite Cut(base::Land& land, Hole& h, double tip, const std::vector<int>& hard, double most);
 double Throw(base::Land& land, Hole& h, double m3);                // lays that much of what it carries in the ring
-struct Shaft { double foot[3] = {}, up[3] = { 0, 1, 0 }; };        // a pole that stands in the hole
-double Back(base::Land& land, const Hole& h, double m3, const Shaft* pole = nullptr);      // moves that much from the ring into the hole, round the pole. What it moved
+double Back(base::Land& land, const Hole& h, double m3);           // moves that much from the ring into the hole. What it moved
 }

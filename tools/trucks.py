@@ -161,7 +161,7 @@ def levers(T, upper=False, crane=False, turn=False):
     if crane:
         T.key('hoist', 'Hook down / up', 'axis', 'PageDown / PageUp', ('up', 'down')); T.key('winch', 'Winch', 'axis', 'Up / Down', ('let out', 'pull in'))
         T.key('auger', 'Swing the auger out / put it away', 'press', 'V'); T.key('feed', 'Auger down / up', 'axis', 'Z / Q', ('up', 'down')); T.key('spin', 'Auger on / off', 'press', 'B')
-        T.key('fill', 'Push the dirt back in', 'hold', 'Y'); T.key('claws', 'Claws', 'press', 'X')
+        T.key('fill', 'Push the dirt back in', 'hold', 'Y'); T.key('claws', 'Claws', 'press', 'X'); T.key('unhook', 'Open the hook', 'press', 'N')
     T.key('fine', 'Slow and careful, on / off', 'press', 'O'); T.key('stow', 'Stow everything', 'press', 'P')
 
 # ---------------------------------------------------------------- the crane trucks: one heavy telescopic boom behind the cab, stowed back over the bed
