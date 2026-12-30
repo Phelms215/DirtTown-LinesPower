@@ -195,8 +195,10 @@ static void GetsOut(Truck& t) {
         return;
     }
 }
+static bool tracing = false;
+bool Traces() { return tracing; }
 void Tick() {
-    static bool tracing = false;
+
     if (ticks % 15 == 0) Find();
     if (char s[16]; ticks % 60 == 0) tracing = ml->Setting(MOD, "write the trucks' state into the log", s, sizeof s) && s[0] == 'y';
     if (tracing && foot && ticks % 60 == 0) { static char s[4000]; game::NearBodies(site, me, 1.6, s, sizeof s); ml->Log(MOD, "me %.2f %.2f %.2f near %s", me[0], me[1], me[2], s); }

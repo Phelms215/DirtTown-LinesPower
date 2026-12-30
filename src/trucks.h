@@ -29,6 +29,7 @@ struct Truck {
 struct Dug { auger::Hole hole; double top = 0; };                 // the hole a truck drilled last
 void Open(const std::map<uint32_t, Dug>& was);                     // by the truck's number
 std::map<uint32_t, Dug> Holes();
+bool Traces();                                                     // the setting that writes into the log is on
 void Tick();
 void Draw();
 std::vector<Truck>& All();

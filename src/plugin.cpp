@@ -17,6 +17,7 @@
 #include "work.h"
 #include "company.h"
 #include <windows.h>
+#include <algorithm>
 
 using namespace host;
 constexpr unsigned SETTLED = 75;                                   // ticks after which everything on a map lies where it lies
@@ -33,6 +34,20 @@ static void CloseMap() {
     if (site) poles::Close();
     site = 0;
 }
+// How long one round of ours takes, in the log every ten seconds when the setting for it is on
+struct Clock {
+    const char* of; double sum = 0, most = 0; int n = 0; LARGE_INTEGER from{};
+    void Start() { QueryPerformanceCounter(&from); }
+    void Stop() {
+        LARGE_INTEGER to, per; QueryPerformanceCounter(&to); QueryPerformanceFrequency(&per);
+        const double ms = 1000. * (double)(to.QuadPart - from.QuadPart) / (double)per.QuadPart;
+        sum += ms; most = std::max(most, ms);
+        if (++n < 600) return;
+        if (trucks::Traces()) ml->Log(MOD, "%s: %.3f ms on average, %.3f at most", of, sum / n, most);
+        sum = most = 0; n = 0;
+    }
+};
+static Clock tick_clock{ "tick" }, draw_clock{ "draw" };
 static void Tick(uintptr_t s) {
     static uintptr_t was = 0;
     static std::string file;
@@ -62,6 +77,7 @@ static void Tick(uintptr_t s) {
     }
     if (!site) return;
     ticks++;
+    tick_clock.Start();
     Look();
     tags::Tick();
     poles::Tick();
@@ -79,9 +95,11 @@ static void Tick(uintptr_t s) {
     goods::Tick();
     work::Tick();
     keep::Tick(s);
+    tick_clock.Stop();
 }
 static void Draw(uintptr_t s) {
     if (!on || !site || s != site || ticks < SETTLED) return;
+    draw_clock.Start();
     trucks::Draw();
     loads::Draw();
     bucket::Draw();
@@ -92,6 +110,7 @@ static void Draw(uintptr_t s) {
     pots::Draw();
     cables::Draw();
     mains::Draw();
+    draw_clock.Stop();
 }
 
 BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {

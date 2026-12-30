@@ -97,7 +97,7 @@ Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
             a.legs[i] = 0;
         }
     }
-    if (legs > 0 && n.off > 3 && std::all_of(a.legs, a.legs + LEGS, [](double v) { return v < .02; })) Say(a, n.off > 7 ? "The ground is too steep for the legs here. Find a flatter place" : "The legs get it no more level here, but it will do");
+    if (legs > 0 && n.off > 3 && std::all_of(a.legs, a.legs + LEGS, [](double v) { return v < .02; })) Say(a, n.off > 7 ? "The ground is too steep for the legs: the truck leans. Find a flatter place, or take care" : "The legs get it no more level here, but it will do");
     // a foot sinks into soft ground little by little: the leg goes after it with what it has left, so the truck stays as it was set up
     if (legs != 0 || bears < LEGS || rolls) set = false;
     else if (!set) { set = true; for (int i = 0; i < LEGS; i++) stand[i] = n.corner[i]; }
