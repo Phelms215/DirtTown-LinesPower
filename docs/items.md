@@ -667,11 +667,11 @@ A small house with a meter box and a breaker panel outside.
 
 | point | on | at | what it is |
 |---|---|---|---|
-| meter | thing | (4.126, 1.5, 2.2) | lp_meter.mesh, +x is out of the wall |
-| panel | thing | (4.022, 1.45, 1.65) | lp_panel.mesh, +x is out of the wall |
-| service | thing | (4.17, 3.82, 2.2) | the cable from the pole is tied here |
-| service_in | thing | (4.24, 4.15, 2.2) | and goes into the mast here |
-| where_one_stands | thing | (4.9, 0, 1.95) | in front of the meter and the panel |
+| meter | thing | (4.126, 1.5, 0) | lp_meter.mesh, +x is out of the wall |
+| panel | thing | (4.022, 1.45, -0.55) | lp_panel.mesh, +x is out of the wall |
+| service | thing | (4.17, 5.88, 0) | the cable from the pole is tied here |
+| service_in | thing | (4.24, 6.21, 0) | and goes into the mast here |
+| where_one_stands | thing | (4.9, 0, -0.25) | in front of the meter and the panel |
 
 Chains and hooks take hold at: lifting eye (4, 2.7, 0).
 
@@ -685,11 +685,11 @@ A hall with a meter box and a breaker panel outside.
 
 | point | on | at | what it is |
 |---|---|---|---|
-| meter | thing | (7.126, 1.5, 2.6) | lp_meter.mesh, +x is out of the wall |
-| panel | thing | (7.022, 1.45, 2.05) | lp_panel.mesh, +x is out of the wall |
-| service | thing | (7.17, 5.17, 2.6) | the cable from the pole is tied here |
-| service_in | thing | (7.24, 5.5, 2.6) | and goes into the mast here |
-| where_one_stands | thing | (7.9, 0, 2.35) | in front of the meter and the panel |
+| meter | thing | (7.126, 1.5, 0) | lp_meter.mesh, +x is out of the wall |
+| panel | thing | (7.022, 1.45, -0.55) | lp_panel.mesh, +x is out of the wall |
+| service | thing | (7.17, 6.51, 0) | the cable from the pole is tied here |
+| service_in | thing | (7.24, 6.84, 0) | and goes into the mast here |
+| where_one_stands | thing | (7.9, 0, -0.25) | in front of the meter and the panel |
 
 Chains and hooks take hold at: lifting eye (7, 4.4, 0).
 

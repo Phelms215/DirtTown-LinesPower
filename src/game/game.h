@@ -48,6 +48,7 @@ void CallPiece(const Half& half, const char* four_letters);        // what the g
 size_t Rocks(uintptr_t site);
 bool RockAt(uintptr_t site, size_t i, Pose* out);
 bool RockHalf(uintptr_t site, size_t i, Half* out);                // of any rock
+bool RockGo(uintptr_t site, size_t i, const float speed[3]);       // of any rock: it moves that fast now, in m/s. One that sleeps wakes up, and falls if nothing is under it any more
 bool RemoveRock(uintptr_t site, size_t i);                         // let go of first, when it is carried
 int Carried(uintptr_t site);                                       // the one in the player's arms, or -1
 bool LiftThis(uintptr_t site, size_t i);                           // that one and no other, if it is in reach

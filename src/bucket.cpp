@@ -15,7 +15,9 @@ static uint32_t aboard = 0, near_ = 0, over = 0, remote = 0;      // over: its b
 static unsigned remote_at = 0, moved = 0;
 
 const All& Rims() { return rims; }
-void Open(const All& was) { rims = was; aboard = near_ = over = remote = 0; moved = 0; }
+struct Rests { size_t rock; double at[3]; };
+static std::map<uint32_t, std::pair<Floor, std::vector<Rests>>> lying;      // what lies in each bucket, and where the bucket was then
+void Open(const All& was) { rims = was; lying.clear(); aboard = near_ = over = remote = 0; moved = 0; }
 static trucks::Truck* Of(uint32_t id) { for (trucks::Truck& t : trucks::All()) if (id && t.id == id) return &t; return nullptr; }
 trucks::Truck* Aboard() { return Of(aboard); }
 trucks::Truck* Near() { return Of(near_); }
@@ -178,7 +180,46 @@ void Remote(HandHeld* h) {                                         // it stays w
         best->boom.Bears() ? Keys(*best).c_str() : (Key("legs down") + " puts its legs down").c_str());
 }
 
+// What lies in a bucket sleeps there, and the game would leave it hanging in the air when the bucket goes away under it. So it is woken with
+// the bucket's own speed: then it comes along
+static void Along() {
+    std::vector<Rests> all;
+    const bool look_again = ticks % 20 == 0;
+    std::map<uint32_t, std::pair<Floor, std::vector<Rests>>> now;
+    for (const trucks::Truck& t : trucks::All()) {
+        Floor f;
+        if (std::hypot(t.at[0] - me[0], t.at[2] - me[2]) > 150 || !FloorOf(t, &f)) continue;
+        const auto was = lying.find(t.id);
+        if (was != lying.end()) {
+            const Floor& o = was->second.first;
+            const double d[3] = { f.at[0] - o.at[0], f.at[1] - o.at[1], f.at[2] - o.at[2] };
+            if (!look_again && std::hypot(d[0], d[1], d[2]) < .008) { now[t.id] = std::move(was->second); continue; }
+            for (const Rests& r : was->second.second) {
+                Pose p;
+                if (std::hypot(d[0], d[1], d[2]) < .004 || !game::RockAt(site, r.rock, &p) || std::hypot(p.at[0] - r.at[0], p.at[1] - r.at[1], p.at[2] - r.at[2]) > .0005) continue;
+                const float v[3] = { (float)std::clamp(d[0] * 30, -1.5, 1.5), (float)std::clamp(d[1] * 30, -1.5, 1.5) + .02f, (float)std::clamp(d[2] * 30, -1.5, 1.5) };
+                game::RockGo(site, r.rock, v);
+            }
+        }
+        std::vector<Rests> some;
+        if (!look_again && was != lying.end()) {                   // it moves: only those that were in it
+            for (const Rests& r : was->second.second) if (Pose p; game::RockAt(site, r.rock, &p)) some.push_back({ r.rock, { p.at[0], p.at[1], p.at[2] } });
+        } else if (all.empty()) {
+            const int hand = game::Carried(site);
+            for (size_t i = 0; i < game::Rocks(site); i++) if (Pose p; (int)i != hand && game::RockAt(site, i, &p)) all.push_back({ i, { p.at[0], p.at[1], p.at[2] } });
+        }
+        std::vector<Rests> in;
+        for (const Rests& r : !look_again && was != lying.end() ? some : all) {
+            const double d[3] = { r.at[0] - f.at[0], r.at[1] - f.at[1], r.at[2] - f.at[2] }, up = Dot(d, f.body.up);
+            if (std::fabs(Dot(d, f.body.left)) < f.half[0] + .1 && std::fabs(Dot(d, f.body.forward)) < f.half[1] + .1 && up > -.1 && up < 1.6) in.push_back(r);
+        }
+        now[t.id] = { f, std::move(in) };
+    }
+    lying = std::move(now);
+}
+
 void Tick() {
+    Along();
     const uint32_t was = aboard;
     aboard = near_ = over = 0;
     if (!foot) return;

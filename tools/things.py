@@ -177,9 +177,9 @@ def window(p, lit, x, y, z, w, h, side):
     d = .03 if (x if side == 'x' else z) > 0 else -.03; half = (.02, h, w) if side == 'x' else (w, h, .02); rim = (.025, h + .07, w + .07) if side == 'x' else (w + .07, h + .07, .025)
     p.box((x, y, z), rim, WHITE); p.box((x + (d if side == 'x' else 0), y, z + (d if side == 'z' else 0)), half, GLASS_OFF); lit.box((x + (d * 1.5 if side == 'x' else 0), y, z + (d * 1.5 if side == 'z' else 0)), half, GLASS_ON)
 def service(T, p, x, z, roof):
-    """On the wall at +x: a mast for the cable from the pole, a socket for the meter and a board for the panel. The mod draws those two."""
-    top = roof + 1.0; p.tube((x + .10, 1.62, z), (x + .10, top, z), .035, GREY, 12); p.tube((x + .10, top - .02, z), (x + .10, top + .10, z), .055, DARK, 12, .03); p.tube((x + .10, top, z), (x + .24, top - .05, z), .040, DARK, 10)
-    for y in (1.95, roof - .35): p.box((x + .04, y, z), (.05, .02, .055), STEEL)
+    """On the wall at +x: a mast for the cable from the pole that goes up past the ridge (roof), so the cable comes in from any side, a socket for the meter and a board for the panel. The mod draws those two."""
+    top = roof + 1.5; p.tube((x + .10, roof - .30, z), (x + .10, roof + .22, z), .075, DARK, 12); p.tube((x + .10, 1.62, z), (x + .10, top, z), .035, GREY, 12); p.tube((x + .10, top - .02, z), (x + .10, top + .10, z), .055, DARK, 12, .03); p.tube((x + .10, top, z), (x + .24, top - .05, z), .040, DARK, 10)
+    for y in (1.95, 1.95 + (roof - 2.6) / 2, roof - .65): p.box((x + .04, y, z), (.05, .02, .055), STEEL)
     p.tube((x + .04, top - .38, z), (x + .17, top - .38, z), .012, STEEL, 8); p.tube((x + .17, top - .38, z - .03), (x + .17, top - .38, z + .03), .045, GLASS, 12)                                    # the hook that holds the cable
     p.cbox((x + .055, 1.45, z), (.065, .19, .14), PALE, .015, 0); p.tube((x + .118, 1.50, z), (x + .126, 1.50, z), .092, DARK, 20); T.point('meter', (x + .126, 1.50, z), 'lp_meter.mesh, +x is out of the wall')
     p.tube((x + .06, 1.28, z), (x + .06, 1.12, z), .025, GREY, 10); p.tube((x + .06, 1.13, z), (x + .06, 1.13, z - .30), .025, GREY, 10); p.box((x + .010, 1.45, z - .55), (.012, .42, .27), (166, 124, 78)); T.point('panel', (x + .022, 1.45, z - .55), 'lp_panel.mesh, +x is out of the wall')
@@ -195,7 +195,7 @@ def house(out, mod):
     p.box((0, 1.25, L + .02), (.48, 1.0, .03), (74, 92, 66)); p.box((0, .12, L + .5), (.9, .13, .5), CONC); p.tube((.34, 1.2, L + .05), (.34, 1.2, L + .10), .035, STEEL, 8)
     for x in (-2.3, 2.3): window(p, lit, x, 1.65, L + .02, .6, .5, 'z'); window(p, lit, x, 1.65, -L - .02, .6, .5, 'z')
     window(p, lit, -W - .02, 1.65, 0, .6, .5, 'x'); lit.box((.8, 2.25, L + .10), (.09, .12, .06), GLASS_ON); p.box((.8, 2.25, L + .07), (.07, .10, .05), DARK)
-    service(T, p, W, 2.2, H + .5); write_mesh(f'{mod}/lp_house_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_house_lit.mesh')
+    service(T, p, W, 0, H + 1.9 + .16); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + 1.9 + .16); write_mesh(f'{mod}/lp_house_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_house_lit.mesh')
     return write(out, T, p, 60000, (0, 1.2, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .45, 1.6), (0, H + .45, 0)), ((W, .45, .6), (0, H + 1.35, 0))], [('lifting eye', 'left', V(W, H, 0))])
 def workshop(out, mod):
     T = Thing('lp_workshop', 'Workshop, 14 x 9 m', 'Draws more than a house. Tie the cable to its mast. Meter and breakers are outside.'); p, lit = Part('body'), Part('body'); W, L, H = 7.0, 4.5, 4.4
@@ -205,7 +205,7 @@ def workshop(out, mod):
     gable(p, W, L, H, .85, (86, 106, 116), .25, GREY, .12); p.box((-2.6, 1.85, L + .06), (1.9, 1.65, .06), PALE); [p.box((-2.6, .4 + k * .42, L + .125), (1.9, .015, .01), GREY) for k in range(8)]
     p.box((2.0, 1.25, L + .06), (.5, 1.05, .06), RED); [window(p, lit, x, 3.3, L + .06, .8, .4, 'z') for x in (2.0, 4.8)]; [window(p, lit, x, 3.0, -L - .06, .9, .5, 'z') for x in (-4.5, -1.5, 1.5, 4.5)]
     lit.box((-2.6, 3.80, L + .22), (.4, .06, .10), GLASS_ON); p.box((-2.6, 3.92, L + .18), (.45, .05, .16), DARK)
-    service(T, p, W, 2.6, H + .15); write_mesh(f'{mod}/lp_workshop_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_workshop_lit.mesh')
+    service(T, p, W, 0, H + .85 + .14); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + .85 + .14); write_mesh(f'{mod}/lp_workshop_lit.mesh', [lit]); T.info.update(volts=240, lit='lp_workshop_lit.mesh')
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
 def make(out, mod):

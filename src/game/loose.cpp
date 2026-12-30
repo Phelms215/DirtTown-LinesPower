@@ -31,6 +31,15 @@ bool RockAt(uintptr_t site, size_t i, Pose* out) {
     *out = p;
     return std::isfinite(p.at[0]) && std::isfinite(p.at[1]) && std::isfinite(p.at[2]);
 }
+bool RockGo(uintptr_t site, size_t i, const float speed[3]) {
+    const uintptr_t r = Rock(site, i);
+    if (!r || At<int>(r) == -1 || !std::isfinite(speed[0] + speed[1] + speed[2])) return false;
+    alignas(16) const float v[4] = { speed[0], speed[1], speed[2], speed[2] };
+    __try {
+        Fn<void (*)(uintptr_t, uint32_t, const float*)>(B->body_speed)(site + B->physics, At<uint32_t>(r), v);
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return true;
+}
 int Carried(uintptr_t site) {
     if (!B) return -1;
     const int body = At<int>(site + B->carried);

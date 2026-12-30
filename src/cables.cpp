@@ -11,7 +11,7 @@ using namespace host;
 using rope::V;
 using wires::Of;
 namespace cables {
-constexpr double ARM = 2.5, MAST = 3.1, PLUG = 1.7;                // m one reaches to a transformer's cable, to a building's mast with the arms up, to a plug
+constexpr double ARM = 2.8, MAST = 2.2, PLUG = 1.7, TIGHT = 1.003;  // m one reaches to a transformer's cable, to a building's meter (it is pulled up the mast from there), to a plug; how much longer than straight it hangs
 static std::vector<Cable> all;
 static uint32_t next = 1;
 
@@ -44,6 +44,32 @@ static bool High(const Cable& c) {                                 // one of its
     return false;
 }
 
+static bool Mast(const End& e, double p[3]) {                       // where one gets hold of a building's cable: at its mast, an arm's length over the meter
+    const tags::Thing* t = tags::Of(e.id);
+    machine::Part b;
+    if (!t || !Uses(t->item) || !World(t->m, host::At(t->item.c_str() + 3, "meter"), p, &b)) return false;
+    for (int k = 0; k < 3; k++) p[k] += b.up[k] * .8;
+    return true;
+}
+static double Reached(const End& e, const V& at) { double p[3]; const double d = work::Far(&at.x); return Mast(e, p) ? std::min(d, work::Far(p)) : d; }      // the top of the mast will do as well, from a bucket
+static double Aside(const End& e, const V& at) { double p[3]; const double a = work::Off(&at.x); return Mast(e, p) ? std::min(a, work::Off(p)) : a; }
+
+static const char* Through(const std::vector<V>& line) {           // the building it would run through
+    for (const tags::Thing& t : tags::All()) {
+        machine::Part b;
+        if (!Uses(t.item) || !machine::Body(t.m, "thing", &b)) continue;
+        const char* what = t.item.c_str() + 3;
+        const double w = host::Number(what, "half_wide", 4), l = host::Number(what, "half_deep", 3), eaves = host::Number(what, "eaves", 3), ridge = host::Number(what, "ridge", 4);
+        for (size_t i = 0; i + 1 < line.size(); i++) for (int k = 0; k < 8; k++) {
+            const double m = k / 8., d[3] = { line[i].x + (line[i + 1].x - line[i].x) * m - b.at[0], line[i].y + (line[i + 1].y - line[i].y) * m - b.at[1], line[i].z + (line[i + 1].z - line[i].z) * m - b.at[2] };
+            const auto Along = [&](const float a[3]) { return d[0] * a[0] + d[1] * a[1] + d[2] * a[2]; };
+            const double x = std::fabs(Along(b.left)), z = std::fabs(Along(b.forward)), y = Along(b.up);
+            if (x < w && z < l && y > 0 && y < ridge - (ridge - eaves) * z / l) return t.item == "lp_house" ? "It would run through a house" : "It would run through a workshop";
+        }
+    }
+    return nullptr;
+}
+
 struct Near { End end; V at{}; const char *what = nullptr, *no = nullptr; };
 static Near Here(const Cable* mine) {                              // what it could be connected to, at hand. mine: it is begun already, and has to go to the other sort
     Near n;
@@ -52,9 +78,9 @@ static Near Here(const Cable* mine) {                              // what it co
     const auto look_at = [&](const End& e, double arm, const char* what, const char* no) {
         V p;
         if (!Where(e, &p)) return;
-        const double d = work::Far(&p.x);
-        if (d > arm || d + work::Off(&p.x) * .4 > best) return;
-        best = d + work::Off(&p.x) * .4;
+        const double d = Reached(e, p), a = Aside(e, p);
+        if (d > arm || d + a * .4 > best) return;
+        best = d + a * .4;
         n = { e, p, what, no ? no : mine && mine->end[0].id == e.id ? "It begins here" : mine && user == IsUser(e.id) ? user ? "It goes from a building to a transformer or a generator" : "It goes to a building" : nullptr };
     };
     for (const tags::Thing& t : tags::All()) {
@@ -131,7 +157,7 @@ bool Held(const goods::Thing& t, HandHeld* h) {
     const char* up = bucket::Near() && !bucket::Aboard() ? "Climb into the bucket" : nullptr;
     if (t.kind == goods::CABLE) {
         const Near n = Here(nullptr);
-        if (!n.what) { Card("Service cable, 60 m", "Begin it at a transformer on its pole, or at a generator", nullptr, up, "Then take the reel to the building's mast"); return true; }
+        if (!n.what) { Card("Service cable, 60 m", "Begin it at a transformer on its pole, or at a generator", nullptr, up, "Then take the reel to the building's meter"); return true; }
         const char* no = n.no ? n.no : Live(n.end);
         Card("Service cable, 60 m", work::Share() > 0 ? Says("Connecting it, %.0f%%", work::Share() * 100) : no ? no : n.what, no ? nullptr : "Hold to connect it here", up);
         if (no || !work::Takes(0xC0000 + n.end.id * 4 + (uint32_t)n.end.plug, 1.6, h->work_held != 0)) return true;
@@ -157,15 +183,17 @@ bool Held(const goods::Thing& t, HandHeld* h) {
     const double straight = rope::Far(from, n.what ? n.at : hand);
     if (!n.what) {
         const bool user = IsUser(c->end[0].id);
-        Card("Service cable", more && straight < METRES ? Says("%.0f of %d m", std::max((double)c->line.Len(), straight), METRES) : "That is all of it", nullptr, up, user ? "It goes to a transformer or a generator" : "It goes to the mast on a building's wall");
+        Card("Service cable", more && straight < METRES ? Says("%.0f of %d m", std::max((double)c->line.Len(), straight), METRES) : "That is all of it", nullptr, up, user ? "It goes to a transformer or a generator" : "It goes to a building: up the mast above its meter");
         return true;
     }
     const char* no = n.no ? n.no : straight * 1.01 > METRES ? "It is too short to reach" : Live(n.end);
-    Card("Service cable", work::Share() > 0 ? Says("Connecting it, %.0f%%", work::Share() * 100) : no ? no : n.what, no ? nullptr : "Hold to connect it here", up);
+    const bool up_high = High(*c) || pots::Of(n.end.id);
+    if (!no && up_high) no = Through(wires::Hang(from, n.at, straight * TIGHT, 24));
+    Card("Service cable", work::Share() > 0 ? Says("Connecting it, %.0f%%", work::Share() * 100) : no ? no : n.what, no ? nullptr : up_high && IsUser(n.end.id) ? "Hold to pull it up the mast and connect it" : "Hold to connect it here", up);
     if (no || !work::Takes(0xC0000 + n.end.id * 4 + (uint32_t)n.end.plug, 1.6, h->work_held != 0)) return true;
     c->end[1] = n.end;
     c->line.reel = false;
-    c->metres = High(*c) ? straight * 1.012 : std::max((double)c->line.Len(), straight * 1.01);
+    c->metres = High(*c) ? straight * TIGHT : std::max((double)c->line.Len(), straight * 1.01);
     Lie(*c, nullptr);
     goods::UseUp(); work::Changed();
     ml->Toast("The cable is connected");
@@ -175,7 +203,7 @@ bool Empty(bool held) {
     for (size_t i = 0; i < all.size(); i++) for (const End& e : all[i].end) {
         V p;
         const bool pot = pots::Of(e.id) != nullptr, user = IsUser(e.id);
-        if (!e.id || !Where(e, &p) || work::Far(&p.x) > (pot ? ARM : user ? MAST : PLUG) || work::Off(&p.x) > .4) continue;
+        if (!e.id || !Where(e, &p) || Reached(e, p) > (pot ? ARM : user ? MAST : PLUG) || Aside(e, p) > .4) continue;
         const char* no = Live(e);
         Card("Service cable", work::Share() > 0 ? Says("%.0f%%", work::Share() * 100) : no ? no : Says("%.0f m of it", all[i].Up() ? all[i].metres : (double)all[i].line.Len()), no ? nullptr : "Hold to take it off");
         if (no || !work::Takes(0xD0000 + e.id * 4 + (uint32_t)e.plug, 1.6, held)) return true;
