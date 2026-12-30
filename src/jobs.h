@@ -6,7 +6,7 @@
 
 struct EconomyPiece;
 namespace jobs {
-constexpr const char* METRICS[] = { "poles", "line_m", "transformers", "powered", "kw", "broken" };
+constexpr const char* METRICS[] = { "poles", "line_m", "transformers", "powered", "broken" };
 struct Laying {                                                    // a piece that is on its way: a machine takes a moment before it can be set right
     std::string contract, type;
     int id = 0, ends[2] = {};

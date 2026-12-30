@@ -2,7 +2,6 @@
 #include "../src/base/data.h"
 #include "../src/base/file.h"
 #include "../src/line/pole.h"
-#include "../src/net/grid.h"
 #include "../src/net/layout.h"
 #include "check.h"
 #include <algorithm>
@@ -63,7 +62,8 @@ static uint32_t Hang(Plan& p, uint32_t pole, State s = PLANNED) {
     Stand(sizes, &t);
     return id;
 }
-static std::vector<Warning> Wrong(const Plan& p, const rope::Ground& g = Flat) { return Check(p, Work(p), g); }
+static std::vector<Warning> Wrong(const Plan& p, const rope::Ground& g = Flat) { return Check(p, g); }
+static std::string Lacks(const Plan& p, uint32_t id) { return Net(p).Why(id); }      // to have power, once all of it is built
 static bool Says(const std::vector<Warning>& w, uint32_t id, const char* what) { return std::any_of(w.begin(), w.end(), [&](const Warning& k) { return k.id == id && k.text.find(what) != std::string::npos; }); }
 static bool Quiet(const std::vector<Warning>& w) { for (const Warning& k : w) printf("     said: %u %s\n", k.id, k.text.c_str()); return w.empty(); }
 static double High(const std::vector<V>& v) { double y = -1e9; for (const V& p : v) y = std::max(y, p.y); return y; }
@@ -162,59 +162,31 @@ int main() {
         const uint32_t s = Put(p, SUPPLY, 0, -15, PI / 2), a = Put(p, POLE, 0, 0), b = Put(p, POLE, 0, 50), c = Put(p, POLE, 0, 100);
         const uint32_t l0 = Tie(p, LINE, s, a), l1 = Tie(p, LINE, a, b), l2 = Tie(p, LINE, b, c), t = Hang(p, c), h = Put(p, HOUSE, 25, 100, PI), k = Tie(p, CABLE, t, h);
         CHECK(Quiet(Wrong(p)));
-        const Loads w = Work(p);
-        CHECK(Near(w.at(t).kw, 8, .6) && Near(w.at(t).use, 8. / 25, .05) && w.at(h).fed && w.at(h).volts > 235 && w.at(h).volts < 250 && Near(w.at(s).kw, w.at(t).kw, .3));
+        CHECK(Net(p).Has(h) && Lacks(p, h).empty() && Lacks(p, t).empty());
         const auto hill = [](double, double z) { return z > 15 && z < 35 ? 4.2 : 0.; };
         CHECK(Says(Wrong(p, hill), l1, "Wire too low: 3.4 m over the ground. Keep it 5.5 m up") && !Says(Wrong(p, hill), l0, "low"));
         CHECK(Says(Wrong(p, [](double, double z) { return z > 15 && z < 35 ? 9. : 0.; }), l1, "Wire on the ground here"));
         Plan q = p; for (Thing& x : q.things) x.state = BUILT; for (Run& r : q.runs) r.state = BUILT;
         CHECK(Quiet(Wrong(q, hill)));                              // what stands is not the plan's business
         q = p; q.things[3].at.z = q.things[3].drawn.z = 145; Stand(sizes, &q.things[3]);
-        { const auto x = Wrong(q); CHECK(Says(x, l2, "Span too long: 95 m. The most is 80 m") && Says(x, t, "hangs on no pole") && Says(x, l2, "feeds nothing")); }
-        q = p; q.runs.erase(q.runs.begin()); { const auto x = Wrong(q); CHECK(Says(x, l2, "no grid supply") && Says(x, s, "No line goes from this supply") && !Says(x, h, "V") && Near(Work(q).at(t).kw, 8, .6) && !Work(q).at(h).fed); }
-        q = p; q.runs.pop_back(); { const auto x = Wrong(q); CHECK(Says(x, h, "No cable goes to this house") && Says(x, t, "No cable goes from this transformer") && !Says(x, k, "")); }
+        { const auto x = Wrong(q); CHECK(Says(x, l2, "Span too long: 95 m. The most is 80 m") && Says(x, t, "hangs on no pole") && Says(x, l2, "feeds nothing") && Lacks(q, h) == "The transformer is not connected to the line"); }
+        q = p; q.runs.erase(q.runs.begin()); { const auto x = Wrong(q); CHECK(Says(x, l2, "no grid supply") && Says(x, s, "No line goes from this supply") && !Says(x, h, "") && Lacks(q, h) == "Its line is not tied to a grid supply" && Lacks(q, t) == Lacks(q, h)); }
+        q = p; q.runs.pop_back(); { const auto x = Wrong(q); CHECK(Says(x, h, "No cable goes to this house") && Says(x, t, "No cable goes from this transformer") && !Says(x, k, "") && Lacks(q, h) == "It has no cable yet" && Lacks(q, t).empty()); }
         q = p; Put(q, POLE, 40, 40); CHECK(Says(Wrong(q), q.things.back().id, "No line goes to this pole"));
         q = p; q.things[5].at.x = 90; Stand(sizes, &q.things[5]); CHECK(Says(Wrong(q), k, "Cable too long: 87 m. A reel has 60 m"));
         q = p; q.things[0].at.z = -40; Stand(sizes, &q.things[0]); CHECK(Says(Wrong(q), l0, "Too far from the supply: 40 m. Its wires reach 25 m"));
         q = p; Put(q, GENERATOR, 60, 60); CHECK(Says(Wrong(q), q.things.back().id, "No cable goes from this generator"));
-        // a house and a workshop are never at their most together: one transformer does. Two workshops are too much
-        q = p; const uint32_t w1 = Put(q, WORKSHOP, -25, 100); Tie(q, CABLE, t, w1); CHECK(Quiet(Wrong(q)) && Near(Work(q).at(t).kw, 22, 1));
-        const uint32_t w2 = Put(q, WORKSHOP, -25, 130); Tie(q, CABLE, t, w2); { const auto x = Wrong(q); CHECK(Says(x, t, "Too much on this transformer: 38 kW") && Says(x, t, "The most is 25")); }
-        for (Thing& x : q.things) if (x.id != w2) x.state = BUILT; for (Run& r : q.runs) r.state = BUILT;
-        CHECK(Says(Wrong(q), t, "Too much on this transformer"));  // it stands, but the workshop to come is too much for it
-        q.things.back().state = BUILT; CHECK(Quiet(Wrong(q)));
-        // so many that the lights go dim
-        q = p; for (int i = 0; i < 6; i++) Tie(q, CABLE, t, Put(q, WORKSHOP, -25, 70. + i * 11)); CHECK(Says(Wrong(q), h, "V at this house. It takes 228 at least"));
-        q = {}; const uint32_t gen = Put(q, GENERATOR, 0, 0); for (int i = 0; i < 4; i++) Tie(q, CABLE, gen, Put(q, WORKSHOP, 20, i * 10.)); CHECK(Says(Wrong(q), gen, "Too much on this generator: 6") || Says(Wrong(q), gen, "Too much on this generator: 7"));
+        // as many on one transformer as cables can reach, and three on a generator
+        q = p; for (int i = 0; i < 6; i++) { const uint32_t w = Put(q, WORKSHOP, -25, 70. + i * 11); Tie(q, CABLE, i % 2 ? t : w, i % 2 ? w : t); CHECK(Net(q).Has(w)); } CHECK(Quiet(Wrong(q)) && Net(q).Has(h));
+        q = {}; const uint32_t gen = Put(q, GENERATOR, 0, 0); for (int i = 0; i < 3; i++) { const uint32_t w = Put(q, WORKSHOP, 20, i * 10.); Tie(q, CABLE, gen, w); CHECK(Net(q).Has(w)); } CHECK(Quiet(Wrong(q)));
         // what other mods brought and is joined to it counts as well: a turbine instead of the supply, a pump on the transformer
         q = p; q.runs.erase(q.runs.begin()); q.things.erase(q.things.begin()); CHECK(Says(Wrong(q), l2, "no grid supply"));
-        q.guests = { { a, 200, 0, 12 } }; CHECK(Quiet(Wrong(q)) && Work(q).at(h).fed && Work(q).at(h).volts > 235);
-        q.guests[0].kw = 0; CHECK(Quiet(Wrong(q)));                // no wind just now
-        q = p; q.guests = { { t, 10, 0, 30 } }; CHECK(Quiet(Wrong(q)) && Near(Work(q).at(t).kw, 18, 1));
-        q.guests[0].kw = 22; CHECK(Says(Wrong(q), t, "Too much on this transformer: 29 kW") && Work(q).size() == Work(p).size());
-        q = p; q.runs.pop_back(); q.guests = { { t, 5, 0, 30 } }; CHECK(!Says(Wrong(q), t, "No cable goes from"));
-        q = p; q.guests = { { 500, 5, 0, 1 } }; CHECK(Quiet(Wrong(q)));
-        CHECK(Quiet(Wrong({})) && Work({}).empty());
-        q = p; q.runs.push_back({ 77, LINE, PLANNED, 500, 501, 0 }); q.runs.push_back({ 78, CABLE, PLANNED, h, h, 0 }); Wrong(q); Work(q);      // what is not there does no harm
-    }
-    {   // no hour of the day is busier than those that are looked at, whatever hangs on the transformer
-        for (int kinds = 1; kinds < 4; kinds++) {
-            Plan p;
-            const uint32_t t = Hang(p, Put(p, POLE, 0, 0));
-            grid::Grid g;
-            grid::Map m;
-            m.poles = { 1 }; m.pots = { { t, 1, 0 } }; m.sources = { { 90, grid::SUPPLY_KVA, true } };
-            grid::Wire w; w.id = 91; w.a = 90; w.b = 1; w.metres = 1; m.wires.push_back(w);
-            for (const Kind k : { HOUSE, WORKSHOP }) if (kinds & (k == HOUSE ? 1 : 2)) {
-                const grid::Takes& takes = k == HOUSE ? grid::HOUSE_TAKES : grid::WORKSHOP_TAKES;
-                const uint32_t h = Put(p, k, 20, k * 10.), c = Tie(p, CABLE, t, h);
-                m.users.push_back({ h, takes.kw, takes.curve, takes.amps }); m.cables.push_back({ c, t, h, Metres(*p.Of(t), *p.Of(h)) });
-            }
-            g.switches[90].on = g.switches[t].on = true; g.Set(m);
-            double most = 0;
-            for (double hour = 0; hour < 24; hour += .25) { g.Step(0, hour); double kw = 0; for (const grid::User& u : m.users) kw += g.Kw(u.id); most = std::max(most, kw); }
-            CHECK(most > 7 && Work(p).at(t).kw > most - .1);
-        }
+        CHECK(!Net(q).Has(h)); q.guests = { a }; CHECK(Quiet(Wrong(q)) && Net(q).Has(h));
+        q = p; q.guests = { t }; CHECK(Quiet(Wrong(q)) && Net(q).Has(h));
+        q = p; q.runs.pop_back(); q.guests = { t }; CHECK(!Says(Wrong(q), t, "No cable goes from"));
+        q = p; q.guests = { 500 }; CHECK(Quiet(Wrong(q)));
+        CHECK(Quiet(Wrong({})) && !Net({}).Has(1));
+        q = p; q.runs.push_back({ 77, LINE, PLANNED, 500, 501, 0 }); q.runs.push_back({ 78, CABLE, PLANNED, h, h, 0 }); Wrong(q); CHECK(Net(q).Has(h));      // what is not there does no harm
     }
     {   // what it takes, by the ids our shop sells
         Plan p;

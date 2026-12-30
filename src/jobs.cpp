@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <iterator>
 
 using namespace host;
 namespace jobs {
@@ -25,7 +26,7 @@ constexpr float KG = 450, DAMP = .35f;                             // as lp_pole
 using layout::SPAN, layout::SLACK;
 static std::vector<Laying> laying;
 static std::vector<Place> places;
-static double said[6] = { -1, -1, -1, -1, -1, -1 };                // what Economy was told last
+static double said[] = { -1, -1, -1, -1, -1 };                      // what Economy was told last
 static unsigned since = 0;                                         // when the last piece came right
 
 struct Sort { const char *type, *item; };                          // item null: it joins two others
@@ -87,7 +88,7 @@ int Lay(uintptr_t s, const char* contract, const EconomyPiece* pieces, int count
     }
     ml->Log(MOD, "contract %s: %d pieces go on the map", contract, (int)more.size());
     laying.insert(laying.end(), more.begin(), more.end());
-    for (int i = 0; i < 6; i++) { said[i] = -1; company::Measure(METRICS[i], -1); }      // nobody can count before all of it stands there
+    for (size_t i = 0; i < std::size(METRICS); i++) { said[i] = -1; company::Measure(METRICS[i], -1); }      // nobody can count before all of it stands there
     since = ticks;
     work::Changed();
     return 1;
@@ -147,7 +148,7 @@ static bool Right(Laying& l) {                                     // true: it i
         const bool lead = std::any_of(laying.begin(), laying.end(), [&](const Laying& k) { return k.contract == l.contract && k.type == "power.line" && !k.damaged && (k.ends[0] == l.ends[0] || k.ends[1] == l.ends[0]); });
         if (!pots::Of(t->id) && !pots::Set(t->id, p->tag, lead ? 1 : -1)) return false;
     }
-    if (const bool on = mains::Of(t->id).on; on == l.off && l.type != "power.house" && l.type != "power.workshop") mains::Flip(t->id);
+    if (l.type != "power.house" && l.type != "power.workshop") mains::Switch(t->id, !l.off);
     return true;
 }
 static void Measure() {
@@ -161,9 +162,10 @@ static void Measure() {
         for (const Place& p : places) broken += !(p.line ? joined::Runs(posts, links, p.x, p.z, p.x2, p.z2) : joined::Stands(posts, p.x, p.z));
     }
     const mains::Counts& c = mains::Now();
-    const double have[] = { (double)c.poles, c.line_m, (double)c.transformers, (double)c.powered, c.kw, (double)broken };
+    const double have[] = { (double)c.poles, c.line_m, (double)c.transformers, (double)c.powered, (double)broken };
+    static_assert(std::size(have) == std::size(METRICS) && std::size(said) == std::size(METRICS));
     const bool fresh = ticks < 400;
-    for (int i = 0; i < 6; i++) if (fresh || std::fabs(have[i] - said[i]) > .05) { said[i] = have[i]; company::Measure(METRICS[i], have[i]); }
+    for (size_t i = 0; i < std::size(METRICS); i++) if (fresh || std::fabs(have[i] - said[i]) > .05) { said[i] = have[i]; company::Measure(METRICS[i], have[i]); }
 }
 void Tick() {
     if (!laying.empty()) {

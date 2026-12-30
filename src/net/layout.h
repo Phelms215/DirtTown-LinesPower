@@ -16,7 +16,6 @@ constexpr double LEADS = 25;                                       // m of wire 
 constexpr double STEP = 50;                                        // m between the poles of a row that is drawn in one go
 constexpr double REEL = 60, TIGHT = 1.003;                         // m of service cable on a reel; how much longer than straight it hangs
 constexpr double WIRE_LOW = 5.5, LEADS_LOW = 2.3, CABLE_LOW = 3.5; // m over the ground: a truck with its boom down passes; nobody walks into it; a car passes
-constexpr double VOLTS_LOW = 228;                                  // of 240
 constexpr double APART = 3;                                        // m: closer to another pole there is no room for one
 constexpr int PLUGS = 3;                                           // of a generator
 constexpr unsigned COLOR = 0xC77700;
@@ -24,7 +23,7 @@ constexpr unsigned COLOR = 0xC77700;
 enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, KINDS };
 enum State { PLANNED, BUILT, DAMAGED };                            // numbered as Planner has them
 inline bool Carries(Kind k) { return k == POLE || k == SUPPLY; }   // the three wires
-inline bool Gives(Kind k) { return k == TRANSFORMER || k == GENERATOR; }      // 240 V
+inline bool Gives(Kind k) { return k == TRANSFORMER || k == GENERATOR; }      // power, to a cable
 inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP; }
 
 // ---- where things are tied, in a frame that stands on the ground: +x left, +y up, +z ahead
@@ -40,7 +39,6 @@ struct Thing {
     double yaw = 0;                                                // a pole's is where its crossarm looks: along the line
     V tie[3] = {};                                                 // the three wires, the plugs, or only the first: the cable
     V drawn{};                                                     // where the plan has it. What was built may stand a little beside that
-    int wire = -1;                                                 // of a transformer that hangs: which one it takes from
 };
 struct Run {                                                       // a line or a cable
     uint32_t id = 0;
@@ -49,14 +47,10 @@ struct Run {                                                       // a line or 
     uint32_t a = 0, b = 0;
     double metres = 0;                                             // of one that hangs already. 0: what it will take
 };
-struct Guest {                                                     // of another mod, and joined to a piece that is built. Planner has no piece for it
-    uint32_t on = 0;                                               // a pole: this feeds its line. A transformer or a generator: this takes from it
-    double kw = 0, amps = 0, metres = 0;                           // what it gives or takes; its breaker; the wire or cable to it
-};
 struct Plan {
     std::vector<Thing> things;
     std::vector<Run> runs;
-    std::vector<Guest> guests;
+    std::vector<uint32_t> guests;                                  // built pieces that something of another mod is joined to, once for each. A pole: it feeds the line. A transformer or a generator: it takes from there
     const Thing* Of(uint32_t id) const;
 };
 V Out(const Thing& t, const V& local);                             // that point of it, in the world
@@ -80,13 +74,10 @@ bool Askew(const Plan& p, const Thing& pole, double* off);
 struct Need { const char* item; double amount; };                  // by the ids of our shop
 std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run);
 
-// ---- what is wrong. The power is worked out by the same grid the map runs on, with everything built and switched on. A line that has no
-// supply yet counts as if it had one, so its transformers are looked at too
-struct Load { double kw = 0, use = 0, volts = 0; bool fed = false; };      // at the busiest hour. use: 1 is all it is made for. fed: a supply or a generator is joined to it
-using Loads = std::map<uint32_t, Load>;                            // of transformers, sources and buildings
-Loads Work(const Plan& p);
+// ---- what is wrong
+grid::Grid Net(const Plan& p);                                     // who has power once all of it is built and switched on, by the same rules as on the map
 struct Warning { uint32_t id; std::string text; };
-std::vector<Warning> Check(const Plan& p, const Loads& loads, const rope::Ground& g);
+std::vector<Warning> Check(const Plan& p, const rope::Ground& g);
 
 // ---- what stands on the map by now. Each piece of the plan that is there bears its mark: the number of the thing, and where that stood
 struct Real { uint32_t tag = 0; Kind kind = POLE; V at{}; double yaw = 0; bool trailer = false; };      // only what stands as it should. trailer: it may drive off again

@@ -103,12 +103,11 @@ static Data Now() {
     for (const auto& [id, m] : reels::Metres()) d.Add("trailer").Set("id", (double)id).Set("metres", m);
     for (const wires::Span& s : wires::All()) {
         Table& t = d.Add("wire").Set("id", (double)s.id).Set("ends", Array{ (double)s.end[0], (double)s.end[1] }).Set("tied", Array{ s.tied[0], s.tied[1] }).Set("metres", s.metres);
-        if (s.burnt) t.Set("burnt", true);
         if (!s.Up()) { rope::Line l = s.loose; l.Release(); t.Set("first", s.first).Set("lies", l.Save()); }
     }
     for (const pots::Pot& p : pots::All()) d.Add("transformer").Set("id", (double)p.id).Set("pole", (double)p.pole).Set("bolts", Array{ p.bolt[0], p.bolt[1] }).Set("joined", p.joined).Set("wire", p.wire);
     for (const cables::Cable& c : cables::All()) d.Add("cable").Set("id", (double)c.id).Set("ends", Array{ (double)c.end[0].id, c.end[0].plug, (double)c.end[1].id, c.end[1].plug }).Set("metres", c.metres).Set("lies", c.line.Save());
-    for (const auto& [id, s] : mains::Keep()) if (tags::Of(id) || api::Kept(id)) d.Add("switch").Set("id", (double)id).Set("on", s.on).Set("blown", s.blown).Set("burnt", s.burnt).Set("heat", std::round(s.heat * 100) / 100);
+    mains::Save(&d);
     for (const std::string& s : pulls::Keep()) d.Add("pull").Set("text", s);
     for (const jobs::Place& n : jobs::Places()) d.Add("place").Set("at", n.line ? Array{ n.x, n.z, n.x2, n.z2 } : Array{ n.x, n.z });
     for (const jobs::Laying& l : jobs::Keep()) d.Add("laying").Set("contract", l.contract).Set("type", l.type).Set("id", l.id).Set("ends", Array{ l.ends[0], l.ends[1] }).Set("at", Three(l.at)).Set("yaw", l.yaw)
@@ -167,7 +166,7 @@ static void Take(const Data& d) {
         const auto ends = t->Numbers("ends");
         const base::Value* tied = t->Find("tied");
         const Array* on = tied ? std::get_if<Array>(&tied->v) : nullptr;
-        s.id = Id(*t); s.metres = t->Number("metres"); s.burnt = t->Flag("burnt");
+        s.id = Id(*t); s.metres = t->Number("metres");
         if (!s.id || ends.size() != 2 || !(ends[0] >= 1) || !(ends[1] >= 1) || !on || on->size() != 2 || !(s.metres > 0) || s.metres > 2000) continue;
         for (int e = 0; e < 2; e++) { s.end[e] = (uint32_t)ends[(size_t)e]; const bool* b = std::get_if<bool>(&(*on)[(size_t)e].v); s.tied[e] = b && *b; }
         s.first = t->Number("first") == 1;
@@ -198,9 +197,7 @@ static void Take(const Data& d) {
         cable.push_back(std::move(c));
     }
     cables::Open(std::move(cable));
-    std::map<uint32_t, grid::Switch> switches;
-    for (const Table* t : d.All("switch")) if (Id(*t)) switches[Id(*t)] = { t->Flag("on"), t->Flag("blown"), t->Flag("burnt"), std::clamp(t->Number("heat"), 0., 9.) };
-    mains::Open(switches);
+    mains::Open(d);
     std::vector<std::string> pulling;
     for (const Table* t : d.All("pull")) pulling.push_back(t->Text("text"));
     pulls::Open(pulling);

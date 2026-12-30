@@ -1,4 +1,4 @@
-// Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and what flows through all of it
+// Lines & Power: poles that stand in real holes, wire that is pulled over them, transformers, and who has power from all of it
 #include "api.h"
 #include "bucket.h"
 #include "cables.h"

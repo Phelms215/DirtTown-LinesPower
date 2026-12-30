@@ -67,13 +67,13 @@ static uint32_t Put(guests::Thing t, bool on) {
         No(no);
         return 0;
     }
-    if (fresh) mains::Comes(id, on);
+    if (fresh) mains::Switch(id, on);
     Yes();
     return id;
 }
 template <class T> static guests::Thing Of(const T& b, guests::Kind kind) {      // what both of them have
     guests::Thing t;
-    t.kind = kind; t.yaw = b.yaw; t.kw = b.kw; t.no_card = b.no_card != 0;
+    t.kind = kind; t.yaw = b.yaw; t.no_card = b.no_card != 0;
     t.mod = b.mod ? b.mod : ""; t.key = b.key ? b.key : ""; t.title = b.title ? b.title : "";
     Three(t.at, b.at); Three(t.size, b.size); Three(t.hand, b.hand);
     return t;
@@ -83,7 +83,6 @@ static uint32_t Building(uintptr_t s, const PowerBuilding* b) {
     if (!b) return (uint32_t)No("There is no building");
     guests::Thing t = Of(*b, guests::BUILDING);
     Three(t.ends[0], b->cable);
-    t.amps = b->amps;
     return Put(std::move(t), !b->off);
 }
 static uint32_t Source(uintptr_t s, const PowerSource* b) {
@@ -99,17 +98,12 @@ static uint32_t Id(const char* mod, const char* key) {
     const guests::Thing* t = mod && key ? book.Named(mod, key) : nullptr;
     return t ? (uint32_t)(Yes(), t->id) : (uint32_t)No("There is no such thing");
 }
-static int SetKw(uint32_t id, double kw) {
-    if (Shut()) return 0;
-    std::string no;
-    return book.SetKw(id, kw, &no) ? Yes() : No(no);
-}
 static int Switch(uint32_t id, int on) {
     if (Shut()) return 0;
     const guests::Thing* t = book.Of(id);
     if (!t || t->kind == guests::CLAMP || !t->here) return No("There is no such building or source");
-    const char* no = mains::Switch(id, on != 0);
-    return no ? No(no) : Yes();
+    mains::Switch(id, on != 0);
+    return Yes();
 }
 static int State(uint32_t id, PowerState* out) {
     if (!out) return No("There is nowhere to write it");
@@ -119,22 +113,18 @@ static int State(uint32_t id, PowerState* out) {
     const tags::Thing* t = tags::Of(id);
     mains::Own own;
     if (g ? g->kind == guests::CLAMP : !t || !mains::Ours(t->item, &own)) return No("There is no such building or source");
-    const bool source = g ? g->Source() : own.source, line = g ? g->kind == guests::LINE : own.line;
-    out->on = mains::Of(id).on;
+    const bool source = g ? g->Source() : own.source;
+    out->on = mains::On(id);
     out->live = mains::Live(id);
-    out->tripped = g && g->tripped && !out->on;
     out->connected = Uses(id);
     out->waits = g && !g->here;
-    out->wants = g ? g->kw : own.kw;
-    out->volts = line ? mains::LineVolts(id) : mains::Volts(id);
-    out->kw = mains::Kw(id);
-    out->has = source ? out->on && out->live && out->wants > 0 : mains::Runs(id);
+    out->has = source ? out->on && !out->waits : mains::Has(id);
     Three(out->at, g ? g->at : t->at);
     float yaw_ = g ? (float)g->yaw : 0;
     if (machine::Part b; !g && machine::Body(t->m, "thing", &b)) yaw_ = std::atan2(b.forward[0], b.forward[2]);
     out->yaw = yaw_;
     Copy(out->title, sizeof out->title, g ? g->title : own.title);
-    if (!out->has) Copy(out->why, sizeof out->why, out->waits ? "Its mod has not added it again" : !source ? mains::Why(id) : !out->on ? "Its breaker is off" : "It has nothing to give");
+    if (!out->has) Copy(out->why, sizeof out->why, out->waits ? "Its mod has not added it again" : !source ? mains::Why(id) : "Its breaker is off");
     return Yes();
 }
 static int Remove(uint32_t id) {
@@ -142,12 +132,6 @@ static int Remove(uint32_t id) {
     if (!book.Remove(id)) return No("There is no such thing");
     mains::Goes(id);
     return Yes();
-}
-void Tripped(uint32_t id, double amps) {
-    guests::Thing* t = book.Of(id);
-    if (!t) return;
-    t->tripped = true;
-    post.Add({ POWER_TRIPPED, id, t->mod, t->key, {}, amps });
 }
 
 // ---- poles, and what hangs on them
@@ -233,15 +217,15 @@ static int Spot(uint32_t id, PowerSpot* out) {
 static void Fill(const poles::Pole& p, PowerPole* o) {
     const guests::Body b = BodyOf(p);
     *o = {};
-    o->id = p.id; o->firm = p.state.firm; o->ready = wires::Ready(p.id); o->live = mains::Live(p.id); o->volts = mains::LineVolts(p.id); o->low = b.low; o->high = b.high;
+    o->id = p.id; o->firm = p.state.firm; o->ready = wires::Ready(p.id); o->live = mains::Live(p.id); o->low = b.low; o->high = b.high;
     Three(o->at, p.at); Three(o->up, p.up); Three(o->front, p.front);
     if (const pots::Pot* t = pots::On(p.id); t && t->On()) o->transformer = t->id;
     for (const wires::Span& s : wires::All()) for (int e = 0; e < 2; e++) o->wires += s.end[e] == p.id && s.tied[e];
 }
-static bool Live(const wires::Span& s) { return (s.tied[0] && mains::Live(s.end[0])) || (s.tied[1] && mains::Live(s.end[1])); }
+static bool Live(const wires::Span& s) { return s.Up() && mains::Live(s.end[0]); }
 static void Fill(const wires::Span& s, PowerWire* o) {
     *o = {};
-    o->id = s.id; o->ends[0] = s.end[0]; o->ends[1] = s.end[1]; o->metres = s.metres; o->up = s.Up(); o->live = Live(s); o->amps = mains::WireAmps(s.id); o->most_amps = grid::LINE_AMPS;
+    o->id = s.id; o->ends[0] = s.end[0]; o->ends[1] = s.end[1]; o->metres = s.metres; o->up = s.Up(); o->live = Live(s);
     double* const at[2] = { o->a, o->b };
     for (int e = 0; e < 2; e++) {
         rope::V p[3];
@@ -250,17 +234,15 @@ static void Fill(const wires::Span& s, PowerWire* o) {
     }
 }
 static void Fill(const pots::Pot& p, PowerTransformer* o) {
-    const grid::Switch& w = mains::Of(p.id);
     *o = {};
-    o->id = p.id; o->pole = p.pole; o->joined = p.joined; o->shut = w.on && !w.blown; o->blown = w.blown; o->burnt = w.burnt;
-    o->volts = mains::Volts(p.id); o->live = o->volts > 0; o->use = mains::Use(p.id); o->most_kw = grid::POT_KVA;
+    o->id = p.id; o->pole = p.pole; o->joined = p.joined; o->shut = mains::On(p.id); o->live = mains::Live(p.id);
     if (const tags::Thing* t = tags::Of(p.id)) Three(o->at, t->at);
 }
 static void Fill(const cables::Cable& c, PowerCable* o) {
     *o = {};
-    o->id = c.id; o->metres = c.metres; o->amps = mains::CableAmps(c.id); o->most_amps = grid::CABLE_AMPS;
+    o->id = c.id; o->metres = c.metres;
     cables::Building(c, &o->from, &o->to);
-    o->live = mains::Live(o->from) || mains::Live(o->to);
+    o->live = mains::Live(o->from);
 }
 static bool Counts(const poles::Pole&) { return true; }
 static bool Counts(const wires::Span&) { return true; }
@@ -300,10 +282,10 @@ static uint64_t Look() {                                           // all that C
     const auto add = [&](auto... v) { ((h = (h ^ (uint64_t)v) * 1099511628211ull, h ^= h >> 29), ...); };
     for (const poles::Pole& p : poles::All()) add(1, p.id, p.state.firm, wires::Ready(p.id), mains::Live(p.id));
     for (const wires::Span& s : wires::All()) add(2, s.id, s.end[0], s.end[1], s.tied[0], s.tied[1], Live(s));
-    for (const pots::Pot& p : pots::All()) if (p.On()) { const grid::Switch& w = mains::Of(p.id); add(3, p.id, p.pole, p.joined, w.on, w.blown, w.burnt, mains::Volts(p.id) > 0); }
-    for (const cables::Cable& c : cables::All()) if (c.Up()) add(4, c.id, c.end[0].id, c.end[1].id, mains::Live(c.end[0].id) || mains::Live(c.end[1].id));
-    for (const tags::Thing& t : tags::All()) if (mains::Own o; mains::Ours(t.item, &o)) add(5, t.id, mains::Of(t.id).on, mains::Live(t.id));
-    for (const guests::Thing& g : book.All()) if (g.kind != guests::CLAMP) add(6, g.id, g.here, mains::Of(g.id).on, mains::Live(g.id));
+    for (const pots::Pot& p : pots::All()) if (p.On()) add(3, p.id, p.pole, p.joined, mains::On(p.id), mains::Live(p.id));
+    for (const cables::Cable& c : cables::All()) if (c.Up()) add(4, c.id, c.end[0].id, c.end[1].id);
+    for (const tags::Thing& t : tags::All()) if (mains::Own o; mains::Ours(t.item, &o)) add(5, t.id, mains::On(t.id), mains::Live(t.id));
+    for (const guests::Thing& g : book.All()) if (g.kind != guests::CLAMP) add(6, g.id, g.here, mains::On(g.id), mains::Live(g.id));
     return h;
 }
 static void Find() {
@@ -311,8 +293,7 @@ static void Find() {
     for (const guests::Thing& g : book.All()) {
         if (g.kind == guests::CLAMP) { if (ticks > SETTLES && !poles::Of(g.pole)) gone.push_back(g.id); continue; }
         guests::Thing& t = *book.Of(g.id);
-        if (mains::Of(t.id).on) t.tripped = false;
-        if (t.kind != guests::BUILDING || !t.here || mains::Runs(t.id) == t.told) continue;
+        if (t.kind != guests::BUILDING || !t.here || mains::Has(t.id) == t.told) continue;
         t.told = !t.told;
         post.Add({ t.told ? POWER_ON : POWER_OFF, t.id, t.mod, t.key });
     }
@@ -335,7 +316,7 @@ void Tick() {
     const uintptr_t s = site;
     post.Deliver([](const news::News& n) { if (n.mod.empty() || n.what == POWER_CLAMP_GONE) return true; const guests::Thing* t = book.Of(n.id); return t && t->here; },
         [s](const std::string& mod, news::Post::Fn fn, const news::News& n) {
-            const PowerNews out = { n.what, n.id, n.key.c_str(), { n.ends[0], n.ends[1] }, n.amps };
+            const PowerNews out = { n.what, n.id, n.key.c_str(), { n.ends[0], n.ends[1] } };
             Safely(mod, [&] { ((Told)(void*)fn)(s, &out); });
         });
 }
@@ -347,7 +328,7 @@ void Open(const base::Data& d) { book.Open(d); post.Drop(); watch.Forget(); open
 
 static const PowerApi TABLE = { POWER_API,
     [] { return site ? opened : 0u; }, []() -> int { return site && ticks > SETTLES; }, [] { return changes; }, [] { return why.c_str(); },
-    Building, Source, Id, SetKw, Switch, State, Remove,
+    Building, Source, Id, Switch, State, Remove,
     [](PowerPole* o, int n) { return List(poles::All(), o, n); }, [](PowerWire* o, int n) { return List(wires::All(), o, n); },
     [](PowerTransformer* o, int n) { return List(pots::All(), o, n); }, [](PowerCable* o, int n) { return List(cables::All(), o, n); },
     [](uint32_t id, PowerPole* o) { return One(poles::All(), id, o); }, [](uint32_t id, PowerWire* o) { return One(wires::All(), id, o); },

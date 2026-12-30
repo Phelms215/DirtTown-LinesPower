@@ -5,7 +5,7 @@
 #include <utility>
 
 namespace guests {
-constexpr double MOST_KW = 100000, MOST_AMPS = 1e6, WORLD = 1e6, REACH = 100, BIG = 500;      // kW, A; m: of the map, from a building's place to its ends, of a building
+constexpr double WORLD = 1e6, REACH = 100, BIG = 500;              // m: of the map, from a building's place to its ends, of a building
 constexpr size_t NAME = 64;
 static const char* const KINDS[] = { "building", "source", "line_source", "clamp" };
 
@@ -63,8 +63,7 @@ static const char* Wrong(Thing& t) {
         if (!In(t.ends[i], REACH)) return "where its cables or wires go is no proper number, or over 100 m off";
         for (int k = 0; k < i; k++) if (std::hypot(t.ends[i][0] - t.ends[k][0], t.ends[i][1] - t.ends[k][1], t.ends[i][2] - t.ends[k][2]) < .05) return "two of its ends are in the same place";
     }
-    if (!In(t.kw, 0, MOST_KW)) return "its kW have to be 0 to 100 000";
-    return In(t.amps, 0, MOST_AMPS) ? nullptr : "the amps of its breaker are no proper number";
+    return nullptr;
 }
 
 const Thing* Book::Of(uint32_t id) const { for (const Thing& t : all) if (id && t.id == id) return &t; return nullptr; }
@@ -76,22 +75,15 @@ uint32_t Book::Put(Thing t, std::string* why, bool* fresh) {
     if (fresh) *fresh = !was;
     t.here = true;
     if (was) {
-        t.id = was->id; t.told = was->told; t.tripped = was->tripped;
+        t.id = was->id; t.told = was->told;
         *was = std::move(t);
         return was->id;
     }
-    t.id = next++; t.told = t.tripped = false;
+    t.id = next++; t.told = false;
     all.push_back(std::move(t));
     return all.back().id;
 }
 bool Book::Remove(uint32_t id) { return std::erase_if(all, [&](const Thing& t) { return t.id == id; }) != 0; }
-bool Book::SetKw(uint32_t id, double kw, std::string* why) {
-    Thing* t = Of(id);
-    if (!t || t->kind == CLAMP || !t->here) { *why = "there is no such building or source"; return false; }
-    if (!In(kw, 0, MOST_KW)) { *why = "its kW have to be 0 to 100 000"; return false; }
-    t->kw = kw;
-    return true;
-}
 
 // ---- on a pole
 static std::string M(double v) { char s[24]; snprintf(s, sizeof s, "%.1f m", v); return s; }
@@ -135,7 +127,7 @@ void Book::Save(base::Data* d, const std::function<bool(uint32_t)>& tied) const 
         if (t.kind == CLAMP) { o.Set("pole", (double)t.pole).Set("up", t.up).Set("tall", t.tall).Set("turn", t.turn); continue; }
         Array ends;
         for (int i = 0; i < t.end_count; i++) for (const double v : t.ends[i]) ends.push_back(v);
-        o.Set("at", Array{ t.at[0], t.at[1], t.at[2] }).Set("yaw", t.yaw).Set("size", Array{ t.size[0], t.size[1], t.size[2] }).Set("ends", ends).Set("hand", Array{ t.hand[0], t.hand[1], t.hand[2] }).Set("amps", t.amps);
+        o.Set("at", Array{ t.at[0], t.at[1], t.at[2] }).Set("yaw", t.yaw).Set("size", Array{ t.size[0], t.size[1], t.size[2] }).Set("ends", ends).Set("hand", Array{ t.hand[0], t.hand[1], t.hand[2] });
         if (t.no_card) o.Set("no_card", true);
     }
 }
@@ -149,7 +141,7 @@ void Book::Open(const base::Data& d) {
         const double id = o->Number("id"), pole = o->Number("pole");
         if (k == 4 || !In(id, FIRST, 4e9)) continue;
         t.kind = (Kind)k; t.id = (uint32_t)id; t.mod = o->Text("mod"); t.key = o->Text("key"); t.title = o->Text("title");
-        t.up = o->Number("up"); t.tall = o->Number("tall"); t.turn = o->Number("turn"); t.yaw = o->Number("yaw"); t.amps = o->Number("amps"); t.no_card = o->Flag("no_card");
+        t.up = o->Number("up"); t.tall = o->Number("tall"); t.turn = o->Number("turn"); t.yaw = o->Number("yaw"); t.no_card = o->Flag("no_card");
         if (t.kind == CLAMP) { if (!In(pole, 1, FIRST - 1)) continue; t.pole = (uint32_t)pole; }
         else {
             const auto at = o->Numbers("at"), size = o->Numbers("size"), ends = o->Numbers("ends"), hand = o->Numbers("hand");

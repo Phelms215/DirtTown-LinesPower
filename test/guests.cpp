@@ -8,7 +8,7 @@ using namespace guests;
 static const double NONE = std::numeric_limits<double>::quiet_NaN();
 static Thing House(const char* mod, const char* key) {
     Thing t;
-    t.mod = mod; t.key = key; t.title = "Pump house"; t.at[0] = 100; t.at[1] = 5; t.at[2] = 50; t.size[0] = 4; t.size[1] = 3; t.size[2] = 6; t.kw = 5;
+    t.mod = mod; t.key = key; t.title = "Pump house"; t.at[0] = 100; t.at[1] = 5; t.at[2] = 50; t.size[0] = 4; t.size[1] = 3; t.size[2] = 6;
     t.ends[0][0] = 2; t.ends[0][1] = 2.8;
     return t;
 }
@@ -39,8 +39,6 @@ int main() {
       Thing t = House("water", "p1"); t.at[0] = 200; t.title = "Moved"; b.Of(id)->told = true;
       Check("the same key again replaces it", b.Put(t, &why, &fresh) == id && !fresh && b.All().size() == 2 && b.Of(id)->at[0] == 200 && b.Of(id)->title == "Moved" && b.Of(id)->told);
       t.kind = LOW; Check("but not with something else", !b.Put(t, &why) && why.find("already") != why.npos && b.Of(id)->kind == BUILDING);
-      Check("kW change", b.SetKw(id, 9, &why) && b.Of(id)->kw == 9 && b.SetKw(id, 0, &why));
-      Check("not to nonsense", !b.SetKw(id, NONE, &why) && !b.SetKw(id, -1, &why) && !b.SetKw(id, INFINITY, &why) && !b.SetKw(77, 1, &why) && !b.SetKw(0, 1, &why) && b.Of(id)->kw == 0);
       Check("gone is gone", b.Remove(id) && !b.Remove(id) && !b.Of(id) && !b.Of(0) && !b.Named("water", "p1"));
       Check("its number is not used again", b.Put(House("water", "p1"), &why) > other); }
     { Book b;
@@ -57,9 +55,6 @@ int main() {
       no("a meter that is nowhere", [](Thing& t) { t.hand[0] = NONE; });
       no("a size below nothing", [](Thing& t) { t.size[0] = -1; });
       no("a size that is no number", [](Thing& t) { t.size[1] = NONE; });
-      no("kW that are no number", [](Thing& t) { t.kw = NONE; });
-      no("kW below nothing", [](Thing& t) { t.kw = -5; });
-      no("amps that are no number", [](Thing& t) { t.amps = NONE; });
       no("four plugs", [](Thing& t) { t.kind = LOW; t.end_count = 4; });
       no("no plug", [](Thing& t) { t.kind = LOW; t.end_count = 0; });
       no("a line with two wires", [](Thing& t) { t.kind = LINE; t.end_count = 2; t.ends[1][0] = 1; });
@@ -67,7 +62,7 @@ int main() {
       no("a clamp at no height", [](Thing& t) { t = On("m", "k", 3, NONE); });
       no("a clamp of no height", [](Thing& t) { t = On("m", "k", 3, 5); t.tall = 0; });
       no("a clamp on no side", [](Thing& t) { t = On("m", "k", 3, 5); t.turn = NONE; });
-      Thing t = House("m", "k"); t.title = std::string(62, 'x') + "\xC3\xA9\xC3\xA9"; t.kw = 0; const uint32_t id = b.Put(t, &why);
+      Thing t = House("m", "k"); t.title = std::string(62, 'x') + "\xC3\xA9\xC3\xA9"; const uint32_t id = b.Put(t, &why);
       Check("a long title is cut between two letters", id && b.Of(id)->title == std::string(62, 'x'));
       t = House("m", "k"); t.title.clear(); t.ends[0][0] = t.ends[0][1] = 0; b.Put(t, &why);
       Check("what is left out", b.Of(id)->title == "k" && b.Of(id)->ends[0][1] == 3 && b.Of(id)->hand[1] == 1.3); }
@@ -100,12 +95,15 @@ int main() {
       const uint32_t h = b.Put(House("water", "p1"), &why), s = b.Put(g, &why), k = b.Put(On("data", "f1", 3, 7), &why), alone = b.Put(House("water", "p2"), &why);
       Book c; c.Open(Saved(b));
       Check("all of it waits", c.All().size() == 4 && c.Of(h) && !c.Of(h)->here && c.Of(s)->kind == LINE && c.Of(s)->end_count == 3 && c.Of(s)->no_card && c.Of(s)->title == "A \"mill\"\\" && c.Of(k)->pole == 3 && c.Of(k)->up == 7);
-      Check("where it was", Is(c.Of(h)->End(0).x, b.Of(h)->End(0).x) && Is(c.Of(s)->End(2).x, b.Of(s)->End(2).x) && !c.SetKw(h, 3, &why));
+      Check("where it was", Is(c.Of(h)->End(0).x, b.Of(h)->End(0).x) && Is(c.Of(s)->End(2).x, b.Of(s)->End(2).x));
       bool fresh = true; Check("its mod comes back: the same number", c.Put(House("water", "p1"), &why, &fresh) == h && !fresh && c.Of(h)->here);
       Book e; e.Open(Saved(c, { s })); Check("without its mod it is kept as long as something is tied to it", e.All().size() == 3 && e.Of(h) && e.Of(s) && e.Of(k) && !e.Of(alone));
       Book f; f.Open(Saved(e, { s })); f.Open(Saved(f, { s })); Check("however often it is saved", f.All().size() == 2 && f.Of(s));
       Check("a new one gets a new number", f.Put(House("new", "n"), &why) > s);
       Book none; none.Open({}); Check("an old save has none", none.All().empty()); }
+    { base::Data d; std::string e;                                 // the version before wrote the amps of its breaker as well
+      Check("an old save can be read", base::Parse("[[guest]]\nid = 268435456\nkind = \"building\"\nmod = \"water\"\nkey = \"p1\"\ntitle = \"Pump\"\nat = [1, 2, 3]\nyaw = 0\nsize = [4, 3, 6]\nends = [2, 2.8, 0]\nhand = [2, 1.4, 0]\namps = 60\n", &d, &e));
+      Book b; b.Open(d); Check("and it is there", b.All().size() == 1 && b.Named("water", "p1") && Is(b.All()[0].End(0).x, 3)); }
     { base::Data d; std::string e;                                 // a file somebody has been at
       Check("it is read", base::Parse("[[guest]]\nid = 5\nkind = \"building\"\n[[guest]]\nid = 268435456\nkind = \"tree\"\n[[guest]]\nid = 268435457\nkind = \"building\"\nmod = \"m\"\nkey = \"k\"\nat = [1, 2]\n"
           "[[guest]]\nid = 268435458\nkind = \"clamp\"\nmod = \"m\"\nkey = \"c\"\npole = -4\nup = 7\ntall = 0.2\n[[guest]]\nid = 268435459\nkind = \"clamp\"\nmod = \"m\"\nkey = \"c\"\npole = 4\nup = 7\ntall = 0.2\n"

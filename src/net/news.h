@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace news {
-struct News { int what = 0; uint32_t id = 0; std::string mod, key; uint32_t ends[2] = {}; double amps = 0; };      // mod: "" for all of them
+struct News { int what = 0; uint32_t id = 0; std::string mod, key; uint32_t ends[2] = {}; };      // mod: "" for all of them
 
 class Post {
 public:

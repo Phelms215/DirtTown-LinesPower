@@ -6,11 +6,10 @@
 #include <cstring>
 
 static const char* const MOD = "lines_power_example";
-static constexpr double RUNS = 7.5, RESTS = .2;                    // kW: the pump, and a lamp
 static const MLApi* ml;
 static const PowerApi* power;
 static uint32_t house = 0, spot = 0;
-static bool runs = true, lit = false;
+static bool lit = false;
 
 static bool Place(uintptr_t site, const double at[3], float yaw) {
     PowerBuilding b{};
@@ -18,7 +17,6 @@ static bool Place(uintptr_t site, const double at[3], float yaw) {
     memcpy(b.at, at, sizeof b.at);
     b.yaw = yaw;
     b.cable[1] = 3.2; b.hand[1] = 1.4;                             // straight over its place: on a real house, at its wall
-    b.kw = runs ? RUNS : RESTS;
     house = power->Building(site, &b);                             // the same key again moves it
     if (!house) ml->Toast(power->Why());
     return house != 0;
@@ -29,7 +27,6 @@ static void Told(uintptr_t, const PowerNews* n) {
     switch (n->what) {
         case POWER_ON: lit = true; snprintf(t, sizeof t, "The pump house has power"); break;
         case POWER_OFF: lit = false; snprintf(t, sizeof t, "The pump house is dark"); break;
-        case POWER_TRIPPED: snprintf(t, sizeof t, "The breaker of the pump house went at %.0f A", n->amps); break;
         case POWER_CLAMP_GONE: spot = 0; snprintf(t, sizeof t, "The pole with the clamp is gone"); break;
         case POWER_POLE_LOOSE:
             if (PowerSpot s; spot && power->Spot(spot, &s) && s.pole == n->id) snprintf(t, sizeof t, "The pole with the clamp came loose");
@@ -40,7 +37,7 @@ static void Told(uintptr_t, const PowerNews* n) {
 // A map was opened. What was there when it was saved waits for us, with its cables on it: it says where it stood. A mod that keeps its own
 // notes about its buildings does not need to ask
 static void Return(uintptr_t site) {
-    house = spot = 0; lit = false; runs = true;
+    house = spot = 0; lit = false;
     PowerState s;
     if (const uint32_t id = power->Id(MOD, "pump_house"); id && power->State(id, &s)) Place(site, s.at, s.yaw);
     spot = power->Id(MOD, "clamp");
@@ -71,11 +68,7 @@ static void Tick(uintptr_t site) {
         const double at[3] = { me[0], me[1] - .95, me[2] };        // PlayerPos is at chest height
         if (Place(site, at, 0)) ml->Toast(lit ? "The pump house stands here now" : "The pump house stands here. Lead a service cable to it");
     }
-    if (ml->KeyPressed(MOD, "pump") && house) {
-        runs = !runs;
-        power->SetKw(house, runs ? RUNS : RESTS);
-        ml->Toast(!runs ? "The pump stands still" : lit ? "The pump runs" : "The pump would run if it had power");
-    }
+    if (PowerState s; ml->KeyPressed(MOD, "pump") && power->State(house, &s)) ml->Toast(s.has ? "The pump runs" : s.why);
     if (ml->KeyPressed(MOD, "clamp")) Clamp(site, me);
     if (ml->KeyPressed(MOD, "clear")) { power->Remove(house); power->Remove(spot); house = spot = 0; lit = false; }
 }

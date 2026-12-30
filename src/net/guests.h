@@ -23,13 +23,12 @@ struct Thing {
     double at[3] = {}, yaw = 0, size[3] = {};                      // the middle of its floor; how wide, high and long
     double ends[3][3] = {}, hand[3] = {};                          // from there, to its left, up and forward: where cables or wires are tied; where its breaker is
     int end_count = 1;
-    double kw = 0, amps = 0;
     bool no_card = false;
     uint32_t pole = 0;                                             // of a clamp, and how far up its middle is, how much it takes, on which side
     double up = 0, tall = 0, turn = 0;
     // not saved
     bool here = false;                                             // its mod has added it since the map was opened
-    bool told = false, tripped = false;                            // that it has power; its breaker went by itself
+    bool told = false;                                             // that it has power
     bool Source() const { return kind == LOW || kind == LINE; }
     V Point(const double p[3]) const;                              // on the map
     V End(int i) const { return Point(ends[i < 0 ? 0 : i >= end_count ? end_count - 1 : i]); }
@@ -50,7 +49,6 @@ public:
     // Adds one, or puts it in the place of the one with the same mod and key. Its number, or 0 and why not. fresh: it was not known
     uint32_t Put(Thing t, std::string* why, bool* fresh = nullptr);
     bool Remove(uint32_t id);
-    bool SetKw(uint32_t id, double kw, std::string* why);
     const std::vector<Thing>& All() const { return all; }
     const Thing* Of(uint32_t id) const;
     Thing* Of(uint32_t id) { return const_cast<Thing*>(std::as_const(*this).Of(id)); }

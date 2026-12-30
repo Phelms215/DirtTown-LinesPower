@@ -13,7 +13,7 @@ help = "Puts the pump house where you stand, or moves it there. It is not drawn:
 [[setting]]
 name = "pump"
 default = "Ctrl+K"
-help = "The pump runs, or stands still."
+help = "Says whether the pump runs, or what it is missing."
 
 [[setting]]
 name = "clamp"

@@ -11,5 +11,4 @@ void Save(base::Data* d);
 bool Kept(uint32_t id);                                            // a building or source that goes into the save, so its breaker does too
 void Tick();
 const guests::Book& Guests();                                      // buildings and sources by their numbers, as tags has our own. here: their mod is there
-void Tripped(uint32_t id, double amps);
 }

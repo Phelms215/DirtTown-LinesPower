@@ -228,21 +228,14 @@ bool Drill(HandHeld* h, double* off) {
     if (const Pot* p = Of(s.id); p && p->On()) ml->Toast("The transformer is on. Take the hook off");
     return true;
 }
-bool Empty(bool pressed, bool held) {
+bool Empty(bool pressed) {
     for (const Pot& p : all) {
         const tags::Thing* t = tags::Of(p.id);
         double at[3];
         if (!t || !p.On() || !World(t->m, host::At("transformer", "fuse"), at) || work::Far(at) > 2.4 || work::Off(at) > .55) continue;
-        const grid::Switch& s = mains::Of(p.id);
-        if (s.burnt) { Card("Transformer", "It is burnt out", nullptr, nullptr, "Take it down with a crane and the drill, and hang a new one"); return true; }
-        if (s.blown) {
-            Card("Transformer", work::Share() > 0 ? Says("%.0f%%", work::Share() * 100) : "Its fuse is blown", "Hold to put a new one in", nullptr, "Too much hung on it, or a wire was down");
-            if (work::Takes(0xB0000 + p.id, 2, held)) mains::Renew(p.id);
-            return true;
-        }
-        const double use = mains::Use(p.id);
-        Card("Transformer", s.on ? use > 0 ? Says("Its fuse is shut. %.0f%% of what it can give", use * 100) : "Its fuse is shut, there is no power on it" : "Its fuse is open", s.on ? "Open the fuse" : "Shut the fuse");
-        if (pressed) mains::Flip(p.id);
+        const bool on = mains::On(p.id);
+        Card("Transformer", !on ? "Its fuse is open" : mains::Live(p.id) ? "Its fuse is shut, and it gives power" : mains::Why(p.id), on ? "Open the fuse" : "Shut the fuse");
+        if (pressed) mains::Switch(p.id, !on);
         return true;
     }
     return false;

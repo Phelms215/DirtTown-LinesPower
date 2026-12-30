@@ -73,7 +73,7 @@ void Tick() {
     if (bucket::Takes(pressed, other)) return;
     if (loads::Empty(pressed, other && !bucket::Near(), held)) { if (other && bucket::Near()) bucket::Climb(); return; }
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
-    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed, held) || cables::Empty(held) || mains::Empty(pressed, held)) return;
+    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed) || cables::Empty(held) || mains::Empty(pressed, held)) return;
     if (fit::Empty(pressed)) return;
     if (wires::Tells()) { if (other && bucket::Over()) bucket::Climb(); return; }
     if (other && bucket::Over()) bucket::Climb();                  // it says why not

@@ -3,9 +3,11 @@
 // Lines & Power has poles, wires, transformers, generators and buildings that take power. With this header your mod can
 //   - have buildings that take power: the player leads a service cable to them, just as to a house
 //   - have sources that give it, on a cable like a generator or on the line like a grid supply
-//   - ask what stands and hangs on the map, what is live, and how much flows
+//   - ask what stands and hangs on the map, and what is live
 //   - hang something of its own on the poles, such as fiber, and know where that spot is
 //   - be told when the power comes and goes, when a pole stands or falls, and when a wire goes up or comes down
+//
+// Power is a plain yes or no: a building has it or it has not. There is no limit to what one source or transformer feeds.
 //
 // Lines & Power is optional for your mod. Call PowerBind() from your first tick, not from DllMain, so it does not matter which mod
 // loads first. It returns null when Lines & Power is not installed, or is off because it does not know the game's version.
@@ -30,8 +32,6 @@ typedef struct PowerBuilding {
     double size[3];      // how wide, high and long it is. No cable is led through it. All 0: cables may go anywhere
     double cable[3];     // where the cable is tied to it. For one from a pole that is 3 m up or more. All 0: 3 m over `at`
     double hand[3];      // its meter: the player stands here to connect the cable, and to switch its main breaker. All 0: 1.3 m over `at`
-    double kw;           // what it wants to use now. SetKw changes it
-    double amps;         // its main breaker trips above this. 0: it always bears what the building wants
     int off;             // 1: a new one comes with its main breaker off. After that it stays as it was left, over a save too
     int no_card;         // 1: no card at its meter. Your mod shows its own and calls Switch
 } PowerBuilding;
@@ -42,26 +42,21 @@ typedef struct PowerSource {
     double at[3];
     float yaw;
     double size[3];
-    int line;            // 0: it gives 240 V to service cables, like a generator. 1: it feeds the three wires of a line with 12 470 V, like a grid supply
+    int line;            // 0: it gives power to service cables, like a generator. 1: it feeds the three wires of a line, like a grid supply
     double ends[3][3];   // line: where its three wires are tied, side by side and as high as those of a pole if you can. Else its plugs, a cable goes to each
     int end_count;       // line: 3. Else 1 to 3
     double hand[3];      // its breaker: the player switches it here. All 0: 1.3 m over `at`
-    double kw;           // what it can give now, 0 for nothing. SetKw changes it. With more on it than that, its breaker trips after a while
-    int on;              // 1: a new one comes with its breaker on. Nothing can be tied to a source that is on, so the player switches it off first then
+    int on;              // 1: a new one comes switched on. Nothing can be tied to a source that is on, so the player switches it off first then
     int no_card;
 } PowerSource;
 
 // How one of these does. State also answers for our own houses, workshops, generators and supplies, by the ids that cables and wires name.
 typedef struct PowerState {
-    int has;             // building: 1, it has power. Source: 1, it is on and has something to give
+    int has;             // building: 1, it has power. Source: 1, it gives power
     int live;            // there is power on its cable or its wires, whatever its own breaker does
     int on;              // its breaker
-    int tripped;         // the breaker went by itself and nobody has switched it on again
     int connected;       // a cable or a wire is tied to it
     int waits;           // 1: it is known from the save, and its mod has not added it again yet
-    double volts;        // 0 when it is dark. About 240, less with too much on the line. On the line: about 12 470
-    double kw;           // what the building gets, or the source gives
-    double wants;        // what it would like to use, or could give
     double at[3]; float yaw;
     char title[64];
     char why[96];        // has is 0: what is missing, in a sentence for the player
@@ -73,8 +68,7 @@ typedef struct PowerPole {
     double up[3], front[3];      // toward its top; where its crossarm looks. Length 1
     int firm;            // it stands and holds. 0: it lies, hangs on a crane, leans or falls
     int ready;           // firm, with its three insulators: wire may hang on it
-    int live;
-    double volts;        // between two of its wires, about 12 470
+    int live;            // there is power on its wires
     double low, high;    // others may hang something between these, in metres from its foot. Clamp needs more room than that: ask Room
     uint32_t transformer;        // that hangs on it, or 0
     int wires;           // how many lines are tied to it
@@ -87,19 +81,15 @@ typedef struct PowerWire {
     double a[3], b[3];   // where its middle wire is tied, or where it lies when it has come down
     double metres;
     int up;              // 0: it is down, at one end or at both
-    int live;            // also when it lies on the ground
-    double amps, most_amps;      // what flows through the wire that bears the most, and what it is made for
+    int live;            // never while it is down
 } PowerWire;
 
 typedef struct PowerTransformer {
     uint32_t id, pole;
     double at[3];
     int joined;          // its lead is on a wire of the line
-    int shut;            // its fuse is in and shut
-    int blown, burnt;    // the fuse; the transformer itself
+    int shut;            // its fuse is shut
     int live;            // it gives power
-    double volts;        // on its cable side
-    double use, most_kw; // the share of what it is made for, 1 is all of it; and how much that is
 } PowerTransformer;
 
 // A service cable that is connected at both ends.
@@ -108,7 +98,6 @@ typedef struct PowerCable {
     uint32_t from, to;   // a transformer, generator or source; a building
     double metres;
     int live;
-    double amps, most_amps;
 } PowerCable;
 
 // Something of yours on one of our poles.
@@ -129,8 +118,7 @@ typedef struct PowerSpot {
 enum {
     POWER_ON = 1,        // one of your buildings has power now. A building you have just added counts as dark
     POWER_OFF = 2,       // it has none any more
-    POWER_TRIPPED = 3,   // the breaker of your building or source went by itself
-    POWER_CLAMP_GONE = 4,        // the pole your clamp was on is not on this map any more, so the clamp is gone too
+    POWER_CLAMP_GONE = 3,        // the pole your clamp was on is not on this map any more, so the clamp is gone too
     // these go to everybody
     POWER_POLE_FIRM = 10,
     POWER_POLE_LOOSE = 11,       // it was dug free, drawn out or knocked over. It may still be falling
@@ -143,7 +131,6 @@ typedef struct PowerNews {
     uint32_t id;         // of the building, source, clamp, pole or wire
     const char* key;     // of your building, source or clamp, else "". Yours to read until you return
     uint32_t ends[2];    // of a wire
-    double amps;         // POWER_TRIPPED: what flowed
 } PowerNews;
 
 typedef struct PowerApi {
@@ -161,8 +148,7 @@ typedef struct PowerApi {
     uint32_t (*Building)(uintptr_t site, const PowerBuilding* building);
     uint32_t (*Source)(uintptr_t site, const PowerSource* source);
     uint32_t (*Id)(const char* mod, const char* key);             // of a building, source or clamp, also of one that waits after loading. 0: there is none
-    int (*SetKw)(uint32_t id, double kw);                         // as often as you like
-    int (*Switch)(uint32_t id, int on);                           // its breaker
+    int (*Switch)(uint32_t id, int on);                           // its breaker. Nobody else touches it but the player
     int (*State)(uint32_t id, PowerState* out);                   // 0: there is no such thing. A new one shows its power after half a second
     int (*Remove)(uint32_t id);                                   // a building, source or clamp, for good. A cable that was tied to it lies there, wound up
 

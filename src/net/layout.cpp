@@ -1,6 +1,5 @@
 #include "layout.h"
 #include "../line/pole.h"
-#include "grid.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdarg>
@@ -159,91 +158,45 @@ std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run) {
 }
 
 // ---- what is wrong
-struct Lines {                                                     // which poles and supplies hang together
-    std::map<uint32_t, uint32_t> up;
-    uint32_t Of(uint32_t id) { uint32_t i = id; while (up.count(i) && up[i] != i) i = up[i]; return i; }
-    explicit Lines(const Plan& p) {
-        for (const Thing& t : p.things) if (Carries(t.kind)) up[t.id] = t.id;
-        for (const Run& r : p.runs) if (r.kind == LINE && up.count(r.a) && up.count(r.b)) up[Of(r.a)] = Of(r.b);
-    }
-};
-static const Thing* Giver(const Plan& p, const Run& r) { const Thing *a = p.Of(r.a), *b = p.Of(r.b); return a && Gives(a->kind) ? a : b && Gives(b->kind) ? b : nullptr; }
-static const Thing* User(const Plan& p, const Run& r) { const Thing *a = p.Of(r.a), *b = p.Of(r.b); return a && Uses(a->kind) ? a : b && Uses(b->kind) ? b : nullptr; }
-Loads Work(const Plan& p) {
-    grid::Grid g;
+static grid::Lines Together(const Plan& p) {
+    grid::Lines l;
+    for (const Thing& t : p.things) if (Carries(t.kind)) l.Add(t.id);
+    for (const Run& r : p.runs) if (r.kind == LINE) l.Join(r.a, r.b);
+    return l;
+}
+grid::Grid Net(const Plan& p) {
     grid::Map m;
-    Loads out;
-    Lines lines(p);
-    std::map<uint32_t, bool> fed;                                  // by line
-    uint32_t next = 1;
-    int pots = 0;
-    for (const Thing& t : p.things) next = std::max(next, t.id + 1);
-    for (const Run& r : p.runs) next = std::max(next, r.id + 1);
+    uint32_t next = 1;                                             // a number for what other mods brought: it has none on the plan
     for (const Thing& t : p.things) {
-        if (t.kind == POLE) { m.poles.push_back(t.id); fed.insert({ lines.Of(t.id), false }); }
-        else if (t.kind == SUPPLY) { m.sources.push_back({ t.id, grid::SUPPLY_KVA, true }); fed[lines.Of(t.id)] = true; }
-        else if (t.kind == GENERATOR) m.sources.push_back({ t.id, grid::GENERATOR_KVA, false });
-        else if (t.kind == HOUSE) m.users.push_back({ t.id, grid::HOUSE_TAKES.kw, grid::HOUSE_TAKES.curve, grid::HOUSE_TAKES.amps });
-        else if (t.kind == WORKSHOP) m.users.push_back({ t.id, grid::WORKSHOP_TAKES.kw, grid::WORKSHOP_TAKES.curve, grid::WORKSHOP_TAKES.amps });
-        else {
-            const Thing* on = Holds(p, t);
-            m.pots.push_back({ t.id, on ? on->id : 0, t.wire >= 0 ? t.wire : pots % 3 });      // a crew takes the three wires in turn
-            pots++;
-        }
-        if (t.kind == SUPPLY || Gives(t.kind)) g.switches[t.id].on = true;
+        next = std::max(next, t.id + 1);
+        if (t.kind == POLE) m.poles.push_back(t.id);
+        else if (t.kind == SUPPLY || t.kind == GENERATOR) m.sources.push_back({ t.id, t.kind == SUPPLY, true });
+        else if (Uses(t.kind)) m.users.push_back({ t.id });
+        else { const Thing* on = Holds(p, t); m.pots.push_back({ t.id, on ? on->id : 0, true }); }
     }
     for (const Run& r : p.runs) {
         const Thing *a = p.Of(r.a), *b = p.Of(r.b);
         if (!a || !b) continue;
-        const double metres = r.metres > 0 ? r.metres : Metres(*a, *b);
-        if (r.kind == LINE) { grid::Wire w; w.id = r.id; w.a = r.a; w.b = r.b; w.metres = metres; m.wires.push_back(w); }
-        else if (const Thing *from = Giver(p, r), *to = User(p, r); from && to) m.cables.push_back({ r.id, from->id, to->id, metres });
+        if (r.kind == LINE) m.wires.push_back({ r.a, r.b });
+        else if (Gives(a->kind) && Uses(b->kind)) m.cables.push_back({ r.a, r.b });
+        else if (Uses(a->kind) && Gives(b->kind)) m.cables.push_back({ r.b, r.a });
     }
-    for (const Guest& o : p.guests) {
-        const Thing* on = p.Of(o.on);
-        if (!on) continue;
-        if (on->kind == POLE) {
-            grid::Wire w;
-            w.id = next++; w.a = next++; w.b = on->id; w.metres = o.metres;
-            m.sources.push_back({ w.a, o.kw > 0 ? o.kw : grid::SUPPLY_KVA, true });      // 0: just now, no wind perhaps
-            g.switches[w.a].on = true;
-            m.wires.push_back(w); fed[lines.Of(on->id)] = true;
-        } else if (Gives(on->kind)) { const uint32_t to = next++; m.users.push_back({ to, o.kw, "flat", o.amps }); m.cables.push_back({ next++, on->id, to, o.metres }); }
-    }
-    for (const auto& [line, has] : fed) if (!has) {
-        grid::Wire w;
-        w.id = next++; w.a = next++; w.b = line; w.metres = 1;
-        m.sources.push_back({ w.a, grid::SUPPLY_KVA, true }); g.switches[w.a].on = true;
-        m.wires.push_back(w);
-    }
-    g.Set(m);
-    for (int hour = 12; hour <= 18; hour++) {                      // at every other hour both a house and a workshop take less than at one of these
-        g.Step(0, hour);
-        for (const grid::User& u : m.users) if (p.Of(u.id)) { Load& l = out[u.id]; const double v = g.Volts(u.id); l.kw = std::max(l.kw, g.Kw(u.id)); l.volts = hour == 12 ? v : std::min(l.volts, v); }
-        for (const grid::Pot& t : m.pots) {
-            double kw = 0;
-            for (const grid::Cable& c : m.cables) if (c.from == t.id) kw += g.Kw(c.to);
-            Load& l = out[t.id];
-            l.kw = std::max(l.kw, kw); l.use = std::max(l.use, g.Use(t.id));
-        }
-        for (const grid::Source& s : m.sources) if (p.Of(s.id)) { Load& l = out[s.id]; l.kw = std::max(l.kw, g.Kw(s.id)); l.use = std::max(l.use, g.Kw(s.id) / s.kva); }
-    }
-    for (const Thing& t : p.things) if (t.kind == SUPPLY || t.kind == GENERATOR) out[t.id].fed = true; else if (const Thing* on = t.kind == TRANSFORMER ? Holds(p, t) : nullptr) out[t.id].fed = fed[lines.Of(on->id)];
-    for (const Run& r : p.runs) if (r.kind == CABLE) if (const Thing *from = Giver(p, r), *to = User(p, r); from && to) out[to->id].fed |= out[from->id].fed;
-    return out;
+    for (const uint32_t id : p.guests) if (const Thing* on = p.Of(id); on && on->kind == POLE) { m.sources.push_back({ next, true, true }); m.wires.push_back({ next++, id }); }
+    grid::Grid g;
+    g.Set(std::move(m));
+    return g;
 }
-std::vector<Warning> Check(const Plan& p, const Loads& loads, const rope::Ground& g) {
+std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
     std::vector<Warning> out;
     const auto warn = [&](uint32_t id, std::string text) { out.push_back({ id, std::move(text) }); };
-    const auto load = [&](uint32_t id) { const auto i = loads.find(id); return i == loads.end() ? Load{} : i->second; };
     struct Line { uint32_t open = 0, thing = 0; bool supply = false, runs = false, pot = false; };      // open: a stretch that is not built yet
     std::map<uint32_t, Line> all;
-    Lines lines(p);
+    grid::Lines lines = Together(p);
     for (const Thing& t : p.things) {
         if (Carries(t.kind)) { Line& l = all[lines.Of(t.id)]; l.supply |= t.kind == SUPPLY; if (t.state != BUILT) l.thing = t.id; }
         else if (t.kind == TRANSFORMER) if (const Thing* on = Holds(p, t)) all[lines.Of(on->id)].pot = true;
     }
-    for (const Guest& o : p.guests) if (const Thing* on = p.Of(o.on); on && on->kind == POLE) all[lines.Of(on->id)].supply = true;
+    for (const uint32_t id : p.guests) if (const Thing* on = p.Of(id); on && on->kind == POLE) all[lines.Of(on->id)].supply = true;
     // each stretch
     for (const Run& r : p.runs) {
         const Thing *a = p.Of(r.a), *b = p.Of(r.b);
@@ -271,34 +224,20 @@ std::vector<Warning> Check(const Plan& p, const Loads& loads, const rope::Ground
             else if (!l.pot) warn(at, "This line feeds nothing: no transformer hangs on it");
         } else if (!l.runs && l.thing) warn(l.thing, l.supply ? "No line goes from this supply" : "No line goes to this pole");
     }
-    // each thing, and what is joined to it
+    // each thing that is still to be built
     for (const Thing& t : p.things) {
-        bool open = t.state != BUILT;                              // something about it is still to be built
-        int cables = 0;
-        for (const Run& r : p.runs) if (r.kind == CABLE && (r.a == t.id || r.b == t.id)) {
-            const Thing* o = p.Of(r.a == t.id ? r.b : r.a);
-            cables++; open |= r.state != BUILT || (o && o->state != BUILT);
-        }
-        for (const Guest& o : p.guests) cables += o.on == t.id;
-        const Load l = load(t.id);
+        if (t.state == BUILT) continue;
+        const bool cable = Cables(p, t.id) || std::count(p.guests.begin(), p.guests.end(), t.id);
+        double off = 0;
         if (t.kind == POLE) {
-            double off = 0;
-            if (t.state != BUILT && Askew(p, t, &off) && std::fabs(off) > pole::ASKEW) warn(t.id, Say("Turn this pole %.0f degrees to the %s, so its crossarm is square to the line", std::fabs(off), off > 0 ? "left" : "right"));
+            if (Askew(p, t, &off) && std::fabs(off) > pole::ASKEW) warn(t.id, Say("Turn this pole %.0f degrees to the %s, so its crossarm is square to the line", std::fabs(off), off > 0 ? "left" : "right"));
         } else if (t.kind == TRANSFORMER) {
             const Thing* on = Holds(p, t);
-            if (!on) { if (t.state != BUILT) warn(t.id, "This transformer hangs on no pole"); }
-            else if (t.state != BUILT && on->state == BUILT && !all[lines.Of(on->id)].runs) warn(t.id, "No line goes to this transformer's pole");
-            if (t.state != BUILT && !cables) warn(t.id, "No cable goes from this transformer");
-            if (open && l.use > 1) warn(t.id, Say("Too much on this transformer: %s kW. The most is %.0f", Num(l.kw, grid::POT_KVA).c_str(), grid::POT_KVA));
-        } else if (t.kind == SUPPLY || t.kind == GENERATOR) {
-            const bool gen = t.kind == GENERATOR;
-            const double most = gen ? grid::GENERATOR_KVA : grid::SUPPLY_KVA;
-            if (gen && t.state != BUILT && !cables) warn(t.id, "No cable goes from this generator");
-            if ((open || (!gen && (all[lines.Of(t.id)].open || all[lines.Of(t.id)].thing))) && l.use > 1) warn(t.id, Say("Too much on this %s: %s kW. The most is %.0f", gen ? "generator" : "supply", Num(l.kw, most).c_str(), most));
-        } else {
-            if (t.state != BUILT && !cables) warn(t.id, Say("No cable goes to this %s", Name(t.kind)));
-            if (open && l.fed && l.volts < VOLTS_LOW) warn(t.id, Say("Only %.0f V at this %s. It takes %.0f at least", l.volts, Name(t.kind), VOLTS_LOW));
-        }
+            if (!on) warn(t.id, "This transformer hangs on no pole");
+            else if (on->state == BUILT && !all[lines.Of(on->id)].runs) warn(t.id, "No line goes to this transformer's pole");
+            if (!cable) warn(t.id, "No cable goes from this transformer");
+        } else if (t.kind == GENERATOR) { if (!cable) warn(t.id, "No cable goes from this generator"); }
+        else if (Uses(t.kind) && !cable) warn(t.id, Say("No cable goes to this %s", Name(t.kind)));
     }
     return out;
 }

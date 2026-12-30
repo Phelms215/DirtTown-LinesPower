@@ -23,6 +23,6 @@ bool Drill(HandHeld* h, double* off);                              // off: how f
 std::string Where(const double by[3], double within);              // what still keeps the one that hangs at a pole near here from its place. "": none hangs there
 void Tells();                                                      // the same to whoever works the crane from its cab
 bool Loosens();                                                    // the drill is at a tight bolt that may come out: its second key is for that then
-bool Empty(bool pressed, bool held);                               // its fuse, with empty hands
+bool Empty(bool pressed);                                          // its fuse, with empty hands
 bool Low(const Pot& p, double at[3]);                              // where a cable is connected to it: on its pole, below it
 }

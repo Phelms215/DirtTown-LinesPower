@@ -1,29 +1,35 @@
-// What stands on the map and hangs on its poles, as one net of power: who has it, what trips, what burns out. The caller says what there
-// is each time that changes; what is switched on, blown or burnt stays with each thing by its number. No calls into the game:
-// test/grid.cpp tries it.
+// Who has power. A thing has it or it has not: a line is live when it is joined to a grid supply that is switched on, a transformer gives
+// power from a live line when its fuse is shut, a generator when it runs, and a building has it when a cable comes from one of those and its
+// main breaker is on. The caller says what there is and what is switched on. No calls into the game: test/grid.cpp tries it.
 #pragma once
-#include "power.h"
+#include "../base/data.h"
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 namespace grid {
-constexpr double KV = 12.47, HOUSE_KV = .24;                       // between two wires of a line; across a house's two hot legs
-constexpr double SUPPLY_KVA = 500, SUPPLY_AMPS = 25, POT_KVA = 25, FUSE_AMPS = 6, GENERATOR_KVA = 60, LINE_AMPS = 400, CABLE_AMPS = 250;
+class Lines {                                                      // which places hang together by the wires between them
+public:
+    void Add(uint32_t place) { up.try_emplace(place, place); }
+    void Join(uint32_t a, uint32_t b);                             // nothing, when one of them is not there
+    uint32_t Of(uint32_t place);                                   // the same number for all of one line. 0: there is no such place
+private:
+    std::map<uint32_t, uint32_t> up;
+};
 
-struct Takes { double kw, amps; const char* curve; };              // at most; of its main breaker; how that goes over the day
-constexpr Takes HOUSE_TAKES{ 8, 100, "house" }, WORKSHOP_TAKES{ 18, 200, "shop" };
-
-struct Wire { uint32_t id = 0, a = 0, b = 0; double metres = 0; bool up = true; std::string soil; double wet = 0; };      // not up: it is tied at a only, and lies on that soil
-struct Pot { uint32_t id = 0, pole = 0; int wire = 0; };           // a transformer whose lead is clamped to that one of the pole's three wires. pole 0: to none yet
-struct Cable { uint32_t id = 0, from = 0, to = 0; double metres = 0; };      // from a transformer or a generator to a building
-struct User { uint32_t id = 0; double kw = 0; std::string curve; double amps = 0; };      // amps: of its main breaker. 0: it bears whatever the building wants
+struct Wire { uint32_t a = 0, b = 0; bool operator==(const Wire&) const = default; };      // tied at both ends. One that came down is no line any more
+struct Pot { uint32_t id = 0, pole = 0; bool on = false; bool operator==(const Pot&) const = default; };      // a transformer. pole 0: its lead is on no wire. on: its fuse is shut
+struct Cable { uint32_t from = 0, to = 0; bool operator==(const Cable&) const = default; };      // from a transformer or a generator to a building
+struct User { uint32_t id = 0; bool on = true; bool operator==(const User&) const = default; };      // a building, and its main breaker
 struct Source {
     uint32_t id = 0;
-    double kva = 0;                                                // what it can give now. 0: it stands still
-    bool line = false;                                             // it feeds the three wires. Else it is a generator with plugs
+    bool line = false, on = false;                                 // line: it feeds the three wires. Else it is a generator with plugs
     std::string title = "The generator";                           // for Why
+    bool operator==(const Source&) const = default;
 };
 struct Map {
     std::vector<uint32_t> poles;
@@ -32,39 +38,31 @@ struct Map {
     std::vector<Cable> cables;
     std::vector<User> users;
     std::vector<Source> sources;
+    bool operator==(const Map&) const = default;
 };
-struct Switch { bool on = false, blown = false, burnt = false; double heat = 0; };      // of a source, a transformer's fuse, a building's main breaker
-
-struct News { std::string kind; uint32_t id = 0; double amps = 0; };      // trip, fuse, hot, burnt, on, dark, dim
 
 class Grid {
 public:
-    void Set(const Map& m);                                        // builds the net anew
-    std::vector<News> Step(double dt, double hour);
-    void Wants(uint32_t user, double kw);                          // a building uses more or less from now on, or a source can give more or less. The net stays
-    void Gives(uint32_t source, double kva);
-    const char* Flip(uint32_t id);                                 // its switch. Null, or why not
-    void Renew(uint32_t id);                                       // a new fuse: it is in, and open
-    void New(uint32_t id) { switches.erase(id); }                  // another thing has that number's place
-    const Switch& Of(uint32_t id) const;                           // all off for one that is not known yet
-    bool On(uint32_t id) const { return Of(id).on; }
-
-    bool Live(uint32_t id) const;                                  // a pole, a source's own end, a transformer's cable side, a building's cable
-    double Volts(uint32_t id) const;                               // for lights and plugs: about 240
-    double LineVolts(uint32_t id) const;                           // between two wires, at a pole or at a source that feeds the line
-    bool Runs(uint32_t user) const;                                // it has power behind its main breaker, whether it uses any or not
-    double WireAmps(uint32_t wire) const;                          // of its three, the one that bears the most
-    double CableAmps(uint32_t cable) const;
-    double Kw(uint32_t id) const;                                  // what a building draws now, or a source gives
-    double Use(uint32_t id) const;                                 // of a transformer: the share of what it is made for
-    double Underfoot(uint32_t wire, double metres) const;          // V between the feet, so far from where it lies. Over 50 is dangerous
-    std::string Why(uint32_t user);                                // it is dark: what is missing, for the card at its meter
-    std::map<uint32_t, Switch> switches;                           // what a save keeps
+    void Set(Map m);                                               // worked out again only when something is different
+    bool Live(uint32_t id) const { return live.count(id) != 0; }   // a pole's or a supply's wires, a transformer's cable side, a generator's plugs, a building's cable
+    bool Has(uint32_t building) const;                             // it has power, behind its main breaker
+    std::string Why(uint32_t id);                                  // of a building or a transformer that has none: what is missing, for its card. "": nothing is
 private:
-    const net::Part* Part(char kind, uint32_t id) const;
-    double Amps(char kind, uint32_t id) const;
-    bool LiveBus(const std::string& name) const;
     Map map;
-    std::unique_ptr<net::Power> net;
+    Lines lines;
+    std::set<uint32_t> live;
+};
+
+// What was switched by hand, or by another mod. Whatever is not in here is as it usually is: a building's main breaker on, all else off
+class Switches {
+public:
+    using Usual = std::function<std::optional<bool>(uint32_t)>;    // how that one comes. None: it has no switch, or is not there any more
+    bool On(uint32_t id, bool usual) const { const auto i = set.find(id); return i == set.end() ? usual : i->second; }
+    void Put(uint32_t id, bool on) { set[id] = on; }
+    void Drop(uint32_t id) { set.erase(id); }
+    void Open(const base::Data& d);                                // older saves say more in there, of blown fuses and heat. That is left alone
+    void Save(base::Data* d, const Usual& usual) const;            // only those that are not as usual
+private:
+    std::map<uint32_t, bool> set;
 };
 }

@@ -28,7 +28,6 @@ struct Span {
     uint32_t id = 0, end[2] = {};
     bool tied[2] = { true, true };
     double metres = 0;
-    bool burnt = false;
     // while one end is loose, or both: how it lies. Its start is the end that is tied
     rope::Line loose;
     int first = 0;                                                 // which end that is

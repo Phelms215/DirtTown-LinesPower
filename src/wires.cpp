@@ -291,6 +291,7 @@ bool Held(HandHeld* h) {
     if (!Pins(other, p, &there)) return true;
     const double d = rope::Far(at, there);
     if (d * 1.0005 > s->metres) { Card("Power wire", "It is too short to reach this pole", nullptr, nullptr, "Cut it at its other end, wind it up and draw a new one"); return true; }
+    if (mains::Live(other) && !mains::Live(pole)) { Card("Power wire", "The line at its other end is live", nullptr, nullptr, "Switch the supply off first"); return true; }
     if (mains::Live(pole)) { const poles::Pole* on = poles::Of(pole); Card("Power wire", on ? "The line on this pole is live" : "The supply is on", nullptr, nullptr, on ? "Switch the supply off first" : "Switch its breaker off first"); return true; }
     Card("Power wire", work::Share() > 0 ? Says("Tying the wires on, %.0f%%", work::Share() * 100) : "Beside its insulators", "Hold to tie on the three wires");
     if (!work::Takes(0x10000 + pole, 3, h->work_held != 0)) return true;

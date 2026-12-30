@@ -26,10 +26,10 @@ static const Sort SORTS[] = {
     { layout::SUPPLY, "power.supply", "Grid supply", "Where a line gets its power. Stand it within 25 m of the first pole.", 2.7f, 1.9f, 2.8f, 10, "supply" },
     { layout::POLE, "power.pole", "Wood pole, 12 m", "Carries the wire. Drag a row of them and the line hangs between. The long side of its box is the crossarm.", 2.5f, .4f, 10.2f, (float)layout::STEP, "pole" },
     { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply.", .032f, 0, 0, 0, nullptr },
-    { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and makes 240 V for the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
+    { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and gives power to the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
     { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to a house or a workshop. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
-    { layout::HOUSE, "power.house", "House, 8 x 6 m", "Takes up to 8 kW. The cable goes to the mast on its side.", 8, 6, 4.8f, 20, "house" },
-    { layout::WORKSHOP, "power.workshop", "Workshop, 14 x 9 m", "Takes up to 18 kW. The cable goes to the mast on its side.", 14, 9, 5.4f, 24, "workshop" },
+    { layout::HOUSE, "power.house", "House, 8 x 6 m", "Wants power. The cable goes to the mast on its side.", 8, 6, 4.8f, 20, "house" },
+    { layout::WORKSHOP, "power.workshop", "Workshop, 14 x 9 m", "Wants power. The cable goes to the mast on its side.", 14, 9, 5.4f, 24, "workshop" },
     { layout::GENERATOR, "power.generator", "Generator, 60 kVA", "Power where there is no line. It has plugs for three cables.", 1.1f, 2.6f, 1.7f, 10, "generator" },
 };
 static const Sort* Of(const char* type) { for (const Sort& s : SORTS) if (!strcmp(s.type, type)) return &s; return nullptr; }
@@ -38,9 +38,9 @@ static bool Joins(layout::Kind k) { return k == layout::LINE || k == layout::CAB
 
 static layout::Sizes sizes;
 static layout::Plan drawn;                                         // the plan, as it was when `seen`
-static layout::Loads loads;
+static grid::Grid net;                                             // who has power in it
 static unsigned seen = 0, seen_at = 0;
-static bool fresh = false, worked = false;                         // drawn is what Planner has; loads go with it
+static bool fresh = false, worked = false;                         // drawn is what Planner has; net goes with it
 static double Ground(double x, double z) { return planner->Ground(x, z); }
 static double Yaw(const float ahead_[3]) { return std::atan2(ahead_[0], ahead_[2]); }
 
@@ -69,7 +69,6 @@ static bool Really(uint32_t tag, layout::Thing* t) {               // where that
     if (t->kind == layout::TRANSFORMER) {
         const pots::Pot* o = pots::Of(tag);
         if (!o || !pots::Low(*o, p)) return false;
-        t->wire = o->joined ? o->wire : -1;
         t->tie[0] = t->tie[1] = t->tie[2] = wires::Of(p);
         return true;
     }
@@ -108,15 +107,13 @@ static void Read() {
     std::map<uint32_t, uint32_t> piece;
     for (const auto& [id, t] : tag) piece[t] = id;
     for (const guests::Thing& o : api::Guests().All()) {
-        if (o.kind == guests::LINE) { for (const wires::Span& s : wires::All()) for (int e = 0; e < 2; e++) if (s.Up() && s.end[e] == o.id && piece.count(s.end[1 - e])) drawn.guests.push_back({ piece[s.end[1 - e]], o.kw, o.amps, s.metres }); }
-        else if (o.kind == guests::BUILDING) for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && to == o.id && piece.count(from)) drawn.guests.push_back({ piece[from], o.kw, o.amps, c.metres });
+        if (o.kind == guests::LINE) { for (const wires::Span& s : wires::All()) for (int e = 0; e < 2; e++) if (s.Up() && s.end[e] == o.id && piece.count(s.end[1 - e])) drawn.guests.push_back(piece[s.end[1 - e]]); }
+        else if (o.kind == guests::BUILDING) for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && to == o.id && piece.count(from)) drawn.guests.push_back(piece[from]);
     }
 }
-static const layout::Load& LoadOf(uint32_t id) {
-    static const layout::Load none;
-    if (!worked) { loads = layout::Work(drawn); worked = true; }
-    const auto i = loads.find(id);
-    return i == loads.end() ? none : i->second;
+static std::string Missing(uint32_t id) {                          // for it to have power. "": nothing
+    if (!worked) { net = layout::Net(drawn); worked = true; }
+    return net.Why(id);
 }
 
 // ---- what Planner asks
@@ -181,7 +178,6 @@ static int Facts(const PlanPiece* p, PlanFact* out, int most) {
     Lines l{ out, most };
     const layout::Thing* t = drawn.Of(p->id);
     if (!t) return 0;
-    const layout::Load& w = LoadOf(t->id);
     double off = 0;
     switch (t->kind) {
     case layout::POLE:
@@ -189,12 +185,8 @@ static int Facts(const PlanPiece* p, PlanFact* out, int most) {
         l.Add("Crossarm", !layout::Askew(drawn, *t, &off) ? "no line yet" : std::fabs(off) < 5 ? "square to the line" : Says("turn it %.0f deg %s", std::fabs(off), off > 0 ? "left" : "right"));
         if (layout::On(drawn, *t)) l.Add("Carries", "a transformer");
         break;
-    case layout::TRANSFORMER: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::POT_KVA)); break;
-    case layout::GENERATOR: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::GENERATOR_KVA)); break;
-    case layout::SUPPLY: l.Add("Load", Says("%.0f of %.0f kW", w.kw, grid::SUPPLY_KVA)); break;
-    default:
-        l.Add("Takes", Says("up to %.0f kW", t->kind == layout::HOUSE ? grid::HOUSE_TAKES.kw : grid::WORKSHOP_TAKES.kw));
-        l.Add("Gets", w.fed ? Says("%.0f V", w.volts) : "no power yet");
+    case layout::SUPPLY: case layout::GENERATOR: break;            // these have it of themselves
+    default: { const std::string no = Missing(t->id); l.Add("Power", no.empty() ? "yes" : no); }
     }
     return l.n;
 }
@@ -210,8 +202,7 @@ static int Needs(const PlanPiece* p, PlanNeed* out, int most) {
 static void Check() {
     fresh = false;                                                 // the ground may have been dug since
     Read();
-    LoadOf(0);
-    for (const layout::Warning& w : layout::Check(drawn, loads, Ground)) planner->Warn(w.id, w.text.c_str());
+    for (const layout::Warning& w : layout::Check(drawn, Ground)) planner->Warn(w.id, w.text.c_str());
 }
 static void Tell() {
     sizes = layout::Measure(host::At);
@@ -327,5 +318,5 @@ void Tick() {
     if (ticks < AFTER || ticks % LOOKS != 23 || !sizes.whole || !*planner->Map() || !jobs::Keep().empty()) return;      // a contract's site is still being set up
     Follow();
 }
-void Close() { drawn = {}; loads.clear(); rests.clear(); fresh = worked = looked = false; }
+void Close() { drawn = {}; net = {}; rests.clear(); fresh = worked = looked = false; }
 }
