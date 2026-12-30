@@ -9,14 +9,18 @@
 namespace boom {
 constexpr int LEGS = 4, REACHES = 4;
 
-// Where the boom would hit its own truck: turned this far from home, either way, it has to be lifted this much
-struct Zone { double from, to, lift; };
+// Where the boom would hit its own truck. Turned up to this far from home, either way, and slid out at least that much, it has to be
+// lifted so far. The first row that fits counts. As [<truck>.guard] in figures.toml, which test/boom.cpp compares
+struct Row { double turned, out, lift; };
+using Rows = std::vector<Row>;
+double Least(const Rows& rows, double slew, double out);
 struct Rig {
     const char* item;
     bool upper, turn, crane;                                       // a second boom; a bucket that turns; hook, claws, winch and auger
     int reaches; double reach;                                     // sliders one after the other, and how long each is
     double slew_rate, lower_rate, upper_rate, reach_rate;          // of the rams, a second
-    std::vector<Zone> zones;
+    Rows bare, swings, hangs;                                      // as it is; while the auger swings out or back; while that hangs
+    double far = 0;                                                // m from the middle of its turntable that the bucket may be out. 0: as far as it gets
 };
 const std::vector<Rig>& Rigs();
 const Rig* RigOf(const char* item);                                // null: none of ours
@@ -28,7 +32,9 @@ struct Read {                                                      // what the j
     double hangs = 0;                                              // degrees the auger is short of hanging straight down
     double off = 0;                                                // degrees the truck is off level
     double speed = 0;                                              // m/s it rolls
+    double away = 0;                                               // m the bucket is from the middle of the turntable
     bool digging = false;                                          // the auger's tip is under the ground
+    bool over = false;                                             // it is over the truck itself
 };
 struct Wish {                                                      // -1 to 1
     double legs = 0, slew = 0, lower = 0, upper = 0, reach = 0, turn = 0, hoist = 0, feed = 0, winch = 0;
@@ -54,6 +60,6 @@ private:
     double slew = 0, lower = 0, upper = 0, reach = 0, hoist = 0, feed = 0, turn = 0, winch = 0;      // what is asked just now, eased
     double was[LEGS] = { -1, -1, -1, -1 }, quiet = 0;
     int still_leg[LEGS] = {}, bears = 0;
-    bool stands[LEGS] = {}, out = false, homing = false, spins = false, shut = false, slow = false, stowing = false, still = true, fresh = true;
+    bool stands[LEGS] = {}, out = false, homing = false, spins = false, open = false, slow = false, stowing = false, still = true, fresh = true;
 };
 }

@@ -7,6 +7,7 @@
 
 using namespace host;
 namespace trucks {
+constexpr double AHEAD = .06;                                     // m: it cuts that far under its point, which is solid to the game
 constexpr double BACK = .30;                                       // m3 a second that are pushed back into a hole
 constexpr double LEG_X = 1.28, LEG_Z[2] = { .7, -4.98 };
 static const char* const LEGS[4] = { "leg_fl", "leg_fr", "leg_rl", "leg_rr" };
@@ -51,7 +52,16 @@ static void Read(Truck& t) {
     if (g.crane) { r.hoist = J(t, "hoist"); r.swing = J(t, "auger_swing"); r.feed = J(t, "auger_feed"); r.claws = J(t, "claw_l"); r.hangs = 90 - Nod(t.m, "mast"); }
     r.nod = Nod(t.m, g.upper ? "basket" : "head");
     r.speed = machine::Speed(t.m);
+    r.over = false; r.away = 0;
     if (machine::Body(t.m, "chassis", &c)) {
+        const auto of = [&](const double p[3], int k) {            // a point as the truck sees it
+            const double d[3] = { p[0] - c.at[0], p[1] - c.at[1], p[2] - c.at[2] };
+            const float* a = k == 0 ? c.left : c.forward;
+            return d[0] * a[0] + d[1] * a[1] + d[2] * a[2];
+        };
+        double p[3];
+        if (g.crane && World(t.m, host::At(t.figures, "auger_tip"), p)) { const double x = of(p, 0), z = of(p, 2); r.over = std::fabs(x) < 1.9 && z > -6.6 && z < 5.6; }
+        if (World(t.m, host::At(t.figures, "bucket_floor"), p)) r.away = std::hypot(of(p, 0), of(p, 2) - (g.far > 0 ? -4.2 : g.crane ? -.55 : -.7));
         r.off = std::acos(std::clamp((double)c.up[1], -1., 1.)) * 180 / base::PI;
         for (int i = 0; i < 4; i++) { r.leg[i] = J(t, LEGS[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }
@@ -94,13 +104,13 @@ static void Digs(Truck& t, bool fills) {
     const bool in_own = t.dug && auger::Same(t.hole, tip[0], tip[2]);
     const double level = in_own ? t.hole.level : game::Ground(site, tip[0], tip[2]);
     t.read.digging = t.boom.Hangs() && std::isfinite(level) && tip[1] < level - .08;
-    if (t.boom.Spins() && std::isfinite(level) && tip[1] < level + .02 && ticks % 3 == 0) {
+    if (t.boom.Spins() && std::isfinite(level) && tip[1] < level + AHEAD && ticks % 3 == 0) {
         if (!in_own) {
             t.hole = {}; t.hole.x = tip[0]; t.hole.z = tip[2]; t.hole.level = auger::Level(land, tip[0], tip[2]);
             t.dug = std::isfinite(t.hole.level); t.told = 0;
             if (!t.dug) return;
         }
-        const auger::Bite b = auger::Cut(land, t.hole, tip[1], hard, .05);
+        const auger::Bite b = auger::Cut(land, t.hole, tip[1] - AHEAD, hard, .05);
         if (b.hard >= 0 || b.bottom) {
             if ((t.stopped += .05) > 1.5) { SayNear(t.at, b.bottom ? "It gets no deeper here" : "The auger meets something hard. Try a little beside it"); t.stopped = -4; }
         } else if (b.m3 > 0) t.stopped = 0;
