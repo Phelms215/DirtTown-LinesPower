@@ -171,19 +171,32 @@ static Spot Find() {
     }
     return s;
 }
-static bool Hanging() {                                            // one is on its way up here
+std::string Where(const double by[3], double within) {              // how one that is on its way up here still has to move
     for (const tags::Thing& t : tags::All()) {
-        if (t.item != "lp_transformer" || Of(t.id) || std::hypot(t.at[0] - me[0], t.at[2] - me[2]) > 5) continue;
+        if (t.item != "lp_transformer" || Of(t.id) || std::hypot(t.at[0] - by[0], t.at[2] - by[2]) > within) continue;
         const poles::Pole* p = poles::Near(t.at[0], t.at[2], 3);
         if (!p || !p->state.firm || !Chained(t.m)) continue;
         const Fit f = Fits(t.m, *p);
         if (!f.known || std::fabs(f.high) > 6) continue;
-        const std::string how = On(p->id) ? "There is one on this pole already" : f.high < -HIGH ? Says("It hangs %.1f m too low", -f.high) : f.high > HIGH ? Says("It hangs %.1f m too high", f.high)
-            : !f.ahead ? "It is on the wrong side: its bracket is where the crossarm is bolted on" : f.turned > TURNED ? Says("Its back has to face the pole. Turn it %.0f degrees", f.turned) : f.out > AWAY ? Says("It is %.1f m away from its bracket", f.out) : "Bring the bucket closer to its bolts";
-        Card("Transformer", how);
-        return true;
+        if (On(p->id)) return "There is a transformer on this pole already";
+        if (f.high < -HIGH) return Says("The transformer hangs %.1f m too low", -f.high);
+        if (f.high > HIGH) return Says("The transformer hangs %.1f m too high", f.high);
+        if (!f.ahead) return "The transformer is on the wrong side: its bracket is where the crossarm is bolted on";
+        if (f.out > AWAY) return Says("The transformer is %.1f m away from its bracket", f.out);
+        if (f.turned > TURNED) return Says("The transformer's back has to face the pole. Turn it %.0f degrees", f.turned);
+        return "The transformer is in its place: bolt it on";
     }
-    return false;
+    return "";
+}
+static bool Hanging() {
+    const std::string how = Where(me, 5);
+    if (how.empty()) return false;
+    const bool there = how.find("in its place") != how.npos;
+    Card("Transformer", there ? "It is in its place. Bring the bucket closer to its bolts" : how, nullptr, nullptr, there ? nullptr : "The crane moves it: from its cab, or with the remote control from up here");
+    return true;
+}
+void Tells() {                                                     // to whoever sits in a crane's cab
+    for (const trucks::Truck& t : trucks::All()) if (t.rig->crane && machine::Occupied(t.m)) if (const std::string how = Where(t.at, 16); !how.empty()) Card("Transformer", how);
 }
 bool Loosens() { const Spot s = Find(); const Pot* p = Of(s.id); return s.what >= 0 && s.what < 2 && p && p->bolt[s.what] && Chained(s.m) && !(p->joined && mains::Live(p->pole)); }
 bool Drill(HandHeld* h, double* off) {

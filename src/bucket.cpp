@@ -1,4 +1,5 @@
 #include "bucket.h"
+#include "pots.h"
 #include "game/hold.h"
 #include "work.h"
 #include <algorithm>
@@ -126,7 +127,7 @@ bool Takes(bool pressed, bool other) {
 
 // ---- its levers
 bool Lever(const char* name) { return ml->KeyHeld(MOD, name) != 0; }
-bool Works(const trucks::Truck& t) { return foot && t.id && (t.id == aboard || (t.id == remote && ticks - remote_at < 3)); }
+bool Works(const trucks::Truck& t) { return foot && t.id && t.id == (ticks - remote_at < 3 ? remote : aboard); }      // with the remote in hand the levers of one's own bucket rest
 static const char *const OUTWARD = "upper boom up, bucket out", *const BACKWARD = "upper boom down, bucket back";
 std::string Keys(const trucks::Truck& t) {
     const auto two = [](const char* a, const char* b, const char* does) { return Key(a) + " " + Key(b) + does; };
@@ -158,29 +159,32 @@ void Remote(HandHeld* h) {                                         // it stays w
     for (trucks::Truck& t : trucks::All()) if (std::hypot(t.at[0] - me[0], t.at[2] - me[2]) < REMOTE) near_by.push_back(&t);
     const auto far_ = [](const trucks::Truck* t) { return std::hypot(t->at[0] - me[0], t->at[2] - me[2]); };
     std::sort(near_by.begin(), near_by.end(), [&](const auto* a, const auto* b) { return far_(a) < far_(b); });
-    trucks::Truck* best = Aboard();
-    if (!best) for (trucks::Truck* t : near_by) if (t->id == remote) best = t;
+    trucks::Truck* best = nullptr;
+    for (trucks::Truck* t : near_by) if (t->id == remote) best = t;
+    if (!best) best = Aboard();
     if (!best && !near_by.empty()) best = near_by[0];
     if (!best) { Card("Remote control", "There is no truck with a boom within 45 m"); return; }
-    const bool more = !aboard && near_by.size() > 1;
+    const bool more = near_by.size() > 1;
     if (more && h->work_pressed) {                                 // the next in the order they were bought, so that each has its turn
         trucks::Truck *next = nullptr, *first = near_by[0];
         for (trucks::Truck* t : near_by) { if (t->id < first->id) first = t; if (t->id > best->id && (!next || t->id < next->id)) next = t; }
         best = next ? next : first;
     }
     remote = best->id; remote_at = ticks;
-    Card("Remote control", aboard ? std::string(Called(*best)) : Says("%s, %.0f m away", Called(*best), far_(best)), more ? "Next truck" : nullptr, near_ && !aboard ? "Climb into the bucket" : nullptr,
+    const std::string hangs = pots::Where(best->at, 16);
+    Card("Remote control", (best->id == aboard ? std::string("The one you stand in") : Says("%s, %.0f m away", Called(*best), far_(best))) + (hangs.empty() ? "" : ". " + hangs), more ? "Next truck" : nullptr, near_ && !aboard ? "Climb into the bucket" : nullptr,
         best->boom.Bears() ? Keys(*best).c_str() : (Key("legs down") + " puts its legs down").c_str());
 }
 
 void Tick() {
+    const uint32_t was = aboard;
     aboard = near_ = over = 0;
     if (!foot) return;
     double best = 2.7;
     for (const trucks::Truck& t : trucks::All()) {
         Floor f;
         if (!FloorOf(t, &f)) continue;
-        if (Inside(f)) { aboard = t.id; near_ = over = 0; return; }
+        if (Inside(f)) { if (was != t.id) remote = t.id; aboard = t.id; near_ = over = 0; return; }
         const double feet = me[1] - CHEST, d = std::hypot(f.at[0] - me[0], f.at[2] - me[2]);
         const double up = f.at[1] - feet;
         if (d < best && up < UP && up > -1) { best = d; near_ = t.id; }

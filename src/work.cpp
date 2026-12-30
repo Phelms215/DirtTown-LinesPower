@@ -49,6 +49,7 @@ void Held(const goods::Thing& t, HandHeld* h) {
         if (!pulls::Held(t, h) && ticks - since > 90) goods::UseUp();      // a line that is not there any more
         return;
     }
+    if (bucket::Aboard() && look < -.35 && bucket::Hangs(t, h->work_pressed != 0)) return;      // who looks down at a hook on the rim means the hook
     if (cables::Held(t, h) || fit::Held(t, h)) return;
     if (t.kind == goods::CUTTERS && (wires::Cutters(h) || reels::Cutters(h))) return;
     if (bucket::Hangs(t, h->work_pressed != 0)) return;
@@ -60,6 +61,7 @@ void Tick() {
     static bool full = false;
     if (full != (carried >= 0)) since = ticks;
     full = carried >= 0;
+    if (!foot) pots::Tells();
     if (!foot || full || (planner && planner->IsOpen())) return;
     const bool pressed = work_pressed && Ready(), other = smooth_pressed && Ready();
     const bool held = work_held && Ready();
