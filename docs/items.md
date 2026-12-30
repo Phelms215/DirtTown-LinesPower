@@ -721,4 +721,5 @@ Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and whe
 | `lp_panel_breaker` | one for each place in `panel.breakers` |
 | `lp_breaker` | the big lever of the supply and the generator; off is -110 degrees about z |
 | `lp_house_lit`, `lp_workshop_lit` | the windows with light in them, laid over the building |
+| `lp_plan_*`, `lp_plan_*_solid` | what Planner shows of a planned thing: bright bars, and the same with see-through faces. A pole stands with its foot in the ground, a transformer has 0 where its own foot is |
 

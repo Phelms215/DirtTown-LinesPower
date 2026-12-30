@@ -1,0 +1,13 @@
+# What Planner calls the things a power line takes, and about what one costs. The Economy mod's own prices go before these.
+# The names and prices are those of lines_power.prices.toml: test/plan.cpp looks whether they still are.
+# What can be planned, and all the sums, come from the mod itself: src/plan.cpp.
+[items]
+lp_pole = ["Wood pole, 12 m", 460]
+lp_insulators = ["Insulators, 2 boxes of 12", 310]
+lp_big_reel = ["Power wire, 1000 m on a big reel", 1650]
+lp_transformer = ["Pole transformer, 25 kVA", 1900]
+lp_cables = ["Service cable, 2 reels of 60 m", 420]
+lp_supply = ["Grid supply, 12 kV 500 kVA", 42000]
+lp_generator = ["Generator, 60 kVA", 24000]
+lp_house = ["House, 8 x 6 m", 48000]
+lp_workshop = ["Workshop, 14 x 9 m", 76000]

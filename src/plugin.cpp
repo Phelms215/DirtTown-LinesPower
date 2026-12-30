@@ -7,6 +7,7 @@
 #include "keep.h"
 #include "loads.h"
 #include "mains.h"
+#include "plan.h"
 #include "poles.h"
 #include "pots.h"
 #include "pulls.h"
@@ -31,6 +32,7 @@ static void OpenMap(uintptr_t s, const std::string& map, const std::string& save
 static void CloseMap() {
     keep::Close();
     if (site) poles::Close();
+    plan::Close();
     site = 0;
 }
 static void Tick(uintptr_t s) {
@@ -50,6 +52,7 @@ static void Tick(uintptr_t s) {
         if (!said) ml->Log(MOD, "it does nothing in multiplayer");
         said = true; site = 0; was = 0;
         keep::Close();
+        plan::Close();
         return;
     }
     if (std::string f, save, title; s != was || n++ % 30 == 0) {
@@ -76,6 +79,7 @@ static void Tick(uintptr_t s) {
     cables::Tick();
     mains::Tick();
     jobs::Tick();
+    plan::Tick();
     goods::Tick();
     work::Tick();
     keep::Tick(s);

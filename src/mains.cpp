@@ -4,6 +4,7 @@
 #include "company.h"
 #include "fit.h"
 #include "game/hold.h"
+#include "net/layout.h"
 #include "poles.h"
 #include "pots.h"
 #include "tags.h"
@@ -17,9 +18,8 @@ using namespace host;
 using rope::V;
 namespace mains {
 constexpr unsigned STEP = 30;                                      // ticks
-constexpr double SUPPLY_LEADS = 25;                                // m of wire a supply comes with
 struct User { const char *item, *title, *lit, *curve; double kw, amps; };
-static const User USERS[] = { { "lp_house", "House", "lp_house_lit.mesh", "house", 8, 100 }, { "lp_workshop", "Workshop", "lp_workshop_lit.mesh", "shop", 18, 200 } };
+static const User USERS[] = { { "lp_house", "House", "lp_house_lit.mesh", grid::HOUSE_TAKES.curve, grid::HOUSE_TAKES.kw, grid::HOUSE_TAKES.amps }, { "lp_workshop", "Workshop", "lp_workshop_lit.mesh", grid::WORKSHOP_TAKES.curve, grid::WORKSHOP_TAKES.kw, grid::WORKSHOP_TAKES.amps } };
 static grid::Grid net;
 static std::string was_built;
 static Counts counts;
@@ -141,11 +141,11 @@ static bool Leads(bool held) {                                     // up at the 
         V pin[3], mid{}, high[3], from{};
         if (std::hypot(p.at[0] - me[0], p.at[2] - me[2]) > 6 || !wires::Pins(p.id, pin, &mid) || work::Far(&mid.x) > 3) continue;
         for (const tags::Thing& t : tags::All()) {
-            if (t.item != "lp_supply" || wires::Between(p.id, t.id) || !wires::Pins(t.id, high, &from) || rope::Far(from, mid) > SUPPLY_LEADS) continue;
+            if (t.item != "lp_supply" || wires::Between(p.id, t.id) || !wires::Pins(t.id, high, &from) || rope::Far(from, mid) > layout::LEADS) continue;
             const double d = rope::Far(from, mid);
             const char* no = !wires::Ready(p.id) ? "This pole has to stand firm and have its three insulators first" : net.On(t.id) ? "Its breaker is on. Switch it off first" : nullptr;
             Card("Grid supply", work::Share() > 0 ? Says("Tying its wires on, %.0f%%", work::Share() * 100) : no ? no : Says("It stands %.0f m from this pole", d), no ? nullptr : "Hold to pull up its three wires and tie them on");
-            if (!no && work::Takes(0xE0000 + t.id, 5, held)) { wires::Add(t.id, p.id, d * 1.006); ml->Toast("The line hangs on the supply now"); }
+            if (!no && work::Takes(0xE0000 + t.id, 5, held)) { wires::Add(t.id, p.id, d * layout::SLACK); ml->Toast("The line hangs on the supply now"); }
             return true;
         }
     }

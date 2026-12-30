@@ -13,6 +13,7 @@
 #include "wires.h"
 #include "work.h"
 #include "net/joined.h"
+#include "net/layout.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -21,7 +22,7 @@ using namespace host;
 namespace jobs {
 constexpr double DEEP = 1.9, POLE_MASS[3] = { 0, .175, 0 };        // m a pole stands in the ground
 constexpr float KG = 450, DAMP = .35f;                             // as lp_pole.toml has them
-constexpr double SPAN = 80, SLACK = 1.006;                         // m from pole to pole at most; how much more wire than that hangs there
+using layout::SPAN, layout::SLACK;
 static std::vector<Laying> laying;
 static std::vector<Place> places;
 static double said[6] = { -1, -1, -1, -1, -1, -1 };                // what Economy was told last
