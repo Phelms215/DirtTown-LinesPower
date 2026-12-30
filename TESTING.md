@@ -32,6 +32,8 @@
 - [ ] Substation: a piece pulled away with wires on it: they tear off, the street goes dark
 
 ## Done
+- [x] Loads (2026-12-30, template map): crane, flatbed, all four tower sections, all substation pieces and the high-voltage reel come from the shop, look right and are there again after a save and restart; Planner shows them; the log is clean
+- [x] A bundle brought over the pole trailer goes onto it by itself and the chain comes off. It lay askew, because the crane truck stood where its crossarms belong: it says so now (not tried since)
 - [x] Trucks bought and brought, driven, legs down on a slope, stowed
 - [x] A hole dug, a pole stood with the claws and with the hook, dirt back in, tamped
 - [x] Insulators, rollers, guide line, winch, sag, clamps; the wire tied on; a transformer hung and wired; the house has power
