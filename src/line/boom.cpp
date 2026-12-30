@@ -61,10 +61,10 @@ double Boom::Blocked(Drive& d, double at, double eased, double wants, double rat
     else if (std::fabs(d.short_of) > most && d.short_of * d.asked > 0 && d.backs <= 0) {
         d.shut = d.hit = d.asked > 0 ? 1 : -1; d.short_of = 0; d.backs = .5; *hits = true;
     }
-    double out = eased;
-    if (d.backs > 0) { d.backs -= dt; d.short_of = 0; out = -d.hit * .25; }
-    else if (d.shut && out * d.shut > 0) out = 0;
-    return d.asked = out;
+    double gives = eased;
+    if (d.backs > 0) { d.backs -= dt; d.short_of = 0; gives = -d.hit * .25; }
+    else if (d.shut && gives * d.shut > 0) gives = 0;
+    return d.asked = gives;
 }
 
 Ask Boom::Step(const Rig& r, const Read& n, const Wish& w, double dt) {
