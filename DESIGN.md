@@ -16,7 +16,7 @@ A mod of its own, one for lines and power together. It needs Hand Tools (drill, 
 5. **It holds** when it stands within 3 degrees of upright, its foot is at least 1.5 m under the ground round it, and the ground (or hard concrete) is closed round it. Then it stands firm and wire may hang on it. Before that it leans on the claws and falls when it is let go. Dug free, or knocked with enough force, it is loose again and what hangs on it comes down.
 6. Mending a line uses the same: the fallen pole is loose, a new one goes in the hole.
 
-## Trucks and trailers (settled by the user; models from the old mod, new names, every ram that has to hold on a hand pump)
+## Trucks and trailers (settled; models from the old mod, new names, every ram that has to hold on a hand pump)
 | Item | Does |
 |---|---|
 | `lp_bucket_truck` | light, bucket at the end of two booms: insulators, wire, bolts |
@@ -76,4 +76,4 @@ The git tag `full-power` has the detailed calculation: volts, amps, heat, fuses 
 3. The game's own chains: does the player hook on with the belt's chain, and can a mod let go of the hook.
 4. Making a standing pole firm and loose again (`Anchor` of core), over a save.
 5. Standing in a bucket that moves, with rams on hand pumps and no script.
-6. Crowded pole: one crane truck and three bucket trucks round one pole (asked for by the user), early with the old models, again at the end.
+6. Crowded pole: one crane truck and three bucket trucks round one pole, early with the old models, again at the end.

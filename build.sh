@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes the models and the station's items of Lines & Power: build/lines_power and build/lines_power_items. "./build.sh check" also
-# runs the checker and builds the example of the SDK, build/lines_power_example, "./build.sh preview" draws the pictures into build/preview.
+# runs the checker and builds the example of the SDK, build/lines_power_example, "./build.sh preview" draws the pictures into build/preview,
+# "./build.sh zip" packs the download.
 set -e; cd "$(dirname "$0")"
 ITEMS=build/lines_power_items/official/lines_power; MODELS=build/lines_power/lines_power_models
 rm -rf build/lines_power build/lines_power_items build/lines_power_example; mkdir -p "$ITEMS" "$MODELS"
@@ -24,3 +25,4 @@ python3 tools/docs.py "$MODELS" "$ITEMS" docs/items.md
 echo "built build/lines_power and build/lines_power_items"
 [ "$1" != check ] || python3 tools/check.py "$MODELS" "$ITEMS"
 [ "$1" != preview ] || python3 tools/preview.py "$MODELS" "$ITEMS" build/preview
+[ "$1" != zip ] || python3 tools/pack.py
