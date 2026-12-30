@@ -52,6 +52,7 @@ public:
     Ask Step(const Rig& r, const Read& now, const Wish& w, double dt);
     bool Bears() const { return bears == LEGS; }                   // the truck stands on all its legs
     bool Stowed(const Rig& r, const Read& now) const;
+    double Turned() const { return turns.at; }                     // degrees from straight back
     bool Hangs() const { return out; }                             // the auger is swung out
     bool Spins() const { return spins; }
     bool Still() const { return still; }

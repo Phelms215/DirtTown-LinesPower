@@ -43,7 +43,7 @@ void Held(const goods::Thing& t, HandHeld* h) {
     last = ticks; held_kind = t.kind;
     const bool ready = Ready();
     if (!ready) h->work_pressed = h->work_held = 0;
-    if (smooth_pressed && ready && (bucket::Aboard() || bucket::Near()) && !(t.kind == goods::DRILL && pots::Loosens())) { bucket::Climb(); return; }
+    if (smooth_pressed && ready && (bucket::Aboard() || bucket::Near() || (bucket::Over() && t.kind != goods::DRILL && t.kind != goods::GUIDE && t.kind != goods::GUIDE_OUT)) && !(t.kind == goods::DRILL && pots::Loosens())) { bucket::Climb(); return; }
     if (t.kind == goods::WIRE_END && wires::Holds()) { wires::Held(h); return; }
     if (t.kind == goods::GUIDE || t.kind == goods::GUIDE_OUT || t.kind == goods::GUIDE_END || t.kind == goods::WIRE_END) {
         if (!pulls::Held(t, h) && ticks - since > 90) goods::UseUp();      // a line that is not there any more
@@ -74,6 +74,7 @@ void Tick() {
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
     if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed, held) || cables::Empty(held) || mains::Empty(pressed, held)) return;
     if (fit::Empty(pressed)) return;
+    if (other && bucket::Over()) bucket::Climb();                  // it says why not
     if (const trucks::Truck* t = bucket::Aboard()) Card(t->rig->crane ? "Bucket and crane truck" : "Bucket", t->boom.Bears() ? t->boom.Slow() ? "Its levers work slow and careful now" : "You work its levers from here" : "It has to stand on its legs before the boom moves", nullptr, "Climb out", bucket::Keys(*t).c_str());
     else if (bucket::Near()) Card("Bucket", "It is low enough", nullptr, "Climb in");
     else if (bucket::Over()) Card("Bucket", "It hangs too high to climb in", nullptr, nullptr, "Let it down from the cab, or with the remote control");

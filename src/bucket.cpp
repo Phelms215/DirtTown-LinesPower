@@ -9,7 +9,7 @@
 using namespace host;
 namespace bucket {
 constexpr double CHEST = .95;                                      // m the player's place is over the feet
-constexpr double UP = 2.9, REMOTE = 45;                            // m one climbs up over the steps of a truck; m the remote control reaches
+constexpr double UP = 3.3, DOWN = 3, REMOTE = 45;                 // m one climbs up over the steps of a truck, and down: less, so that who got out also gets in again; m the remote control reaches
 static All rims;
 static uint32_t aboard = 0, near_ = 0, over = 0, remote = 0;      // over: its bucket hangs over the player, too high to climb in
 static unsigned remote_at = 0, moved = 0;
@@ -49,11 +49,11 @@ static bool Out(const trucks::Truck& t, const Floor& f) {
     for (double r : { .95, 1.5, 2.4, 3.2 }) for (int i = 0; i < 12; i++) {
         const double a = i * base::PI / 6, x = f.at[0] + std::sin(a) * r, z = f.at[2] + std::cos(a) * r, g = game::Ground(site, x, z);
         if (!std::isfinite(g) || !Clear(t, x, z)) continue;
-        if (f.at[1] - g > UP) { high = true; continue; }
+        if (f.at[1] - g > DOWN) { high = true; continue; }
         const double d = r - .5 * (std::sin(a) * ahead[0] + std::cos(a) * ahead[1]);      // to the side one looks at, if that is free
         if (d < best) { best = d; to[0] = x; to[1] = g; to[2] = z; }
     }
-    if (best > 1e8) { ml->Toast(high ? "It is too high to climb out. Let the bucket down first" : "There is no room to climb out here"); return false; }
+    if (best > 1e8) { ml->Toast(high ? t.rig->crane && std::fabs(t.boom.Turned()) < 42 ? "It is too high to climb out. Turn the boom out beside the truck, there it comes lower" : "It is too high to climb out. Let the bucket down first" : "There is no room to climb out here"); return false; }
     to[1] += .08;
     return goods::Go(to);
 }
@@ -62,6 +62,7 @@ void Climb() {
     Floor f;
     if (const trucks::Truck* t = Aboard()) { if (FloorOf(*t, &f) && Out(*t, f)) moved = ticks; return; }
     const trucks::Truck* t = Near();
+    if (!t && over) ml->Toast("The bucket hangs too high to climb in. Let it down from the cab, or with the remote control");
     if (!t || !FloorOf(*t, &f)) return;
     const double feet[3] = { f.at[0], f.at[1] + .06, f.at[2] };
     if (goods::Go(feet)) moved = ticks;

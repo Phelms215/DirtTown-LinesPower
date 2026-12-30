@@ -139,7 +139,7 @@ static bool Leads(bool held) {                                     // up at the 
     if (!bucket::Aboard()) return false;
     for (const poles::Pole& p : poles::All()) {
         V pin[3], mid{}, high[3], from{};
-        if (std::hypot(p.at[0] - me[0], p.at[2] - me[2]) > 6 || !wires::Pins(p.id, pin, &mid) || work::Far(&mid.x) > 2.7) continue;
+        if (std::hypot(p.at[0] - me[0], p.at[2] - me[2]) > 6 || !wires::Pins(p.id, pin, &mid) || work::Far(&mid.x) > 3) continue;
         for (const tags::Thing& t : tags::All()) {
             if (t.item != "lp_supply" || wires::Between(p.id, t.id) || !wires::Pins(t.id, high, &from) || rope::Far(from, mid) > SUPPLY_LEADS) continue;
             const double d = rope::Far(from, mid);

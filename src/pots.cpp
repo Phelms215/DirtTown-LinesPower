@@ -238,7 +238,7 @@ bool Empty(bool pressed, bool held) {
     for (const Pot& p : all) {
         const tags::Thing* t = tags::Of(p.id);
         double at[3];
-        if (!t || !p.On() || !World(t->m, host::At("transformer", "fuse"), at) || work::Far(at) > 2.4 || work::Off(at) > .7) continue;
+        if (!t || !p.On() || !World(t->m, host::At("transformer", "fuse"), at) || work::Far(at) > 2.4 || work::Off(at) > .55) continue;
         const grid::Switch& s = mains::Of(p.id);
         if (s.burnt) { Card("Transformer", "It is burnt out", nullptr, nullptr, "Take it down with a crane and the drill, and hang a new one"); return true; }
         if (s.blown) {
