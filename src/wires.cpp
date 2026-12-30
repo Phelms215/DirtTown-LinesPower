@@ -68,18 +68,18 @@ std::vector<V> Hang(const V& a, const V& b, double metres, int parts) {
     return v;
 }
 
-// A line that would run through a bucket goes round it, on the side away from the truck
+// A line that would run through a bucket goes round it in a wide bend, on the side away from the truck. Where it is tied it stays
 static double Ease(double k) { k = std::clamp(k, 0., 1.); return k * k * (3 - 2 * k); }
 static std::vector<V> Clear(const std::vector<V>& in) {
     std::vector<V> v = in;
-    constexpr double TOP = 1.05, GAP = .13, FADE = .36;
+    constexpr double TOP = 1.05, GAP = .13, FADE = 1.2;
     for (const trucks::Truck& t : trucks::All()) {
         bucket::Floor k;
         if (v.size() < 2 || std::hypot(t.at[0] - me[0], t.at[2] - me[2]) > 120 || !bucket::FloorOf(t, &k)) continue;
         size_t a = v.size(), b = 0;
         for (size_t i = 0; i + 1 < v.size(); i++) {
             const V &p = v[i], &q = v[i + 1];
-            if (std::hypot((p.x + q.x) / 2 - k.at[0], (p.z + q.z) / 2 - k.at[2]) < 1.6 + rope::Flat(p, q) / 2 && std::min(p.y, q.y) < k.at[1] + TOP + 1.3 && std::max(p.y, q.y) > k.at[1] - 3.6) { a = std::min(a, i); b = i; }
+            if (std::hypot((p.x + q.x) / 2 - k.at[0], (p.z + q.z) / 2 - k.at[2]) < 2.6 + rope::Flat(p, q) / 2 && std::min(p.y, q.y) < k.at[1] + TOP + 1.1 && std::max(p.y, q.y) > k.at[1] - 3.6) { a = std::min(a, i); b = i; }
         }
         if (a > b) continue;
         b = std::min(b + 1, v.size() - 1);
@@ -99,7 +99,7 @@ static std::vector<V> Clear(const std::vector<V>& in) {
             V& p = f[i];
             const double x = p.x - k.at[0], z = p.z - k.at[2], u0 = x * lx + z * lz, w0 = x * fx + z * fz, u = across ? w0 : u0, w = across ? u0 : w0;
             if (std::fabs(u) >= W) continue;
-            const double s = Ease(1 - (std::fabs(w) - E) / FADE) * Ease((k.at[1] + TOP + 1.2 - p.y) / .4) * Ease((p.y - k.at[1] + 3.6) / 3.2), n = (away * W - u) * s;
+            const double s = Ease(1 - (std::fabs(w) - E) / FADE) * Ease((k.at[1] + TOP + 1 - p.y) / .4) * Ease((p.y - k.at[1] + 3.6) / 3.2) * Ease(std::min(rope::Far(p, in.front()), rope::Far(p, in.back())) / .7), n = (away * W - u) * s;
             p.x += n * (across ? fx : lx); p.z += n * (across ? fz : lz);
         }
         v = std::move(f);

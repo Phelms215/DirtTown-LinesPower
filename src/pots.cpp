@@ -19,7 +19,7 @@ namespace pots {
 constexpr float KG = 250, DAMP = .35f;                             // as lp_transformer.toml has them
 constexpr double MASS[3] = { 0, .47, 0 };
 constexpr double AWAY = .35, HIGH = .30, TURNED = 25;               // m and degrees it may be off its bracket and still take a bolt
-constexpr double ARM = 2.5;                                        // m one reaches with the drill
+constexpr double ARM = 2.8;                                        // m one reaches with the drill
 constexpr int GLIDE = 30;                                          // ticks in which a bolt draws it up to the pole
 constexpr unsigned SETTLES = 300;                                  // ticks after which a map that opened has everything where it was
 static std::vector<Pot> all;

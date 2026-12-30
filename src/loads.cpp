@@ -193,6 +193,10 @@ bool Empty(bool pressed, bool other, bool held) {
     const int state = State(found, *what, &chain);
     double low[3], knee[3] = { me[0], me[1] - .4, me[2] };          // what lies on the ground is reached by bending down
     if (state != HANGS && std::min(best, steady::Nearest(load, knee, low)) > steady::ARM + .2 && !game::Held(found)) return false;
+    if (state == HANGS && game::Held(found)) {
+        Card(what->title, "It is fixed, but the hook still pulls on it", nullptr, nullptr, "Let the hook down until the chain is slack");
+        return true;
+    }
     if (state == HANGS) {
         if (held && work::Ready()) { hold = steady::Take(load, from, yaw); holding = found; }
         Card(what->title, "It hangs from the hook", "Hold it steady and turn it");
