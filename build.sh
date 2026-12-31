@@ -14,7 +14,7 @@ cp build-dll/lines_power.dll mod/*.toml build/lines_power/
 python3 tools/models.py "$MODELS" "$ITEMS"
 cat > build/lines_power_items/mod.toml <<'T'
 name = "Lines & Power, station items"
-version = "0.1.0"
+version = "0.1.1"
 author = "Phelms215"
 description = "The trucks, trailers, poles, transformers and houses at the station. Belongs to Lines & Power."
 loader = "4.0"
