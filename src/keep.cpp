@@ -252,6 +252,7 @@ void Tick(uintptr_t s) {
     if (ticks % 120 == 0) Put();
     std::string f, save, title;
     if (ticks % 15 == 0 && game::SiteFiles(s, &f, &save, &title) && store.Saved(save)) store.Mark(save, Now());
+    if (ticks % 300 == 0) store.Again();
     if (const std::string trouble = store.Trouble(); !trouble.empty()) {
         ml->Log(MOD, "%s", trouble.c_str());
         ml->Toast("The lines could not be saved");

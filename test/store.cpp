@@ -70,6 +70,35 @@ int main() {
         t.Put(With(1));
         Check("tTroubleempty", t.Trouble().empty());
     }
+    {   // the disk refuses the first save of a new map: nothing is lost, and no other game gets it
+        const std::string f = home + "/sites/valley.toml", fresh = home + "/sites/new-valley.toml.toml"; const fs::path wall = f + ".new";
+        fs::remove_all(home); Store s("lines"); s.Open(home, "valley.toml", ""); s.Put(With(3)); fs::create_directories(wall); std::ofstream(a) << "game"; s.Mark(a, With(3)); s.Close();
+        Check("!fs::exists(f)", !fs::exists(f));
+        { Store n("lines"); Check("Has(n.Open(home, valley.toml, )) == -1", Has(n.Open(home, "valley.toml", "")) == -1); n.Put(With(9)); n.Close(); }      // another game on that map, never saved
+        { Store o("lines"); Saved(b); fs::last_write_time(b, fs::last_write_time(fresh) - std::chrono::hours(1)); Check("Has(o.Open(home, valley.toml, b)) == -1", Has(o.Open(home, "valley.toml", b)) == -1); o.Close(); }
+        { Store t("lines"); Check("Has(t.Open(home, valley.toml, a)) == 3", Has(t.Open(home, "valley.toml", a)) == 3); t.Close(); }      // the disk still refuses
+        fs::remove(wall); { Store u("lines"); Check("Has(u.Open(home, valley.toml, a)) == 3", Has(u.Open(home, "valley.toml", a)) == 3); u.Close(); }
+        Check("fs::exists(f)", fs::exists(f)); { Store v("lines"); Check("Has(v.Open(home, valley.toml, a)) == 3", Has(v.Open(home, "valley.toml", a)) == 3); }
+    }
+    {   // the same when the game saved while it closed, so that the next start has to move it
+        const std::string f = home + "/sites/valley.toml", fresh = home + "/sites/new-valley.toml.toml"; const fs::path wall = f + ".new";
+        fs::remove_all(home); Store s("lines"); s.Open(home, "valley.toml", ""); s.Put(With(4)); s.Close(); fs::last_write_time(fresh, fs::file_time_type::clock::now() - std::chrono::minutes(9)); std::ofstream(a) << "game"; fs::last_write_time(a, fs::file_time_type::clock::now() - std::chrono::minutes(5));
+        fs::create_directories(wall); { Store t("lines"); Check("Has(t.Open(home, valley.toml, a)) == 4", Has(t.Open(home, "valley.toml", a)) == 4); } Check("!fs::exists(f)", !fs::exists(f));
+        { Store n("lines"); n.Open(home, "valley.toml", ""); n.Close(); } fs::remove(wall);
+        Store u("lines"); Check("Has(u.Open(home, valley.toml, a)) == 4", Has(u.Open(home, "valley.toml", a)) == 4); u.Close(); Check("fs::exists(f)", fs::exists(f));
+    }
+    {   // what cannot be read stays, with its copies, to be looked at
+        const std::string f = home + "/sites/valley.toml"; fs::remove_all(home); Store s("lines"); s.Open(home, "valley.toml", a); s.Put(With(1)); s.Put(With(2)); s.Close(); std::string why;
+        SaveSafely(f, "format = 2\n", &why); Store t("lines"); Check("Has(t.Open(home, valley.toml, a)) == -1", Has(t.Open(home, "valley.toml", a)) == -1); t.Close(); std::string text, from;
+        Check("LoadSafely(f + .broken, &text, &from) && text == format = 2n && fs::exists(f + .broken.1)", LoadSafely(f + ".broken", &text, &from) && text == "format = 2\n" && fs::exists(f + ".broken.1"));
+    }
+    {   // it tries again although nothing changes, says it once, and what the game's save has stays apart from what came after
+        const std::string f = home + "/sites/valley.toml"; const fs::path wall = f + ".new"; fs::remove_all(home); Saved(a); Store s("lines"); s.Open(home, "valley.toml", a); s.Put(With(2));
+        fs::create_directories(wall); Saved(a); s.Mark(a, With(2)); s.Put(With(5)); Check("!s.Trouble().empty()", !s.Trouble().empty()); s.Again(); s.Again(); Check("s.Trouble().empty()", s.Trouble().empty());
+        fs::remove(wall); s.Again(); s.Close(); Check("!fs::exists(f + .spare)", !fs::exists(f + ".spare"));
+        Store t("lines"); Check("Has(t.Open(home, valley.toml, a)) == 2", Has(t.Open(home, "valley.toml", a)) == 2); t.Put(With(5)); fs::create_directories(wall); Saved(b); t.Mark(b, With(5)); t.Close(); fs::remove(wall);      // and into another slot
+        Store u("lines"); Check("Has(u.Open(home, valley.toml, a)) == 2", Has(u.Open(home, "valley.toml", a)) == 2); u.Close(); Store v("lines"); Check("Has(v.Open(home, valley.toml, b)) == 5", Has(v.Open(home, "valley.toml", b)) == 5);
+    }
     fs::remove_all(ROOT);
     return Done();
 }
