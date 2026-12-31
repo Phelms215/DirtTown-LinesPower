@@ -6,7 +6,7 @@
 int main() {
     std::string text, why;
     base::Figures f;
-    if (!base::ReadFile("build/lines_power/lines_power_models/figures.toml", &text)) { printf("no models yet: ./build.sh makes them\n"); return 0; }
+    if (!base::ReadFile("build/lines_power/lines_power_models/figures.toml", &text)) { Check("no figures.toml: test/run.sh makes it", false); return Done(); }
     Check(("reads: " + why).c_str(), base::ReadFigures(text, &f, &why));
     if (!why.empty()) printf("%s\n", why.c_str());
     const char* const all[][16] = {
