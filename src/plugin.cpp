@@ -20,6 +20,8 @@
 #include "company.h"
 #include "towers.h"
 #include "yard.h"
+#include "off.h"
+#include "game/build.h"
 #include <windows.h>
 #include <algorithm>
 #include <map>
@@ -67,14 +69,14 @@ static void Tick(uintptr_t s) {
     if (!on) return;
     if (!joined) {
         joined = true;
-        if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); on = false; api::Offer(false); return; }
+        if (!Join()) { ml->Log(MOD, "off: it needs the mod Hand Tools"); ml->Toast("Lines & Power is off: it needs the mod Hand Tools"); on = false; api::Offer(false); return; }
         goods::Join();
         keep::Join();
         company::Join();
     }
     if (ml->Session(nullptr)) {                                    // the players' maps would drift apart
         static bool said = false;
-        if (!said) ml->Log(MOD, "it does nothing in multiplayer");
+        if (!said) { ml->Log(MOD, "it does nothing in multiplayer"); ml->Toast("Lines & Power does nothing in multiplayer"); }
         said = true; site = 0; was = 0;
         keep::Close();
         plan::Close();
@@ -136,8 +138,8 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID) {
     folder = u;
     for (char& c : folder) if (c == '\\') c = '/';
     ml = api;
-    if (!game::Init(api, MOD, Draw)) return TRUE;
-    if (!machine::Init(api, MOD)) { ml->Log(MOD, "off: the trucks cannot be reached in this version of the game"); return TRUE; }
+    if (!game::Init(api, MOD, Draw)) { off::Say(api, MOD, "Lines & Power", FindBuild(api->game_id)); return TRUE; }
+    if (!machine::Init(api, MOD)) { ml->Log(MOD, "off: the trucks cannot be reached in this version of the game"); off::Say(api, MOD, "Lines & Power", false); return TRUE; }
     if (!ml->Subscribe(MOD, ML_TICK, (void*)&Tick)) { ml->Log(MOD, "off: the loader does not call it"); return TRUE; }
     on = true;
     api::Offer(true);
