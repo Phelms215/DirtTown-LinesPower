@@ -68,8 +68,8 @@ void Look() {
     foot = game::Look(site, &heading, &turn, &look);
     if (foot) { yaw = (float)std::remainder(-turn - base::PI, 2 * base::PI); ahead[0] = std::sin(yaw); ahead[1] = std::cos(yaw); }
     carried = foot ? game::Carried(site) : -1;
-    work_held = ml->KeyHeld("hand_tools", "work") != 0;
-    smooth_held = ml->KeyHeld("hand_tools", "smooth") != 0;
+    work_held = ml->KeyHeld("dirttown_hand_tools", "work") != 0;
+    smooth_held = ml->KeyHeld("dirttown_hand_tools", "smooth") != 0;
     work_pressed = work_held && !worked;
     smooth_pressed = smooth_held && !turned;
     worked = work_held; turned = smooth_held;

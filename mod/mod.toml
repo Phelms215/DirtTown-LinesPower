@@ -1,9 +1,9 @@
 name = "Lines & Power"
-version = "0.1.1"
+version = "0.1.2"
 author = "Phelms215"
 description = "Drill holes, set poles, pull wire over them, hang transformers and bring power to houses. With bucket trucks, crane and digger trucks, and trailers for poles and wire."
 loader = "4.0"
-requires = ["hand_tools"]
+requires = ["dirttown_hand_tools"]
 events = ["tick"]
 
 [[setting]]

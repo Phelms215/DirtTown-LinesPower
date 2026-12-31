@@ -118,8 +118,10 @@ typedef const HandToolsApi* (*HandToolsGetFn)(int version);
 #ifdef _WIN32
 #include <windows.h>
 static inline const HandToolsApi* HandToolsBind(void) {
-    HMODULE h = GetModuleHandleA("hand_tools.dll");
-    HandToolsGetFn get = h ? (HandToolsGetFn)(void*)GetProcAddress(h, "HandToolsGet") : 0;
+    HMODULE h = GetModuleHandleA("dirttown_hand_tools.dll");      // up to 0.1.3 it was hand_tools.dll, a name another mod has too
+    HandToolsGetFn get;
+    if (!h) h = GetModuleHandleA("hand_tools.dll");
+    get = h ? (HandToolsGetFn)(void*)GetProcAddress(h, "HandToolsGet") : 0;
     return get ? get(1) : 0;             // an older one does as well: it lacks only what came later
 }
 #endif

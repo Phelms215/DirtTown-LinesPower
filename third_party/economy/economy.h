@@ -10,7 +10,8 @@
 // Most of that needs no code: prices, shops, banks, work out for bids and contracts are data files. See docs/sdk.md.
 //
 // Economy is optional for your mod. Call EconomyBind() from your first tick, not from DllMain, so it does not matter which mod loads
-// first. It returns null when Economy is not installed, or is off because it does not know the game's version.
+// first. It returns null when Economy is not installed, or is off because it does not know the game's version. An older Economy than this
+// header gives you what it has: look at economy->version.
 //
 // Call everything here from the game's main thread: your tick, or one of the callbacks below. Texts you hand over are copied.
 #pragma once
@@ -18,7 +19,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define ECONOMY_API 1
+#define ECONOMY_API 2
 
 // Something of yours that is sold, or used up and charged for.
 typedef struct EconomyItem {
@@ -50,6 +51,17 @@ typedef struct EconomyTruck {
     float yaw;
     float covers[4];     // along its own axes, from its place: least and most across, least and most along
 } EconomyTruck;
+
+// Something the company ordered, that your mod may bring by truck. Economy keeps the order and has the money for it; you only carry it.
+enum { ECONOMY_GOODS, ECONOMY_LOOSE, ECONOMY_MACHINE };
+typedef struct EconomyOrder {
+    uint32_t id;
+    const char *item, *title;                                     // item: the game's name for it, or for the material of a loose load
+    int sort;
+    double left;                                                  // m3 still to come of a loose load, else 1
+    double kg;                                                    // of all that is left. 0: not known
+    double at[2];                                                 // where it is wanted: the flag of a loose load, or where the player stood
+} EconomyOrder;
 
 // What your site draws with. Or use Dear ImGui 1.92.9 in the game's context: the page is the current window.
 typedef struct EconomyPage {
@@ -110,6 +122,17 @@ typedef struct EconomyApi {
     int (*Site)(const EconomySite* site);                         // add one, or replace the one with the same address
     int (*IsOpen)(void);                                          // 1 while the company's window is open: leave the keys alone
     void (*Go)(const char* address);                              // opens the window there, when a map is open
+
+    // ---- since version 2: check economy->version before you use these
+    // Deliveries. Each new order on the open map is offered to you: goods, loose loads, and machines from a shop or the depot. Return 1 to bring it, 0 to let
+    // it come as always. After a map is opened, what is left of a loose load is offered again; anything else that had not come is back at the depot, or not paid
+    int (*Carries)(const char* mod, int (*take)(uintptr_t site, const EconomyOrder* order));
+    // Puts goods or a machine down at this place, or beside it when something stands there. exact: right there, turned like that, whatever stands there. It is
+    // paid for now. The machine it became, or 0 with the reason: then nothing has changed, and you still have the order
+    uintptr_t (*Deliver)(uint32_t order, double x, double z, float yaw, int exact, char* why, int n);
+    double (*Tipped)(uint32_t order, double m3);                  // so much of a loose load has come out of your bed. Returns what is still to come
+    void (*GiveBack)(uint32_t order);                             // you do not bring it after all: the rest comes as always
+    const char* (*Company)(void);                                 // a short name of the company being played, the same for good: keep your own files apart by it. "" for none
 } EconomyApi;
 
 typedef const EconomyApi* (*EconomyGetFn)(int version);
@@ -121,6 +144,8 @@ typedef const EconomyApi* (*EconomyGetFn)(int version);
 static inline const EconomyApi* EconomyBind(void) {
     HMODULE h = GetModuleHandleA("economy.dll");
     EconomyGetFn get = h ? (EconomyGetFn)(void*)GetProcAddress(h, "EconomyGet") : 0;
-    return get ? get(ECONOMY_API) : 0;
+    const EconomyApi* api = 0;
+    for (int v = ECONOMY_API; get && !api && v > 0; v--) api = get(v);
+    return api;
 }
 #endif

@@ -5,8 +5,8 @@ auger, and trailers for poles and wire. All of it is the game's own physics: a p
 
 ## Install
 1. Install the Dirt Town Mod Loader 4.0 or newer, by veilednet.
-2. Put **Hand Tools** in the game's `mods` folder. Lines & Power needs it.
-3. Put `LinesPower-0.1.1.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
+2. Put **Hand Tools** 0.2.0 or newer in the game's `mods` folder. Lines & Power needs it.
+3. Put `LinesPower-0.1.2.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
 4. Start the game. The trucks and materials are at the station.
 
 It works alone. With **Economy** you buy or hire the trucks, buy the material, and take line work as jobs. With **Planner** you lay the line out
