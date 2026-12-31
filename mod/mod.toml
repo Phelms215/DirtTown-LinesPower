@@ -1,5 +1,5 @@
 name = "Lines & Power"
-version = "0.1.2"
+version = "0.1.3"
 author = "Phelms215"
 description = "Drill holes, set poles, pull wire over them, hang transformers and bring power to houses. With bucket trucks, crane and digger trucks, and trailers for poles and wire."
 loader = "4.0"

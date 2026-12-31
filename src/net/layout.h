@@ -22,14 +22,16 @@ constexpr double APART = 3;                                        // m: closer 
 constexpr int PLUGS = 3;                                           // of a generator
 constexpr unsigned COLOR = 0xC77700;
 
-enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, TOWER, SOURCE, OPENER, BREAKER, STEPDOWN, FRAME, BUS, CONTROL, HIGHLINE, KINDS };
+enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, TOWER, SOURCE, OPENER, BREAKER, STEPDOWN, FRAME, BUS, CONTROL, HIGHLINE,
+    HOOKUP_HOUSE, HOOKUP_SHOP, HOOKUP_WAREHOUSE, PLANT, KINDS };      // on a building that is planned: hookups.h. PLANT: the factory's, which has its own transformer
 enum State { PLANNED, BUILT, DAMAGED };                            // numbered as Planner has them
-inline bool Carries(Kind k) { return k == POLE || k == SUPPLY; }   // the three wires of the street
+inline bool Carries(Kind k) { return k == POLE || k == SUPPLY || k == PLANT; }   // the three wires of the street
 inline bool High(Kind k) { return k >= TOWER && k <= BUS; }        // the three wires of the towers. A substation transformer carries both
 inline bool Two(Kind k) { return k == OPENER || k == BREAKER || k == STEPDOWN || k == BUS; }      // it has a side for what comes in and one for what goes out
 inline bool Joins(Kind k) { return k == LINE || k == CABLE || k == HIGHLINE; }
+inline bool Hooks(Kind k) { return k >= HOOKUP_HOUSE && k <= HOOKUP_WAREHOUSE; }
 inline bool Gives(Kind k) { return k == TRANSFORMER || k == GENERATOR; }      // power, to a cable
-inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP; }
+inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP || Hooks(k); }      // power, from a cable
 
 // ---- where things are tied, in a frame that stands on the ground: +x left, +y up, +z ahead
 using At = const base::Point& (*)(const char* what, const char* name);
@@ -44,6 +46,7 @@ struct Thing {
     double yaw = 0;                                                // a pole's is where its crossarm looks: along the line
     V back[3] = {};                                                // the three on its other side, when it has two
     V tie[3] = {};                                                 // the three wires, the plugs, or only the first: the cable
+    double mast = 0;                                               // of a hookup on a wall: how high its pipe goes, m over its foot. 0: as usual
     V drawn{};                                                     // where the plan has it. What was built may stand a little beside that
 };
 struct Run {                                                       // a line or a cable
@@ -82,6 +85,7 @@ struct Need { const char* item; double amount; };                  // by the ids
 std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run);
 
 // ---- what is wrong
+uint32_t Meter(const Thing& t);                                    // its number in there
 grid::Grid Net(const Plan& p);                                     // who has power once all of it is built and switched on, by the same rules as on the map
 struct Warning { uint32_t id; std::string text; };
 std::vector<Warning> Check(const Plan& p, const rope::Ground& g);

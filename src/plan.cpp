@@ -5,6 +5,7 @@
 #include "jobs.h"
 #include "line/pole.h"
 #include "loads.h"
+#include "net/hookups.h"
 #include "net/layout.h"
 #include "poles.h"
 #include "pots.h"
@@ -14,6 +15,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <tuple>
 
 using namespace host;
 using rope::V;
@@ -42,8 +44,16 @@ static const Sort SORTS[] = {
     { layout::WORKSHOP, "power.workshop", "Workshop, 14 x 9 m", "Wants power. The cable goes to the mast on its side.", 14, 9, 5.4f, 24, "workshop" },
     { layout::GENERATOR, "power.generator", "Generator, 60 kVA", "Power where there is no line. It has plugs for three cables.", 1.1f, 2.6f, 1.7f, 10, "generator" },
 };
-static const Sort* Of(const char* type) { for (const Sort& s : SORTS) if (!strcmp(s.type, type)) return &s; return nullptr; }
-static const Sort& Of(layout::Kind k) { for (const Sort& s : SORTS) if (s.kind == k) return s; return SORTS[0]; }
+static const std::vector<Sort>& Sorts() {                          // with the hookups. Those have no models: they look as hookups.cpp says
+    static const std::vector<Sort> all = [] {
+        std::vector<Sort> v(std::begin(SORTS), std::end(SORTS));
+        for (const hookups::Hookup& h : hookups::All()) { Sort s{ h.kind, h.type, h.title, h.about, 0, 0, 0, 10, nullptr }; looks::Sizes(h.look, &s.w, &s.l, &s.h); if (layout::Hooks(h.kind)) s.l /= 2; v.push_back(s); }
+        return v;
+    }();
+    return all;
+}
+static const Sort* Of(const char* type) { for (const Sort& s : Sorts()) if (!strcmp(s.type, type)) return &s; return nullptr; }
+static const Sort& Of(layout::Kind k) { for (const Sort& s : Sorts()) if (s.kind == k) return s; return SORTS[0]; }
 using layout::Joins;
 
 static layout::Sizes sizes;
@@ -107,6 +117,7 @@ static void Read() {
         const layout::State state = (layout::State)p.state;
         if (Joins(s->kind)) { if (p.ends[0] && p.ends[1]) drawn.runs.push_back({ p.id, s->kind, state, p.ends[0], p.ends[1], 0 }); continue; }
         layout::Thing t;
+        if (layout::Hooks(s->kind)) t.mast = planner->Option(&p, "mast");
         t.id = p.id; t.kind = s->kind; t.state = state; t.at = t.drawn = wires::Of(p.at); t.yaw = p.yaw;
         if (state == layout::BUILT && site) if (const uint32_t k = layout::Read(Note(p.id)).tag) {
             layout::Thing real = t;
@@ -131,7 +142,8 @@ static void Read() {
 }
 static std::string Missing(uint32_t id) {                          // for it to have power. "": nothing
     if (!worked) { net = layout::Net(drawn); worked = true; }
-    return net.Why(id);
+    const layout::Thing* t = drawn.Of(id);
+    return net.Why(t ? layout::Meter(*t) : id);
 }
 
 // ---- what Planner asks
@@ -159,7 +171,7 @@ static int Join(const char* type, const PlanPiece* from, const PlanPiece* to, ch
     const Sort* s = Of(type);
     const layout::Thing *a = from ? drawn.Of(from->id) : nullptr, *b = drawn.Of(to->id);
     if (!s || (from && !a)) return No(why, n, "It cannot begin there");
-    if (!b) return No(why, n, s->kind == layout::HIGHLINE ? "A high-voltage line goes from tower to tower, or to a piece of a substation" : s->kind == layout::LINE ? "A power line goes from pole to pole, or to a grid supply" : "A cable goes from a transformer or a generator to a house or a workshop");
+    if (!b) return No(why, n, s->kind == layout::HIGHLINE ? "A high-voltage line goes from tower to tower, or to a piece of a substation" : s->kind == layout::LINE ? "A power line goes from pole to pole, to a grid supply or to a factory's hookup" : "A cable goes from a transformer or a generator to a house, a workshop or a power hookup");
     const std::string no = layout::May(drawn, s->kind, a, *b);
     return no.empty() ? 1 : No(why, n, no);
 }
@@ -215,9 +227,23 @@ static int Facts(const PlanPiece* p, PlanFact* out, int most) {
     case layout::STEPDOWN: { const std::string no = Missing(t->id); l.Add("Weight", "2.9 t"); l.Add("Power", no.empty() ? "yes" : no); break; }
     case layout::SOURCE: case layout::OPENER: case layout::BREAKER: case layout::FRAME: case layout::BUS: case layout::CONTROL: break;
     case layout::SUPPLY: case layout::GENERATOR: break;            // these have it of themselves
-    default: { const std::string no = Missing(t->id); l.Add("Power", no.empty() ? "yes" : no); }
+    default: {
+        const std::string no = Missing(t->id);
+        l.Add("Power", no.empty() ? "yes" : no);
+        if (const hookups::Hookup* h = hookups::Of(t->kind)) l.Add("Goes with", h->box);
+    }
     }
     return l.n;
+}
+static int HookupFaces(const PlanPiece* p, PlanFace* out, int most) {
+    const hookups::Hookup* h = hookups::Of(p->type);
+    if (!h) return 0;
+    const int n = looks::Faces(hookups::Look(*h, planner->Option(p, "mast")), out, most);
+    if (!layout::Hooks(h->kind)) return n;
+    float w, l, high;                                              // Planner has the middle of a thing on a wall half its depth out from it
+    looks::Sizes(h->look, &w, &l, &high);
+    for (int i = 0; i < n; i++) for (PlanPoint& q : out[i].p) q.z -= l / 4;
+    return n;
 }
 static int Needs(const PlanPiece* p, PlanNeed* out, int most) {
     Read();
@@ -238,17 +264,37 @@ static void Tell() {
     if (!sizes.whole) { ml->Log(MOD, "nothing for Planner: lines_power_models/figures.toml is not whole. Unpack the mod again"); return; }
     const PlanSection section = { SECTION, "Power", layout::COLOR, Check };
     planner->Section(&section);
-    for (const Sort& s : SORTS) {
+    const bool menu = planner->version >= 4;                       // it has a menu with tabs
+    if (menu) for (const auto& [path, title, order] : { std::tuple{ "power", "Power", 40 }, { "power/supports", "Supports", 1 }, { "power/equipment", "Equipment", 2 }, { "power/lines", "Wire", 3 }, { "power/accessories", "Accessories", 4 }, { "power/service", "Breakers & meters", 5 }, { "exterior/hookups", "Hookups", 9 } }) planner->Tab(path, title, order);
+    for (const Sort& s : Sorts()) {
+        const hookups::Hookup* hookup = hookups::Of(s.kind);
+        if (hookup && !menu) continue;                             // an older Planner has no walls to hang them on
         const std::string model = folder + "lines_power_models/lp_plan_" + (s.model ? s.model : ""), bars = model + ".mesh", solid = model + "_solid.mesh";
         PlanKind k = {};
         k.type = s.type; k.title = s.title; k.about = s.about; k.section = SECTION; k.flags = PLAN_FREE;
+        const bool finished = s.kind == layout::HOUSE || s.kind == layout::WORKSHOP;      // not to be had any more: only for plans and maps that have one
+        if (finished) k.flags |= PLAN_HIDDEN;
         k.w = s.w; k.l = s.l; k.h = s.h; k.step = s.step; k.needs = Needs;
         if (Joins(s.kind)) { k.shape = PLAN_LINE; k.join = Join; k.path = Path; k.facts = RunFacts; }
-        else { k.shape = PLAN_THING; k.facts = Facts; k.model = bars.c_str(); k.solid = solid.c_str(); }
+        else { k.shape = PLAN_THING; k.facts = Facts; if (!hookup) { k.model = bars.c_str(); k.solid = solid.c_str(); } }
         if (s.kind == layout::POLE) { k.link = "power.line"; k.place = PlacePole; }
         if (s.kind == layout::TOWER) { k.link = "power.hvline"; k.place = PlaceTower; }
         if (s.kind == layout::TRANSFORMER) k.place = PlaceTransformer;
+        static const PlanOption MAST = { "mast", "Pipe up to", "m", 1, 9, .2, hookups::MAST };
+        std::string about = s.about;
+        if (hookup) { about += std::string(" Goes with: ") + hookup->box + ". So far it is only on the plan."; k.about = about.c_str(); }
+        if (layout::Hooks(s.kind)) { k.flags |= PLAN_ON_WALL; k.options = &MAST; k.option_count = 1; }
         if (!planner->Tell(&k)) ml->Log(MOD, "Planner did not take %s: its own lines in this log say why", s.type);
+        if (!menu || finished) continue;
+        if (hookup) { PlanForm f = {}; f.size = sizeof f; f.type = s.type; f.color = 0x9AA4AC; f.faces = HookupFaces; planner->Form(&f); planner->Under(s.type, "power/service, exterior/hookups"); continue; }
+        const char* under = "power/equipment";
+        switch (s.kind) {
+        case layout::POLE: case layout::TOWER: case layout::FRAME: case layout::BUS: under = "power/supports"; break;
+        case layout::LINE: case layout::HIGHLINE: case layout::CABLE: under = "power/lines"; break;
+        case layout::TRANSFORMER: under = "power/equipment, power/accessories"; break;      // it hangs on a pole
+        default: break;
+        }
+        planner->Under(s.type, under);
     }
 }
 

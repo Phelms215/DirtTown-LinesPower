@@ -2,6 +2,7 @@
 #include "../src/base/data.h"
 #include "../src/base/file.h"
 #include "../src/line/pole.h"
+#include "../src/net/hookups.h"
 #include "../src/net/layout.h"
 #include "check.h"
 #include <algorithm>
@@ -275,10 +276,29 @@ int main() {
             const base::Value* v = items->Find(n.item);
             const base::Array* i = v ? std::get_if<base::Array>(&v->v) : nullptr;
             const bool two = i && i->size() == 2 && std::get_if<std::string>(&(*i)[0].v) && std::get_if<double>(&(*i)[1].v);
+            if (!strncmp(n.item, "later_", 6)) { Check((std::string(n.item) + " has a name and a price, and no shop").c_str(), two && goods->Number(n.item, -1) < 0); told++; continue; }
             Check((std::string(n.item) + " costs in Planner what it costs in the shop").c_str(), two && std::get<double>((*i)[1].v) == goods->Number(n.item, -1) && std::get<std::string>((*i)[0].v) == names->Text(n.item));
             told++;
         }
         CHECK(items && told == items->keys.size());
+    }
+    {   // the hookups of buildings that are planned. A service cable goes to the pipe of one on a wall, a power line to the factory's own
+        const Sizes s = Measure(Figure);
+        Plan p;
+        const auto put = [&](Kind k, V at, double yaw, double mast = 0) { Thing t; t.id = (uint32_t)p.things.size() + 1; t.kind = k; t.at = t.drawn = at; t.yaw = yaw; t.mast = mast; Stand(s, &t); p.things.push_back(t); return t.id; };
+        const auto tie = [&](Kind k, uint32_t a, uint32_t b) { p.runs.push_back({ 100 + (uint32_t)p.runs.size(), k, PLANNED, a, b, 0 }); };
+        const auto flat = [](double, double) { return 0.; };
+        const uint32_t supply = put(SUPPLY, { -20, 0, 0 }, 0), one = put(POLE, { 0, 0, 0 }, PI / 2), pot = put(TRANSFORMER, Out(*p.Of(one), s.hung), PI / 2);
+        const uint32_t house = put(HOOKUP_HOUSE, { 0, 1.2, 15 }, PI, 3), plant = put(PLANT, { 40, 0, 0 }, -PI / 2);
+        CHECK(Near(p.Of(house)->tie[0].y, 4.2) && p.Of(house)->tie[0].z < 15 && Near(p.Of(plant)->tie[1].y, 7.65) && Near(p.Of(plant)->tie[1].x, 38.5));
+        CHECK(May(p, CABLE, p.Of(pot), *p.Of(house)).empty() && May(p, CABLE, p.Of(house), *p.Of(pot)).empty() && May(p, LINE, p.Of(one), *p.Of(plant)).empty() && May(p, LINE, p.Of(plant), *p.Of(one)).empty());
+        CHECK(!May(p, CABLE, p.Of(pot), *p.Of(plant)).empty() && !May(p, LINE, p.Of(one), *p.Of(house)).empty() && !May(p, HIGHLINE, nullptr, *p.Of(plant)).empty());
+        const auto warned = [&](uint32_t id) { for (const Warning& w : Check(p, flat)) if (w.id == id) return true; return false; };
+        CHECK(warned(house) && warned(plant) && !Net(p).Why(Meter(*p.Of(house))).empty() && !Net(p).Why(Meter(*p.Of(plant))).empty());
+        tie(LINE, supply, one); tie(CABLE, pot, house); CHECK(Net(p).Why(Meter(*p.Of(house))).empty() && !Net(p).Why(Meter(*p.Of(plant))).empty() && !May(p, CABLE, p.Of(pot), *p.Of(house)).empty());
+        tie(LINE, one, plant); CHECK(Net(p).Why(Meter(*p.Of(plant))).empty() && Strands(*p.Of(one), *p.Of(plant)) == 3 && Check(p, flat).empty()); for (const Warning& w : Check(p, flat)) printf("  %s\n", w.text.c_str());
+        p.runs.erase(p.runs.begin()); CHECK(!Net(p).Why(Meter(*p.Of(plant))).empty());
+        for (const hookups::Hookup& h : hookups::All()) { PlanFace f[256]; const int n = looks::Faces(hookups::Look(h, hookups::MAST), f, 256); CHECK(n > 20 && n < 256 && hookups::Of(h.type) == &h && hookups::Of(h.kind) == &h && strlen(h.type) < 48 && strlen(h.box) < 64); }
     }
     {   // marks
         const Mark m = Read(Write({ 12, -3.25, 100.5, true, false }));

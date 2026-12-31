@@ -1,4 +1,5 @@
 #include "layout.h"
+#include "hookups.h"
 #include "../line/pole.h"
 #include "station.h"
 #include <algorithm>
@@ -9,12 +10,13 @@
 #include <functional>
 #include <set>
 #include <tuple>
+#include <utility>
 
 namespace layout {
 constexpr double PI = 3.14159265358979;
 static std::string Say(const char* f, ...) { char b[200]; va_list a; va_start(a, f); vsnprintf(b, sizeof b, f, a); va_end(a); return b; }
 static std::string Num(double v, double limit) { return Say(std::fabs(v - limit) < 1 || v < 10 ? "%.1f" : "%.0f", v); }      // so that it never says 80 where 80 is allowed
-static const char* Name(Kind k) { return k == HOUSE ? "house" : "workshop"; }
+static const char* Name(Kind k) { return k == HOUSE ? "house" : k == WORKSHOP ? "workshop" : "power hookup"; }
 
 // ---- where things are tied
 Sizes Measure(At at) {
@@ -54,6 +56,12 @@ V Out(const Thing& t, const V& l) {
 }
 void Stand(const Sizes& s, Thing* t) {
     if (t->kind == CONTROL) return;
+    if (t->kind == PLANT) { for (int i = 0; i < 3; i++) t->tie[i] = Out(*t, { (i - 1) * .9, 7.65, 1.5 }); return; }
+    if (Hooks(t->kind)) {                                          // Planner has the middle of what hangs on a wall half its depth out from it
+        const hookups::Hookup& h = *hookups::Of(t->kind); float w, l, high; looks::Sizes(h.look, &w, &l, &high);
+        for (V& v : t->tie) v = Out(*t, { h.mast[0][0], t->mast > 0 ? t->mast : hookups::MAST, hookups::FROM_WALL + .1 - l / 4 });
+        return;
+    }
     if (t->kind >= SOURCE && t->kind <= BUS) { for (int i = 0; i < 3; i++) { t->tie[i] = Out(*t, s.side[t->kind - SOURCE][0][i]); if (Two(t->kind)) t->back[i] = Out(*t, s.side[t->kind - SOURCE][1][i]); } return; }
     for (int i = 0; i < 3; i++) t->tie[i] = Out(*t, t->kind == POLE ? s.pin[i] : t->kind == SUPPLY ? s.post[i] : t->kind == GENERATOR ? s.plug[i] : t->kind == TOWER ? s.arm[i] : t->kind == TRANSFORMER ? s.low : s.mast[t->kind == WORKSHOP]);
 }
@@ -133,7 +141,7 @@ static double Reach(const Thing& a, const Thing& b) { return std::max(Metres(a, 
 static int Cables(const Plan& p, uint32_t id) { return (int)std::count_if(p.runs.begin(), p.runs.end(), [&](const Run& r) { return r.kind == CABLE && (r.a == id || r.b == id); }); }
 std::string May(const Plan& p, Kind kind, const Thing* from, const Thing& to) {
     if (kind == LINE || kind == HIGHLINE) {
-        if (kind == LINE && !Carries(to.kind) && to.kind != STEPDOWN) return High(to.kind) ? "That is for high-voltage lines. The street's wires begin at a substation transformer" : "A power line goes from pole to pole, or to a grid supply";
+        if (kind == LINE && !Carries(to.kind) && to.kind != STEPDOWN) return High(to.kind) ? "That is for high-voltage lines. The street's wires begin at a substation transformer" : "A power line goes from pole to pole, to a grid supply or to a factory's hookup";
         if (kind == HIGHLINE && !High(to.kind)) return "A high-voltage line goes from tower to tower, or to a piece of a substation";
         if (!from) return "";
         const auto feeds = [](Kind k) { return k == SUPPLY || k == STEPDOWN; };
@@ -147,9 +155,9 @@ std::string May(const Plan& p, Kind kind, const Thing* from, const Thing& to) {
         if (Leads(*from, to)) return d > LEADS ? Say("That is %s m. The %s's wires reach %.0f m", Num(d, LEADS).c_str(), from->kind == STEPDOWN || to.kind == STEPDOWN ? "transformer" : "supply", LEADS) : "";
         return d > SPAN ? Say("That is %s m. The most is %.0f m. Put a pole between them", Num(d, SPAN).c_str(), SPAN) : d < SHORT ? Say("That is %s m. The least is %.0f m", Num(d, SHORT).c_str(), SHORT) : "";
     }
-    if (!Gives(to.kind) && !Uses(to.kind)) return "A cable goes from a transformer or a generator to a house or a workshop";
+    if (!Gives(to.kind) && !Uses(to.kind)) return to.kind == PLANT ? "A factory is too big for a service cable. Draw a power line to it" : "A cable goes from a transformer or a generator to a house, a workshop or a power hookup";
     if (from && Uses(from->kind) && Uses(to.kind)) return "It goes from a building to a transformer or a generator";
-    if (from && Gives(from->kind) && Gives(to.kind)) return "It goes to a house or a workshop";
+    if (from && Gives(from->kind) && Gives(to.kind)) return "It goes to a house, a workshop or a power hookup";
     if (Uses(to.kind) && Cables(p, to.id)) return Say("This %s has a cable already", Name(to.kind));
     if (to.kind == GENERATOR && Cables(p, to.id) >= PLUGS) return "All three plugs of this generator are taken";
     if (from) if (const double d = Reach(*from, to); d > REEL) return Say("That takes %s m. A reel has %.0f m", Num(d, REEL).c_str(), REEL);
@@ -175,6 +183,7 @@ std::vector<Need> Needs(const Plan& p, Kind kind, const Run* run) {
     case TRANSFORMER: return { { "lp_transformer", 1 } };
     case GENERATOR: return { { "lp_generator", 1 } };
     case HOUSE: return { { "lp_house", 1 } };
+    case HOOKUP_HOUSE: case HOOKUP_SHOP: case HOOKUP_WAREHOUSE: case PLANT: return { { hookups::Of(kind)->item, 1 } };
     case WORKSHOP: return { { "lp_workshop", 1 } };
     case SOURCE: return { { "lp_hv_source", 1 } };
     case OPENER: return { { "lp_hv_switch", 1 } };
@@ -199,12 +208,15 @@ static grid::Lines Together(const Plan& p) {
     for (const Run& r : p.runs) { const Thing *a = p.Of(r.a), *b = p.Of(r.b); if (a && b && r.kind != CABLE) l.Join(Place(*a, r.kind), Place(*b, r.kind)); }
     return l;
 }
+constexpr uint32_t OWN_POT = 0x40000000, OWN_USER = 0x20000000;     // of a factory: its transformer, and what that feeds
+uint32_t Meter(const Thing& t) { return t.kind == PLANT ? t.id | OWN_USER : t.id; }
 grid::Grid Net(const Plan& p) {
     grid::Map m;
     uint32_t next = 1;                                             // a number for what other mods brought: it has none on the plan
     for (const Thing& t : p.things) {
         next = std::max(next, t.id + 1);
         if (t.kind == POLE) m.poles.push_back(t.id);
+        else if (t.kind == PLANT) { m.poles.push_back(t.id); m.pots.push_back({ t.id | OWN_POT, t.id, true }); m.users.push_back({ t.id | OWN_USER }); m.cables.push_back({ t.id | OWN_POT, t.id | OWN_USER }); }
         else if (t.kind == SUPPLY || t.kind == GENERATOR) m.sources.push_back({ t.id, t.kind == SUPPLY, true });
         else if (Uses(t.kind)) m.users.push_back({ t.id });
         else if (High(t.kind)) { if (t.kind == SOURCE) m.sources.push_back({ t.id, true, true }); else m.poles.push_back(t.id); if (t.kind == STEPDOWN) m.steps.push_back({ t.id, t.id, t.id | station::BACK }); }
@@ -234,7 +246,7 @@ std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
             l.high = true; l.supply |= t.kind == SOURCE; l.pot |= t.kind == STEPDOWN;
             if (t.state != BUILT) l.thing = t.id;
             if (t.kind == STEPDOWN) all[lines.Of(t.id | station::BACK)].supply = true;
-        } else if (Carries(t.kind)) { Line& l = all[lines.Of(t.id)]; l.supply |= t.kind == SUPPLY; if (t.state != BUILT) l.thing = t.id; }
+        } else if (Carries(t.kind)) { Line& l = all[lines.Of(t.id)]; l.supply |= t.kind == SUPPLY; l.pot |= t.kind == PLANT; if (t.state != BUILT) l.thing = t.id; }
         else if (t.kind == TRANSFORMER) if (const Thing* on = Holds(p, t)) all[lines.Of(on->id)].pot = true;
     }
     for (const uint32_t id : p.guests) if (const Thing* on = p.Of(id); on && on->kind == POLE) all[lines.Of(on->id)].supply = true;
@@ -269,7 +281,7 @@ std::vector<Warning> Check(const Plan& p, const rope::Ground& g) {
             else if (!l.pot) warn(at, l.high ? "This line feeds nothing: no substation transformer is joined to it" : "This line feeds nothing: no transformer hangs on it");
         } else if (!l.runs && l.thing) {
             const Thing* t = p.Of(l.thing & ~station::BACK);
-            if (t && t->kind != STEPDOWN && !Two(t->kind)) warn(l.thing, t->kind == TOWER ? "No line goes to this tower" : l.supply ? "No line goes from this supply" : l.high ? "No line goes to this one" : "No line goes to this pole");
+            if (t && t->kind != STEPDOWN && !Two(t->kind)) warn(l.thing, t->kind == PLANT ? "No power line goes to this factory's hookup" : t->kind == TOWER ? "No line goes to this tower" : l.supply ? "No line goes from this supply" : l.high ? "No line goes to this one" : "No line goes to this pole");
         }
     }
     // each thing that is still to be built

@@ -2,6 +2,7 @@
 #include "api.h"
 #include "bucket.h"
 #include "cables.h"
+#include "company.h"
 #include "net/grid.h"
 #include "net/layout.h"
 #include "net/station.h"
@@ -185,6 +186,16 @@ static bool Board(const tags::Thing& t, bool pressed) {
     if (opens && pressed) Switch(opens->id, !on);
     return true;
 }
+static void SendAway(const tags::Thing& t, const User* u) {        // a finished building one has no use for. Nothing else moves it
+    const uintptr_t m = t.m;
+    const uint32_t id = t.id, tag = company::Tag(m);               // gone with the building
+    const size_t i = tags::Place(m);
+    if (i == (size_t)-1) return;
+    if (!game::SendBack(site, i)) { ml->Toast("The game does not let it go just now"); return; }
+    Goes(id);
+    company::Refund(tag, u->item, (std::string(u->title) + " sent back").c_str());
+    ml->Toast((std::string(u->title) + " sent back").c_str());
+}
 bool Empty(bool pressed, bool held) {
     if (Leads(held)) return true;
     for (const tags::Thing& t : tags::All()) {
@@ -204,8 +215,13 @@ bool Empty(bool pressed, bool held) {
         } else if (Generator(t.item) && (AtHand(t, what, "start", 1.7, .5) || AtHand(t, what, "breaker", 1.7, .5)))
             Card("Generator", on ? "It runs" : "It stands still", on ? "Stop it" : "Start it");
         else if (const User* u = UserOf(t.item); u && (AtHand(t, what, "panel", 2) || AtHand(t, what, "meter", 2, .5))) {
+            const bool tied = std::any_of(cables::All().begin(), cables::All().end(), [&](const cables::Cable& c) { return c.end[0].id == t.id || c.end[1].id == t.id; });
+            if (!tied && company::AtHome() && (smooth_held || work::Share() > 0)) {
+                if (work::Takes(0xD0000000 + t.id, 3, smooth_held)) { SendAway(t, u); return true; }
+                if (work::Share() > 0) { Card(u->title, Says("It goes back, %.0f%%", work::Share() * 100)); return true; }
+            }
             const std::string why = net.Why(t.id);
-            Card(u->title, why.empty() ? "It has power" : why, on ? "Switch its main breaker off" : "Switch its main breaker on");
+            Card(u->title, why.empty() ? "It has power" : why, on ? "Switch its main breaker off" : "Switch its main breaker on", !tied && company::AtHome() ? "Hold to send the building back" : nullptr, tied ? "To send the building back, take its cable off first" : nullptr);
         } else continue;
         if (pressed) Switch(t.id, !on);
         return true;

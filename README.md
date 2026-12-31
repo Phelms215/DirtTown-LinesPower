@@ -6,7 +6,7 @@ auger, and trailers for poles and wire. All of it is the game's own physics: a p
 ## Install
 1. Install the Dirt Town Mod Loader 4.0 or newer, by veilednet.
 2. Put **Hand Tools** 0.2.0 or newer in the game's `mods` folder. Lines & Power needs it.
-3. Put `LinesPower-0.1.2.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
+3. Put `LinesPower-0.1.3.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
 4. Start the game. The trucks and materials are at the station.
 
 It works alone. With **Economy** you buy or hire the trucks, buy the material, and take line work as jobs. With **Planner** you lay the line out
@@ -107,6 +107,13 @@ It works or it does not, and each card says which piece is missing.
 
 A house or workshop has power or it has not. The card at its meter says what is missing, such as "The transformer's fuse is open". One transformer does for as many
 buildings as its cables reach, and a generator has plugs for three.
+
+The finished house and workshop are no longer sold: you draw and build your own. One that stands on your map goes on working. To get rid of it, take its cable off,
+stand at its meter and hold the key the card names. It goes back, and on your home map you get its price back.
+
+## Buildings you draw yourself
+With Planner 0.3 there is a power hookup for the outside wall of a building: house 200 A, shop 400 A, warehouse 1200 A and factory 3000 A. Each goes with a breaker box of the Builder mod. On the plan a
+service cable joins the first three, and a power line goes straight to the factory's, which has its own transformer. Planner then tells you whether the building would have power. They are only on the plan so far: you cannot install them yet.
 
 ## When something comes down
 A pole that is knocked over or dug free takes its wires down with it. They come off on that side and stay tied at the other. What is behind them is dark until the line is up again.

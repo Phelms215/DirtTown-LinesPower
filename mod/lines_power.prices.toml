@@ -127,3 +127,7 @@ lp_big_reel = "a wire trailer, guide line, and a truck with a winch"
 lp_reels = "poles with insulators"
 lp_cables = "a transformer on a pole, or a generator"
 lp_insulators = "line tools and a truck with a bucket"
+
+[not_sold]                       # finished buildings: one draws and builds them. They stay for maps and saves that have one
+lp_house = true
+lp_workshop = true

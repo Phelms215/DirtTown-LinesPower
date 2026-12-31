@@ -7,6 +7,7 @@
 #include "work.h"
 #include <cstring>
 #include <sstream>
+#include <string>
 
 namespace company {
 static const EconomyApi* economy = nullptr;
@@ -41,6 +42,12 @@ void Join() {
     economy->Hauls(host::MOD, Take, Put);
 }
 bool Playing() { return economy && economy->Founded(); }
+bool AtHome() { return !Playing() || economy->AtHome(); }
+uint32_t Tag(uintptr_t machine) { return Playing() ? economy->Tag(machine) : 0; }
+void Refund(uint32_t tag, const char* item, const char* why) {
+    const double price = tag && Playing() ? economy->Price(item) : 0;
+    if (price > 0) economy->Pay((std::string("lines_power.back.") + economy->Map() + "." + item + "." + std::to_string(tag)).c_str(), price, why);
+}
 bool WindowOpen() { return economy && economy->IsOpen(); }
 void Paid(uintptr_t machine) { if (economy && machine) economy->Paid(machine); }
 void Measure(const char* metric, double have) { if (economy) economy->Measure(metric, have); }
