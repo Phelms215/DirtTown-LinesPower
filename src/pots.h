@@ -25,4 +25,9 @@ void Tells();                                                      // the same t
 bool Loosens();                                                    // the drill is at a tight bolt that may come out: its second key is for that then
 bool Empty(bool pressed);                                          // its fuse, with empty hands
 bool Low(const Pot& p, double at[3]);                              // where a cable is connected to it: on its pole, below it
+// For a hired worker, by the same rules as by hand
+bool Seat(uint32_t pole, double eye[3], double bolt[2][3]);        // where the eye and the bolts of one are, once it hangs there. false: no such pole
+bool Could(uint32_t id, uint32_t pole);                            // it hangs at its bracket on the hook, and a bolt would go in
+bool Bolt(uint32_t id, uint32_t pole, int i);
+bool Lead(uint32_t pole, bool clamp);                              // its lead is still off, a wire is up there, and it is not live. clamp: then it is on
 }

@@ -88,6 +88,12 @@ def board(p):                                                                   
     p.cbox((0, 0, -.30), (.34, .035, .06), YELLOW, .01, 1); [p.tube((s * .30, 0, -.28), (0, 0, .28), .022, STEEL, 8) for s in (1, -1)]; p.tube((0, 0, .22), (0, 0, .45), .035, STEEL, 10); [p.tube((x, 0, -.36), (x, 0, -.42), .018, STEEL, 8) for x in (-.28, 0, .28)]
 def splice(p):                                                                  # over two ends of wire, along z
     p.tube((0, 0, -.13), (0, 0, .13), .0165, STEEL, 12); [p.tube((0, 0, s * .13), (0, 0, s * .15), .0165, STEEL, 12, .010) for s in (1, -1)]; [p.tube((0, 0, z - .008), (0, 0, z + .008), .0178, GALV, 6) for z in (-.10, -.06, -.02, .02, .06, .10)]
+def splice_kit(p, at=(0, 0, 0)):
+    """A tool box with three sleeves and the hand press for them, 38 x 22 x 17 cm, its handle along x on top. 0 is its middle."""
+    at = V(*at); B = lambda a, h, c: p.box(at + a, h, c); p.cbox(at + (0, -.046, 0), (.190, .065, .084), ORANGE, .010); p.cbox(at + (0, .036, 0), (.190, .018, .084), DARK, .010)
+    for s in (1, -1): B((s * .115, .012, .0845), (.018, .020, .0008), STEEL); p.box(at + (s * .075, .072, 0), (.008, .024, .011), DARK)          # clips, and what the handle sits on
+    p.tube(at + (-.083, .098, 0), at + (.083, .098, 0), .0125, BLACK, 10)
+    for i in range(3): p.tube(at + (-.055, -.030 - .026 * i, .0845), at + (.055, -.030 - .026 * i, .0845), .006, STEEL, 8)                        # what is in it, on its front
 def line(p, col, n=6): p.tube((0, 0, -.5), (0, 0, .5), 1, col, n)                # one metre of radius and length: stretched to what it has to be
 
 GUIDE_R, GUIDE_W, REEL_R, REEL_W = .27, .17, 1.02, .62                          # half their widths
@@ -131,6 +137,36 @@ def breaker(p, k=1.0, col=RED):
     """A lever that points up and out: on. Off: turned -110 degrees about z."""
     p.tube((0, 0, -.030 * k), (0, 0, .030 * k), .020 * k, DARK, 12); a, b = V(.008 * k, .010 * k, 0), V(.055 * k, .085 * k, 0); p.tube(a, b, .010 * k, STEEL, 8); p.tube(a + (b - a) * .55, b + (b - a) * .15, .016 * k, col, 10)
 
+# ---- the power hookup of a building. 0 is the middle of the box the game takes it for, +z comes out of the wall. src/net/mounts.cpp has the same sizes
+BOX, BOX2, SEAM = (186, 192, 194), (162, 169, 172), (118, 125, 129)
+HOOK = dict(house=(.15, .225, .10), shop=(.30, .45, .14), meter=(.45, .70, .195), main=(.30, .575, .1475), gutter=(.80, .10, .10))      # half sizes
+def case(p, h, deep, ears=.03, hubs=()):
+    """A steel box against the wall, deep m deep, on a back plate whose ears stick out above and below for its bolts. hubs: x and r of a pipe's seat on top."""
+    x, y, z = h; p.box((0, 0, -z + .005), (x, y, .005), SEAM); p.box((0, 0, -z + .01 + (deep - .01) / 2), (x, y - ears, (deep - .01) / 2), BOX)
+    for q, r in hubs: p.tube((q, y - ears, -z + .075), (q, y, -z + .075), r, GALV, 12)
+    return -z + deep                                                            # where its front is
+def door(p, x0, x1, y0, y1, f, latch=1):
+    p.box(((x0 + x1) / 2, (y0 + y1) / 2, f + .005), ((x1 - x0) / 2, (y1 - y0) / 2, .005), BOX2); x = x1 - .03 if latch > 0 else x0 + .03; p.box((x, (y0 + y1) / 2, f + .015), (.010, .04, .006), DARK)
+def glass_meter(p, x, y, f, r=.085):                                            # 8 cm deep on a front
+    p.tube((x, y, f), (x, y, f + .02), r + .008, GALV, 20); p.tube((x, y, f + .02), (x, y, f + .066), r, (196, 206, 208), 20, r * .92); p.tube((x, y, f + .066), (x, y, f + .074), r * .92, (206, 214, 216), 20, r * .74)
+    p.box((x, y + .024, f + .0745), (.040, .014, .0008), BLACK); [p.box((x - .030 + k * .015, y + .024, f + .0755), (.005, .008, .0006), PALE) for k in range(5)]; p.box((x, y - .020, f + .0745), (.045, .004, .0008), DARK)
+def hookup_house(p): h = HOOK['house']; f = case(p, h, .12, hubs=[(0, .034)]); door(p, -.13, .13, -.18, -.02, f); glass_meter(p, 0, .055, f)
+def hookup_shop(p):
+    h = HOOK['shop']; f = case(p, h, .198, hubs=[(-.14, .048)]); p.box((-.14, 0, f + .002), (.13, .39, .002), BOX2); glass_meter(p, -.14, .19, f + .004); door(p, .04, .26, -.35, .35, f); p.box((.15, .25, f + .011), (.06, .03, .001), YELLOW)
+def hookup_meter(p):
+    h = HOOK['meter']; f = case(p, h, .30, hubs=[(-.10, .058)])
+    for s in (1, -1): door(p, *sorted((s * .02, s * .42)), -.64, .64, f, -s)
+    p.box((-.21, .28, f + .0115), (.12, .13, .0015), DARK); glass_meter(p, -.21, .28, f + .013, .080); p.box((.22, .42, f + .012), (.09, .05, .002), YELLOW); [p.box((.22, .42 + k * .025, f + .0145), (.07, .004, .0006), DARK) for k in (-1, 0, 1)]
+def hookup_main(p):
+    h = HOOK['main']; f = case(p, h, .28, hubs=[(0, .058)]); door(p, -.25, .25, -.50, .50, f); p.box((-.10, .36, f + .012), (.10, .05, .002), YELLOW); p.box((0, .02, f + .012), (.075, .15, .002), DARK)
+def hookup_gutter(p):
+    x, y, z = HOOK['gutter']; p.box((0, 0, -z + .005), (x, y * .5, .005), SEAM); p.box((0, 0, .003), (x - .04, y - .004, z - .007), BOX); p.box((0, 0, z - .002), (x - .06, y - .02, .002), BOX2)
+    for q in (-.35, -.10): p.tube((q, y - .004, -z + .075), (q, y, -z + .075), .058, GALV, 12)
+def hookup_cap(p):
+    """The bent cap on a pipe that keeps the rain out, for a pipe of radius 1 that ends at 0, up +y. The cable comes in under its lip, at +z."""
+    p.tube((0, -.6, 0), (0, .5, 0), 1.35, GALV, 14); P = [(-1.5, .5), (1.6, .5), (3.6, -.3), (3.9, .5), (2.4, 2.6), (.4, 3.2), (-1.1, 2.6)]; p.prism(P[:2] + P[3:], -1.5, 1.5, BOX2); p.prism([(1.6, .5), (3.5, .2), (3.9, .5)], -1.3, 1.3, DARK)
+def hookup_strap(p): p.tube((0, 0, -.5), (0, 0, .5), 1.0, SEAM, 14)              # round a pipe, stretched as a line is
+
 # where hands go and where a hook takes it, in the model's own frame. `hang`: the point on the hook; up and out: which of its directions then look up and away from the wall
 HAND = {
     'lp_drill': dict(grip=[0, 0, 0], bit_axis=[0, .088, .235], hang=[0, .141, -.025], hang_up=[0, 1, 0], hang_out=[1, 0, 0], kg=2.2),
@@ -141,7 +177,8 @@ HAND = {
 def make(mod):
     def save(name, f, *a, **k): p = Part('body'); f(p, *a, **k); write_mesh(f'{mod}/{name}.mesh', [p]); return name
     n = [save('lp_insulator', insulator), save('lp_insulator_box', insulator_box), save('lp_bolt', bolt), save('lp_drill', drill), save('lp_drill_bit', drill_bit), save('lp_cutters', cutters), save('lp_cutters_shut', cutters, 2.5), save('lp_bag', bag), save('lp_remote', remote),
-         save('lp_roller', roller), save('lp_board', board), save('lp_splice', splice), save('lp_wire', line, (46, 48, 52)), save('lp_guide_line', line, (242, 128, 24)), save('lp_hook_line', line, (30, 32, 35), 8), save('lp_cable', line, (22, 24, 26)),
+         save('lp_roller', roller), save('lp_board', board), save('lp_splice', splice), save('lp_splice_kit', splice_kit), save('lp_wire', line, (46, 48, 52)), save('lp_guide_line', line, (242, 128, 24)), save('lp_hook_line', line, (30, 32, 35), 8), save('lp_cable', line, (22, 24, 26)),
          save('lp_reel', reel, (0, 0, 0), 'wire'), save('lp_reel_empty', reel, (0, 0, 0), 'wire', False), save('lp_guide_reel', reel, (0, 0, 0), 'guide'), save('lp_guide_reel_empty', reel, (0, 0, 0), 'guide', False),
-         save('lp_trailer_reel', big_reel, (0, 0, 0)), save('lp_trailer_reel_empty', big_reel, (0, 0, 0), False), save('lp_trailer_bar', trailer_bar), save('lp_meter', meter), save('lp_panel', panel), save('lp_breaker', breaker), save('lp_panel_breaker', breaker, .34, BLACK)]
+         save('lp_trailer_reel', big_reel, (0, 0, 0)), save('lp_trailer_reel_empty', big_reel, (0, 0, 0), False), save('lp_trailer_bar', trailer_bar), save('lp_meter', meter), save('lp_panel', panel), save('lp_breaker', breaker), save('lp_panel_breaker', breaker, .34, BLACK),
+         *[save('lp_wall_' + n, f) for n, f in (('house', hookup_house), ('shop', hookup_shop), ('meter', hookup_meter), ('main', hookup_main), ('gutter', hookup_gutter), ('cap', hookup_cap), ('strap', hookup_strap))], save('lp_wall_pipe', line, GALV, 10)]
     return n

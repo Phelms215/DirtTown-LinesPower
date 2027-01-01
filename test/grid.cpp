@@ -29,6 +29,7 @@ int main() {
     { Grid g = With([](Map& m) { m.sources[0].on = false; }); Check("the supply off", Dark(g, HOUSE, "The supply is switched off") && g.Why(POT) == "The supply is switched off" && !g.Live(P1) && !g.Live(SUPPLY)); }
     { Grid g = With([](Map& m) { m.wires.erase(m.wires.begin()); }); Check("no supply on the line", Dark(g, HOUSE, "Its line is not tied to a grid supply") && !g.Live(P1) && g.Live(SUPPLY)); }
     { Grid g = With([](Map& m) { m.pots[0].on = false; }); Check("the fuse open", Dark(g, HOUSE, "The transformer's fuse is open") && g.Live(P3) && !g.Live(POT) && !g.Live(HOUSE)); }
+    { Grid g = With([](Map& m) { m.pots[0].on = false; m.pots[0].dead = true; }); Check("burned out", Dark(g, HOUSE, "The transformer is burned out") && g.Live(P3) && !g.Live(HOUSE)); }
     { Grid g = With([](Map& m) { m.pots[0].pole = 0; }); Check("its lead on no wire", Dark(g, HOUSE, "The transformer is not connected to the line") && !g.Live(POT)); }
     { Grid g = With([](Map& m) { m.users[0].on = false; }); Check("the main breaker off: the cable is live, the house is dark", Dark(g, HOUSE, "Its main breaker is off") && g.Live(HOUSE)); }
     { Grid g = With([](Map& m) { m.users[0].on = false; m.pots[0].on = false; }); Check("what is missing outside comes first", Dark(g, HOUSE, "The transformer's fuse is open")); }

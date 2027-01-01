@@ -24,6 +24,7 @@ Rim Strip(uint32_t truck) {
     work::Changed();
     return r;
 }
+void Free(uint32_t truck, int hook) { if (const auto r = rims.find(truck); r != rims.end() && hook >= 0 && hook < HOOKS) r->second.hook[hook] = {}; }
 void Hang(uint32_t truck, int hook, const goods::Thing& t) { if (truck && hook >= 0 && hook < HOOKS) rims[truck].hook[hook] = { true, t }; }
 struct Rests { size_t rock; double at[3]; };
 static std::map<uint32_t, std::pair<Floor, std::vector<Rests>>> lying;      // what lies in each bucket, and where the bucket was then
@@ -118,7 +119,7 @@ bool Hangs(goods::Thing g, bool pressed) {
         work::Changed();
         return true;
     }
-    if (!t || (g.kind != goods::DRILL && g.kind != goods::CUTTERS && g.kind != goods::REMOTE && g.kind != goods::BAG)) return false;
+    if (!t || (g.kind != goods::DRILL && g.kind != goods::CUTTERS && g.kind != goods::REMOTE && g.kind != goods::BAG && g.kind != goods::SPLICE)) return false;
     const int i = LookedAt(*t, false);
     if (i < 0) return false;
     Card(goods::Title(g).c_str(), "A free hook on the bucket", "Hang it there", aboard ? nullptr : "Climb into the bucket");
@@ -273,6 +274,7 @@ void Draw() {
             switch (h.t.kind) {
             case goods::CUTTERS: set(q.z, ud, 1); set(q.y, o, 1); set(q.x, s, -1); at[2] = .262; break;      // head up, flat against the wall
             case goods::REMOTE: set(q.y, ud, 1); set(q.z, o, 1); set(q.x, s, 1); at[1] = .082; at[2] = -.092; break;
+            case goods::SPLICE: set(q.y, ud, 1); set(q.z, o, 1); set(q.x, s, 1); at[1] = .098; at[2] = -.03; break;
             case goods::BAG: set(q.y, ud, 1); set(q.x, o, 1); set(q.z, s, -1); at[1] = -.012; break;
             default: set(q.y, ud, 1); set(q.x, o, 1); set(q.z, s, -1); at[1] = .141; at[2] = -.025; break;
             }

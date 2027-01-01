@@ -26,5 +26,7 @@ Trailer* Of(uint32_t id);
 Trailer* Near(const double at[3], double within);
 void Use(uint32_t id, double metres);                              // so much comes off the reel. Below 0: goes back on
 bool Cutters(HandHeld* h);                                         // the straps of a bundle
+bool Low(uintptr_t bundle);                                        // it lies on the ground, where its straps may be cut
+bool Cut(uintptr_t bundle);                                        // them, by a hired worker. false: not there
 bool Empty(bool held);                                             // an empty reel
 }

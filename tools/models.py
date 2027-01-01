@@ -3,7 +3,7 @@ The first gets what the mod's DLL loads and figures.toml, the second the items o
 name. Metres, +x left, +y up, +z forward."""
 import os, re, sys, tomllib
 sys.dont_write_bytecode = True
-import goods, holograms, sounds, station, things, towers, trailers, trucks
+import goods, holograms, lights, plant, sounds, station, things, towers, trailers, trucks
 MOD = 'format = 2\nid = "%s"\nname = "Lines & Power"\nauthor = "Phelms215"\nversion = 1\n'
 
 def val(a):
@@ -31,11 +31,11 @@ def figures(made, store):
     t += '\n# ---- the plain models. hang: the point that lies on a hook; hang_up and hang_out: which way of the model then looks up, and away from the wall\n'
     for k, d in goods.HAND.items(): t += '\n[%s]\n' % k[3:] + ''.join('%s = %s\n' % (a, val(b)) for a, b in d.items())
     t += '\n[insulator]\ngroove = %s\n\n[reel]\nradius = %g\nhalf_width = %g\n\n[roller]\ngroove = [0, 0, 0]\nfoot = -0.2\n\n[transformer_hung]\nbolts = [[0, 0.25, 0.145], [0, -0.25, 0.145]]\n' % (val([0, goods.INS_GROOVE, 0]), goods.GUIDE_R, goods.GUIDE_W)
-    t += '\n[panel]                       # lp_panel_breaker.mesh goes in each; the first is the main one. off_deg: turned about z\nbreakers = %s\noff_deg = -110\n' % val([[.055, *goods.PANEL_MAIN]] + [[.055, *r] for r in goods.PANEL_ROWS]); t += holograms.figures(); tomllib.loads(t); return t
+    t += '\n[panel]                       # lp_panel_breaker.mesh goes in each; the first is the main one. off_deg: turned about z\nbreakers = %s\noff_deg = -110\n' % val([[.055, *goods.PANEL_MAIN]] + [[.055, *r] for r in goods.PANEL_ROWS]); t += holograms.figures() + lights.figures(); tomllib.loads(t); return t
 
 def build(mod, store):
     for d in (mod, store): os.makedirs(d, exist_ok=True)
-    goods.make(mod); made = trucks.make(store) + trailers.make(store) + things.make(store, mod) + towers.make(store) + station.make(store, mod); holograms.make(mod, made, store); sounds.make(store)
+    goods.make(mod); made = trucks.make(store) + trailers.make(store) + things.make(store, mod) + towers.make(store) + station.make(store, mod) + plant.make(store) + lights.make(store, mod); holograms.make(mod, made, store); sounds.make(store)
     with open(os.path.join(mod, 'figures.toml'), 'w') as f: f.write(figures(made, store))
     with open(os.path.join(store, 'mod.toml'), 'w') as f: f.write(MOD % os.path.basename(os.path.abspath(store)) + ''.join('\n[[item]]\nid = "%s"\nfile = "%s.toml"\n' % (T.item, T.item) for T in made))
     return made

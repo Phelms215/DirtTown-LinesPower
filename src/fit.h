@@ -12,6 +12,7 @@ void Open(const All& was);
 const All& Ons();
 bool Ready(uint32_t pole);                                         // all three are tight
 void Set(uint32_t pole, int state);                                // all three
+void Set(uint32_t pole, int pin, int state);                       // one of them
 bool Held(const goods::Thing& t, HandHeld* h);                     // true: it had something to do and has shown its card
 void Idle(const goods::Thing& t);                                  // it has not: what it is for
 bool Empty(bool pressed);

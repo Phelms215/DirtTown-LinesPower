@@ -5,8 +5,10 @@
 #include "jobs.h"
 #include "line/pole.h"
 #include "loads.h"
+#include "meters.h"
 #include "net/hookups.h"
 #include "net/layout.h"
+#include "plants.h"
 #include "poles.h"
 #include "pots.h"
 #include "tags.h"
@@ -16,6 +18,7 @@
 #include <cmath>
 #include <cstring>
 #include <tuple>
+#include <windows.h>
 
 using namespace host;
 using rope::V;
@@ -39,10 +42,11 @@ static const Sort SORTS[] = {
     { layout::CONTROL, "power.hv_house", "Control house", "Its board says what the substation still wants, and switches the breaker.", 2.9f, 5.6f, 2.9f, 10, "hv_house" },
     { layout::LINE, "power.line", "Power line", "Three wires from pole to pole, 80 m at most. The first pole goes to a grid supply or a substation transformer.", .032f, 0, 0, 0, nullptr },
     { layout::TRANSFORMER, "power.transformer", "Transformer, 25 kVA", "Hangs on a pole and gives power to the buildings near it. Click on the pole.", .6f, .66f, 1.4f, (float)layout::STEP, "transformer" },
-    { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to a house or a workshop. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
+    { layout::CABLE, "power.cable", "Service cable", "From a transformer or a generator to the power hookup of a building or to a road light, and from one road light to the next. A reel has 60 m.", .04f, 0, 0, 0, nullptr },
     { layout::HOUSE, "power.house", "House, 8 x 6 m", "Wants power. The cable goes to the mast on its side.", 8, 6, 4.8f, 20, "house" },
     { layout::WORKSHOP, "power.workshop", "Workshop, 14 x 9 m", "Wants power. The cable goes to the mast on its side.", 14, 9, 5.4f, 24, "workshop" },
     { layout::GENERATOR, "power.generator", "Generator, 60 kVA", "Power where there is no line. It has plugs for three cables.", 1.1f, 2.6f, 1.7f, 10, "generator" },
+    { layout::LAMP, "power.road_light", "Road light, 7 m", "Has its own pole, for a road without a power line. Drag a row of them along the road and the cable hangs between. One of them goes to a transformer or a generator.", 1.1f, 1.1f, 6.9f, (float)layout::LAMP_STEP, "road_light" },
 };
 static const std::vector<Sort>& Sorts() {                          // with the hookups. Those have no models: they look as hookups.cpp says
     static const std::vector<Sort> all = [] {
@@ -75,7 +79,20 @@ static bool Really(uint32_t tag, layout::Thing* t) {               // where that
     const tags::Thing* g = tags::Of(tag);
     machine::Part b;
     double p[3];
+    if (layout::Hooks(t->kind)) {
+        const mounts::Mount* m = meters::Of(tag);
+        if (!m) return false;
+        t->at = mounts::Planned(m->sort, m->on); t->yaw = m->on.yaw; t->mast = m->top;
+        t->tie[0] = t->tie[1] = t->tie[2] = m->Tie();
+        return true;
+    }
     if (!g) return false;
+    if (t->kind == layout::PLANT) {
+        const plant::Set* s = plants::With(tag);
+        if (!s || !s->Whole() || !wires::Pins(s->id[plant::FRAME], t->tie)) return false;
+        t->at = s->at; t->yaw = s->yaw;
+        return true;
+    }
     if (t->kind == layout::TOWER) {
         const towers::Tower* o = towers::Of(tag);
         if (!o) return false;
@@ -128,7 +145,8 @@ static void Read() {
     }
     if (tag.empty()) return;
     for (layout::Run& r : drawn.runs) if (r.state == layout::BUILT && tag.count(r.a) && tag.count(r.b)) {
-        const uint32_t a = tag[r.a], b = tag[r.b];
+        const auto end = [&](uint32_t t) { const plant::Set* s = plants::With(t); return s && s->id[plant::FRAME] ? s->id[plant::FRAME] : t; };      // the line is tied to a factory's frame
+        const uint32_t a = end(tag[r.a]), b = end(tag[r.b]);
         if (r.kind != layout::CABLE) { for (const wires::Span& s : wires::All()) if (s.Up() && ((s.end[0] == a && s.end[1] == b) || (s.end[0] == b && s.end[1] == a))) r.metres = s.metres; }
         else for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && ((from == a && to == b) || (from == b && to == a))) r.metres = c.metres;
     }
@@ -138,12 +156,14 @@ static void Read() {
     for (const guests::Thing& o : api::Guests().All()) {
         if (o.kind == guests::LINE) { for (const wires::Span& s : wires::All()) for (int e = 0; e < 2; e++) if (s.Up() && s.end[e] == o.id && piece.count(s.end[1 - e])) drawn.guests.push_back(piece[s.end[1 - e]]); }
         else if (o.kind == guests::BUILDING) for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to) && to == o.id && piece.count(from)) drawn.guests.push_back(piece[from]);
+        if (o.kind == guests::LOW) for (const cables::Cable& c : cables::All()) for (int e = 0; e < 2; e++) if (c.Up() && c.end[e].id == o.id && piece.count(c.end[1 - e].id)) drawn.guests.push_back(piece[c.end[1 - e].id]);
     }
 }
 static std::string Missing(uint32_t id) {                          // for it to have power. "": nothing
     if (!worked) { net = layout::Net(drawn); worked = true; }
     const layout::Thing* t = drawn.Of(id);
-    return net.Why(t ? layout::Meter(*t) : id);
+    const std::string why = net.Why(t ? layout::Meter(*t) : id);
+    return t && t->kind == layout::LAMP && why == grid::NO_CABLE && std::any_of(drawn.runs.begin(), drawn.runs.end(), [&](const layout::Run& r) { return r.a == id || r.b == id; }) ? "No cable goes from this row to a transformer or a generator" : why;
 }
 
 // ---- what Planner asks
@@ -155,6 +175,11 @@ static int PlacePole(PlanPiece* p, char* why, int n) {
 static int PlaceTower(PlanPiece* p, char* why, int n) {
     Read();
     for (const layout::Thing& t : drawn.things) if (t.kind == layout::TOWER && std::hypot(t.at.x - p->at[0], t.at.z - p->at[2]) < 6) return No(why, n, "There is a tower already. To go on from it, draw a high-voltage line");
+    return 1;
+}
+static int PlaceLamp(PlanPiece* p, char* why, int n) {
+    Read();
+    for (const layout::Thing& t : drawn.things) if (t.kind == layout::LAMP && std::hypot(t.at.x - p->at[0], t.at.z - p->at[2]) < layout::LAMP_APART) return No(why, n, "There is a road light already. To go on from it, draw a service cable");
     return 1;
 }
 static int PlaceTransformer(PlanPiece* p, char* why, int n) {
@@ -171,7 +196,7 @@ static int Join(const char* type, const PlanPiece* from, const PlanPiece* to, ch
     const Sort* s = Of(type);
     const layout::Thing *a = from ? drawn.Of(from->id) : nullptr, *b = drawn.Of(to->id);
     if (!s || (from && !a)) return No(why, n, "It cannot begin there");
-    if (!b) return No(why, n, s->kind == layout::HIGHLINE ? "A high-voltage line goes from tower to tower, or to a piece of a substation" : s->kind == layout::LINE ? "A power line goes from pole to pole, to a grid supply or to a factory's hookup" : "A cable goes from a transformer or a generator to a house, a workshop or a power hookup");
+    if (!b) return No(why, n, s->kind == layout::HIGHLINE ? "A high-voltage line goes from tower to tower, or to a piece of a substation" : s->kind == layout::LINE ? "A power line goes from pole to pole, to a grid supply or to a factory's hookup" : "A cable goes from a transformer or a generator to the power hookup of a building, or to a road light");
     const std::string no = layout::May(drawn, s->kind, a, *b);
     return no.empty() ? 1 : No(why, n, no);
 }
@@ -259,7 +284,16 @@ static void Check() {
     Read();
     for (const layout::Warning& w : layout::Check(drawn, Ground)) planner->Warn(w.id, w.text.c_str());
 }
+// Planner has a street light of its own. Ours is what one buys for it
+constexpr const char* STREET = "site.streetlight";
+static int StreetNeeds(const PlanPiece*, PlanNeed* out, int most) { if (most < 1) return 0; out[0] = {}; snprintf(out[0].item, sizeof out[0].item, "lp_road_light"); out[0].amount = 1; return 1; }
+static void TellStreet() {
+    std::vector<PlanKind> kinds((size_t)std::max(0, planner->Kinds(nullptr, 0)));
+    kinds.resize((size_t)std::clamp(planner->Kinds(kinds.data(), (int)kinds.size()), 0, (int)kinds.size()));
+    for (PlanKind& k : kinds) if (!strcmp(k.type, STREET)) { k.needs = StreetNeeds; if (!planner->Tell(&k)) ml->Log(MOD, "Planner did not take what a street light needs"); return; }
+}
 static void Tell() {
+    TellStreet();
     sizes = layout::Measure(host::At);
     if (!sizes.whole) { ml->Log(MOD, "nothing for Planner: lines_power_models/figures.toml is not whole. Unpack the mod again"); return; }
     const PlanSection section = { SECTION, "Power", layout::COLOR, Check };
@@ -279,10 +313,11 @@ static void Tell() {
         else { k.shape = PLAN_THING; k.facts = Facts; if (!hookup) { k.model = bars.c_str(); k.solid = solid.c_str(); } }
         if (s.kind == layout::POLE) { k.link = "power.line"; k.place = PlacePole; }
         if (s.kind == layout::TOWER) { k.link = "power.hvline"; k.place = PlaceTower; }
+        if (s.kind == layout::LAMP) { k.link = "power.cable"; k.place = PlaceLamp; }
         if (s.kind == layout::TRANSFORMER) k.place = PlaceTransformer;
         static const PlanOption MAST = { "mast", "Pipe up to", "m", 1, 9, .2, hookups::MAST };
         std::string about = s.about;
-        if (hookup) { about += std::string(" Goes with: ") + hookup->box + ". So far it is only on the plan."; k.about = about.c_str(); }
+        if (hookup) { about += std::string(" Goes with: ") + hookup->box + "."; k.about = about.c_str(); }
         if (layout::Hooks(s.kind)) { k.flags |= PLAN_ON_WALL; k.options = &MAST; k.option_count = 1; }
         if (!planner->Tell(&k)) ml->Log(MOD, "Planner did not take %s: its own lines in this log say why", s.type);
         if (!menu || finished) continue;
@@ -317,7 +352,7 @@ static bool Rests(const tags::Thing& t, const char* body, double* yaw_) {      /
 static std::vector<layout::Real> Standing() {
     static const struct { const char *item, *body; layout::Kind kind; } SET[] = { { "lp_supply", "thing", layout::SUPPLY }, { "lp_house", "thing", layout::HOUSE }, { "lp_workshop", "thing", layout::WORKSHOP },
         { "lp_generator", "thing", layout::GENERATOR }, { "lp_generator_trailer", "frame", layout::GENERATOR },
-        { "lp_hv_source", "thing", layout::SOURCE }, { "lp_hv_switch", "thing", layout::OPENER }, { "lp_hv_breaker", "thing", layout::BREAKER }, { "lp_hv_transformer", "thing", layout::STEPDOWN }, { "lp_hv_frame", "thing", layout::FRAME }, { "lp_hv_bus", "thing", layout::BUS }, { "lp_hv_house", "thing", layout::CONTROL } };
+        { "lp_hv_source", "thing", layout::SOURCE }, { "lp_hv_switch", "thing", layout::OPENER }, { "lp_hv_breaker", "thing", layout::BREAKER }, { "lp_hv_transformer", "thing", layout::STEPDOWN }, { "lp_hv_frame", "thing", layout::FRAME }, { "lp_hv_bus", "thing", layout::BUS }, { "lp_hv_house", "thing", layout::CONTROL }, { "lp_road_light", "thing", layout::LAMP } };
     std::vector<layout::Real> v;
     for (const towers::Tower& t : towers::All()) if (t.up == tower::PARTS) v.push_back({ t.id, layout::TOWER, wires::Of(t.foot), t.yaw, false });
     for (const poles::Pole& p : poles::All()) if (p.state.firm) {
@@ -327,11 +362,14 @@ static std::vector<layout::Real> Standing() {
     for (const pots::Pot& p : pots::All()) if (const tags::Thing* t = tags::Of(p.id); t && p.On()) if (machine::Part b; machine::Body(t->m, "thing", &b)) v.push_back({ p.id, layout::TRANSFORMER, wires::Of(b.at), Yaw(b.forward), false });
     std::erase_if(rests, [](const auto& r) { return !tags::Of(r.first); });
     for (const tags::Thing& t : tags::All()) for (const auto& s : SET) if (double yaw_ = 0; t.item == s.item && Rests(t, s.body, &yaw_)) v.push_back({ t.id, s.kind, rests[t.id].at, yaw_, !strcmp(s.body, "frame") });
+    for (const mounts::Mount& m : meters::All()) if (m.up) v.push_back({ m.id, mounts::KindOf(m.sort), mounts::Planned(m.sort, m.on), m.on.yaw, false });
+    for (const plant::Set& s : plants::All()) if (s.Whole()) v.push_back({ s.id[plant::SWITCHGEAR], layout::PLANT, s.at, s.yaw, false });
     return v;
 }
 static std::vector<layout::Strung> Hanging() {
     std::vector<layout::Strung> v;
-    for (const wires::Span& s : wires::All()) if (s.Up()) v.push_back({ wires::Strong(s.end[0]) && wires::Strong(s.end[1]) ? layout::HIGHLINE : layout::LINE, s.end[0], s.end[1] });
+    const auto whose = [](uint32_t id) { const plant::Set* s = plants::With(id); return s && s->Whole() ? s->id[plant::SWITCHGEAR] : id; };
+    for (const wires::Span& s : wires::All()) if (s.Up()) v.push_back({ wires::Strong(s.end[0]) && wires::Strong(s.end[1]) ? layout::HIGHLINE : layout::LINE, whose(s.end[0]), whose(s.end[1]) });
     for (const cables::Cable& c : cables::All()) if (uint32_t from, to; cables::Building(c, &from, &to)) v.push_back({ layout::CABLE, from, to });
     return v;
 }
@@ -367,6 +405,17 @@ static void Do(const layout::Step& s) {
     }
     }
 }
+static void Streets(const std::vector<layout::Real>& things) {     // is there a light where one is drawn. What the player marked as built by hand stays
+    std::vector<PlanPiece> v((size_t)std::max(0, planner->Pieces(STREET, nullptr, 0)));
+    v.resize((size_t)std::clamp(planner->Pieces(STREET, v.data(), (int)v.size()), 0, (int)v.size()));
+    for (const PlanPiece& p : v) {
+        const bool is = std::any_of(things.begin(), things.end(), [&](const layout::Real& r) { return r.kind == layout::LAMP && std::hypot(r.at.x - p.at[0], r.at.z - p.at[2]) < 1.5; });
+        if (is && p.state != PLAN_BUILT) { planner->SetState(p.id, PLAN_BUILT); planner->SetNote(p.id, MARK, "light"); }
+        else if (!is && p.state == PLAN_BUILT && !Note(p.id).empty()) { planner->SetState(p.id, PLAN_PLANNED); planner->SetNote(p.id, MARK, ""); }
+    }
+}
+static std::map<uint32_t, uint32_t> pieces_of;                     // by the numbers of what stands there
+uint32_t Of(uint32_t tag) { const auto i = pieces_of.find(tag); return i == pieces_of.end() ? 0 : i->second; }
 static void Follow() {
     static std::vector<layout::Real> stood;
     static std::vector<layout::Strung> hung;
@@ -375,6 +424,7 @@ static void Follow() {
     std::vector<layout::Real> things = Standing();
     std::vector<layout::Strung> runs = Hanging();
     if (!looked) { looked = true; stood.clear(); hung.clear(); left = planner->Changes() - 1; return; }      // whether something moves shows the second time
+    Streets(things);
     const bool add = planner->IsOpen() != 0;                       // what nobody planned comes on it once somebody looks at the plan
     const auto same = [](const layout::Real& a, const layout::Real& b) { return a.tag == b.tag && a.kind == b.kind && rope::Flat(a.at, b.at) < .05; };
     const auto alike = [](const layout::Strung& a, const layout::Strung& b) { return a.kind == b.kind && a.a == b.a && a.b == b.b; };
@@ -386,6 +436,8 @@ static void Follow() {
         if (steps.empty()) break;
         for (const layout::Step& s : steps) Do(s);
     }
+    pieces_of.clear();
+    for (const PlanPiece& p : Pieces()) if (p.state == PLAN_BUILT && !p.ends[0]) if (const uint32_t tag = layout::Read(Note(p.id)).tag) pieces_of[tag] = p.id;
     stood = std::move(things); hung = std::move(runs); left = planner->Changes(); added = add;
 }
 void Tick() {
@@ -399,17 +451,71 @@ void Tick() {
 const char* TypeOf(const char* item) {
     static const std::string head = "lp_";
     if (!strncmp(item, "lp_tower_", 9)) return "power.tower";
+    if (plant::Of(item) >= 0) return "power.hookup.factory";
     for (const Sort& s : SORTS) if (s.model && item == head + s.model) return s.type;
     return "";
+}
+bool Street(double x, double z, double within, double at[3], double* turned) {
+    if (!Planned(STREET, x, z, within, at, turned)) return false;
+    *turned -= 1.5707963;                                          // Planner draws its arm ahead, ours goes out to the left
+    return true;
 }
 bool Planned(const char* type, double x, double z, double within, double at[3], double* turned) {
     if (!planner || !*type) return false;
     bool found = false;
-    for (const PlanPiece& p : Pieces()) if (!strcmp(p.type, type) && p.state != PLAN_BUILT) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) {
+    std::vector<PlanPiece> all((size_t)std::max(0, planner->Pieces(type, nullptr, 0)));
+    all.resize((size_t)std::clamp(planner->Pieces(type, all.data(), (int)all.size()), 0, (int)all.size()));
+    for (const PlanPiece& p : all) if (!strcmp(p.type, type) && p.state != PLAN_BUILT) if (const double d = std::hypot(p.at[0] - x, p.at[2] - z); d < within) {
         within = d; found = true; *turned = p.yaw;
         for (int k = 0; k < 3; k++) at[k] = p.at[k];
     }
     return found;
 }
-void Close() { drawn = {}; net = {}; rests.clear(); fresh = worked = looked = false; }
+std::vector<Wanted> Wants(layout::Kind k) {
+    std::vector<Wanted> v;
+    if (!planner || !*planner->Map()) return v;
+    for (const PlanPiece& p : Pieces()) if (const Sort* s = Of(p.type); s && s->kind == k && p.state != PLAN_BUILT) v.push_back({ p.id, { p.at[0], p.at[1], p.at[2] }, p.yaw, 0 });
+    return v;
+}
+std::vector<Wanted> Hookups(layout::Kind k) {
+    std::vector<Wanted> v;
+    if (!planner || planner->version < 4 || !*planner->Map()) return v;
+    for (const PlanPiece& p : Pieces()) if (const Sort* s = Of(p.type); s && s->kind == k && p.state != PLAN_BUILT) v.push_back({ p.id, { p.at[0], p.at[1], p.at[2] }, p.yaw, planner->Option(&p, "mast") });
+    return v;
+}
+// Planner's walls, by the flags of their kinds. The Builder mod says when it has built one. Without that mod nobody does, and a drawn wall has to do
+static std::vector<Side> walls;
+static unsigned walls_seen = 0;
+static bool walls_read = false;
+const std::vector<Side>& Walls() {
+    if (!planner || planner->version < 4 || !*planner->Map()) { walls.clear(); walls_read = false; return walls; }
+    if (walls_read && walls_seen == planner->Changes()) return walls;
+    walls.clear(); walls_read = true; walls_seen = planner->Changes();
+    std::vector<PlanKind> kinds((size_t)std::max(0, planner->Kinds(nullptr, 0)));
+    kinds.resize((size_t)std::clamp(planner->Kinds(kinds.data(), (int)kinds.size()), 0, (int)kinds.size()));
+    std::map<std::string, int> flags;
+    for (const PlanKind& k : kinds) flags[k.type] = k.flags;
+    std::vector<PlanPiece> all((size_t)std::max(0, planner->Pieces("", nullptr, 0)));
+    all.resize((size_t)std::clamp(planner->Pieces("", all.data(), (int)all.size()), 0, (int)all.size()));
+    const bool builds = GetModuleHandleA("dirttown_builder.dll") != nullptr;
+    for (const PlanPiece& p : all) {
+        const std::string type = p.type;
+        double from[3], to[3], size[3];
+        if (!(flags[type] & PLAN_UPRIGHT) || type.ends_with(".inside") || type.ends_with(".railing") || type.find("fence") != std::string::npos || !planner->Line(p.id, from, to) || !planner->Size(&p, size)) continue;
+        Side s;
+        s.wall.id = p.id; s.wall.a = wires::Of(from); s.wall.b = wires::Of(to); s.wall.thick = size[0]; s.wall.high = size[2];
+        s.there = p.state == PLAN_BUILT || !builds || (type != "building.wall" && type != "building.wall.block");      // Builder builds these two. A foundation wall is poured
+        const double l = std::max(.01, rope::Flat(s.wall.a, s.wall.b)), ux = (to[0] - from[0]) / l, uz = (to[2] - from[2]) / l;
+        std::vector<PlanPiece> holes((size_t)std::max(0, planner->Openings(p.id, nullptr, 0)));
+        holes.resize((size_t)std::clamp(planner->Openings(p.id, holes.data(), (int)holes.size()), 0, (int)holes.size()));
+        for (const PlanPiece& o : holes) if (planner->Size(&o, size)) { const double x = (o.at[0] - from[0]) * ux + (o.at[2] - from[2]) * uz, y = o.at[1] - from[1]; s.wall.holes.push_back({ x - size[0] / 2, x + size[0] / 2, y, y + size[2] }); }
+        for (const PlanPiece& o : all) if ((flags[o.type] & PLAN_ON_SIDE) && o.state == PLAN_BUILT && planner->Size(&o, size)) {      // brick or siding that is up already
+            const double dx = o.at[0] - from[0], dz = o.at[2] - from[2], along = dx * ux + dz * uz, side = dx * uz - dz * ux, out = std::fabs(side) - s.wall.thick / 2 + size[1] / 2;
+            if (along > 0 && along < l && std::fabs(o.at[1] - from[1]) < .3 && out > 0 && out < .4) s.wall.skin[side < 0] = std::max(s.wall.skin[side < 0], out);
+        }
+        walls.push_back(std::move(s));
+    }
+    return walls;
+}
+void Close() { walls.clear(); walls_read = false; pieces_of.clear(); drawn = {}; net = {}; rests.clear(); fresh = worked = looked = false; }
 }

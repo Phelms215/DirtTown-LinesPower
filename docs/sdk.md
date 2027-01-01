@@ -3,6 +3,7 @@
 With one C header, `sdk/power.h`, your mod can
 
 * have **buildings that take power**, and the player leads a service cable to them just as to a house
+* **ask which power hookups** the player has put on their own buildings, and whether those have power
 * have **sources** that give it: a turbine, a plant
 * **ask** what stands and hangs on the map, and what is live
 * **hang something on the poles**, such as fiber
@@ -109,12 +110,34 @@ int n = power->Poles(poles, 256);            // how many there are, which may be
 | a transformer | its pole, whether its lead is on the line, whether its fuse is shut, and whether it gives power |
 | a cable | what it comes from and goes to, its length, and whether it is live |
 
-The ends of wires and cables are numbers of poles, transformers, buildings and sources. `State` also answers for our own houses, workshops, generators and supplies.
+The ends of wires and cables are numbers of poles, transformers, buildings and sources. `State` also answers for our own houses, workshops, power hookups, generators and supplies.
 
 `Changes()` goes up when something comes, goes, is switched, goes live or goes dark. Read the lists again only then. A pole that is being
 moved does not count.
 
 After a map opens, poles take a few seconds to stand as they did. Wait for `Settled()` before you decide that one has fallen.
+
+## Hookups
+Since version 2. A building the player builds has a power hookup outside: a meter on its wall, or for a factory a plant of its own beside it. If your mod draws what is inside, such as
+lights or a breaker box, look for a hookup of the right sort near it.
+```cpp
+if (power->version >= 2) {                   // Lines & Power 0.2.0 or newer
+    static PowerHookup all[64];
+    int n = std::min(64, power->Hookups(all, 64));
+    for (int i = 0; i < n; i++) if (all[i].sort == POWER_HOUSE && Close(all[i].at)) { all[i].has; all[i].why; }
+}
+```
+| | |
+|---|---|
+| `id` | its number, the same over a save. `State`, `Switch` and the ends of cables use it too |
+| `plan` | Planner's piece it is, or 0 when it was put up without a plan |
+| `sort` | `POWER_HOUSE` 200 A, `POWER_SHOP` 400 A, `POWER_WAREHOUSE` 1200 A, `POWER_FACTORY` 3000 A |
+| `at`, `yaw` | its foot on the wall, looking out of it. A factory's: the middle of its three pieces, on the ground |
+| `set` | 1 when it is up and fastened. One that is not whole yet is in the list too, with 0 |
+| `has` | 1 when it gives power to the building now, its main breaker included |
+| `why` | when it gives none: what is missing, in a sentence for the player |
+
+`Changes()` goes up when any of it changes. A factory's hookup is in the list as soon as its switchgear stands.
 
 ## On the poles
 ```cpp
@@ -159,5 +182,31 @@ static void Told(uintptr_t site, const PowerNews* n) {
 Each mod has one callback. It is called at the end of our tick, when nothing is half done, so you may call anything from it, `Remove` and `Tell` too. News about poles and wires
 starts when `Settled()` is 1. If your callback crashes, the log names your mod and Lines & Power carries on.
 
+## Lamps
+Since version 3. Every lamp that is on, with all it takes to make it light something up. The game has no night yet, so nothing does so far.
+```cpp
+if (power->version >= 3) {                   // Lines & Power 0.3.0 or newer
+    static PowerLamp all[256];
+    int n = std::min(256, power->Lamps(all, 256));
+    for (int i = 0; i < n; i++) { all[i].at; all[i].to; all[i].reach; all[i].wide; }
+}
+```
+| | |
+|---|---|
+| `id` | the light it is on. The four lamps of a light trailer have the same one |
+| `kind` | `light_trailer`, `road_light`, `flood_light`, `wall_lantern`, `post_lamp`, `path_light`, or a word of another mod |
+| `at`, `to` | where it shines from, and which way, with a length of 1 |
+| `reach`, `wide` | how many meters, and the opening angle in degrees from one side to the other |
+
+Lamps of your own go into the same list. Hand in all that are on each time one goes on, goes off or moves. What you hand in takes the place of what you handed in before.
+```cpp
+PowerLamp mine[1] = {};
+mine[0].id = 7; strcpy(mine[0].kind, "yard_lamp");
+mine[0].at[0] = x; mine[0].at[1] = y + 6; mine[0].at[2] = z; mine[0].to[1] = -1; mine[0].reach = 20; mine[0].wide = 120;
+power->Shine(site, "mymod", mine, 1);        // (site, "mymod", 0, 0): none is on
+```
+A map begins without any: when `Opened()` has changed, hand them in again. Nothing of it is saved. `Changes()` does not count lamps.
+
 ## What stays the same
-`PowerGet(1)` keeps giving you this table. Newer versions only add to its end. There may be new kinds of news: leave alone what you do not know.
+`PowerGet(1)` keeps giving you this table. Newer versions only add to its end: look at `version` before you use something that came later. `PowerBind()` does not ask for more than 1, so it also
+finds an older Lines & Power. There may be new kinds of news: leave alone what you do not know.

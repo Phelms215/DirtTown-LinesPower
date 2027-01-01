@@ -16,7 +16,7 @@ inline constexpr double THICK[] = { .011, .016, .015, .022 };
 V Of(const double p[3]);
 double High(double x, double z);                                   // the ground, 0 off the map
 V Hands(const rope::Line& l);                                      // where the player holds it: before the chest, or over the rim of the bucket they stand in
-void Strand(Sort s, const std::vector<V>& line);                   // drawn, round every bucket it would run through
+void Strand(Sort s, const std::vector<V>& line, const std::vector<double>& sleeves = {});      // drawn, round every bucket it would run through. sleeves: how far along each splice is, 0 to 1
 void ToHands(Sort s, const V& at);                                 // from there into the player's hands
 std::vector<V> Hang(const V& a, const V& b, double metres, int parts);      // so much line between two points; what would hang lower lies on the ground
 
@@ -38,15 +38,17 @@ struct Span {
     // while one end is loose, or both: how it lies. Its start is the end that is tied
     rope::Line loose;
     int first = 0;                                                 // which end that is
+    std::vector<double> sleeves;                                   // where it was spliced, m from end 0
     std::vector<V> shape; bool moves = true;                       // where each metre of it is, and whether that has to be worked out again
     bool Up() const { return tied[0] && tied[1]; }
     uint32_t At(int e) const { return Place(end[e], side[e]); }
 };
-void Open(std::vector<Span> was);
+void Open(std::vector<Span> was, uint32_t next);                   // next: see tags.h
+uint32_t Next();
 std::vector<Span>& All();
 void Add(uint32_t a, uint32_t b, double metres);
 void Fallen(uint32_t on, uint32_t off, bool tied, const V& from, const V& to, double metres);      // one that is down: from where it is tied yet, if it is, along the ground to where it was tied at the other
-bool Between(uint32_t a, uint32_t b);
+bool Between(uint32_t a, uint32_t b);                              // one that is tied yet. A piece that lies about is none
 void Cut(Span& s, int end);                                        // it falls down there
 unsigned Changes();                                                // goes up whenever something is tied or comes off
 
@@ -59,5 +61,9 @@ bool Holds();
 void LetGo();
 bool Cutters(HandHeld* h);
 bool Tells();
+bool Heavy(const Span& s);                                         // it is high-voltage wire
+Span* Mine();                                                      // the one whose loose end the player holds, or null
+void Changed(Span* s);                                             // it was cut or spliced
+uint32_t Number();                                                 // for a new one
 bool Empty(bool pressed, bool held);                               // empty hands. true: it has shown its card
 }

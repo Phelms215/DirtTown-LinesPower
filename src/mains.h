@@ -17,6 +17,8 @@ bool Has(uint32_t building);                                       // it has pow
 std::string Why(uint32_t id);                                      // a building or a transformer has none: what is missing
 bool On(uint32_t id);                                              // its switch: a breaker, a fuse, the generator itself
 void Switch(uint32_t id, bool on);
+void Ruin(uint32_t id);                                            // a transformer that is burned out, for good: its fuse does not stay shut any more
+bool Ruined(uint32_t id);
 struct Counts { int poles = 0, transformers = 0, powered = 0; double line_m = 0; };
 const Counts& Now();
 struct Own { const char* title = ""; bool source = false, line = false; };

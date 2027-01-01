@@ -2,7 +2,7 @@
 // and has a key there; for us it has a number, as our own things have. A save keeps all of them. After loading they wait, with their cables
 // on them, until their mod adds them again. No calls into the game: test/guests.cpp tries it.
 #pragma once
-#include "../base/data.h"
+#include "../base/rest.h"
 #include "rope.h"
 #include <cstdint>
 #include <functional>

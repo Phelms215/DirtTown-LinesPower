@@ -137,7 +137,7 @@ def reels(out):
         p.box((s * .20, y + .035, 0), (.035, .035, .50), WOOD); p.box((s * .33, y + .02, 0), (.05, .02, .55), WOOD)
     T.info.update(holds='lp_guide_reel.mesh', count=2, metres=500); return write(out, T, p, 80, (0, .32, 0), (.42, .30, .58), [((.42, .052, .58), (0, .052, 0)), ((.28, .27, .50), (0, y + .28, 0))], [('lifting eye', 'left', V(.28, .5, 0))])
 def cables(out):
-    p = Part('body'); T = Thing('lp_cables', 'Service Cable, 2 reels of 60 m', 'From the transformer on its pole, or from a generator, to a house.'); y = pallet(p, .42, .58); R = goods.GUIDE_R
+    p = Part('body'); T = Thing('lp_cables', 'Service Cable, 2 reels of 60 m', 'From the transformer on its pole, or from a generator, to the power hookup of a building.'); y = pallet(p, .42, .58); R = goods.GUIDE_R
     for i, z in enumerate((.29, -.29), 1): goods.reel(p, V(0, y + R, z), 'wire'); T.point('piece_%d' % i, (0, y + R, z), 'middle of a reel, its shaft along z')
     for s in (1, -1):
         p.box((s * .20, y + .035, 0), (.035, .035, .50), WOOD); p.box((s * .33, y + .02, 0), (.05, .02, .55), WOOD)
@@ -146,6 +146,11 @@ def insulators(out):
     p = Part('body'); T = Thing('lp_insulators', 'Insulators, 2 boxes of 12', 'A box holds enough for four poles.'); y = pallet(p, .62, .30)
     for i, x in enumerate((.31, -.31), 1): goods.insulator_box(p, V(x, y, 0)); T.point('piece_%d' % i, (x, y, 0), 'middle of a box, at its foot')
     T.info.update(holds='lp_insulator_box.mesh', count=2, each=12); return write(out, T, p, 60, (0, .22, 0), (.62, .2, .30), [((.62, .052, .30), (0, .052, 0)), ((.58, .15, .21), (0, y + .15, 0))], [('lifting eye', 'left', V(.60, .3, 0))])
+def splices(out):
+    p = Part('body'); T = Thing('lp_splices', 'Wire Splice Kits, 4', 'Each joins the three strands of a wire that was cut or is too short.'); y = pallet(p, .42, .30)
+    p.box((0, y + .006, 0), (.41, .006, .29), WOOD); y += .012
+    for i, (x, z) in enumerate(((.205, .145), (-.205, .145), (.205, -.145), (-.205, -.145)), 1): goods.splice_kit(p, V(x, y + .1113, z)); T.point('piece_%d' % i, (x, y, z), 'middle of a kit, at its foot')
+    T.info.update(holds='lp_splice_kit.mesh', count=4); return write(out, T, p, 34, (0, .18, 0), (.42, .16, .30), [((.42, .058, .30), (0, .058, 0)), ((.395, .10, .235), (0, y + .10, 0))], [('lifting eye', 'left', V(.40, .2, 0))])
 def tools(out):
     """An open box with a foam bed; each tool lies in it as it is."""
     p = Part('body'); T = Thing('lp_tools', 'Line Tools: drill, cutters, bolts, remote control', 'All one needs up in the bucket. The remote control works the booms from the ground.'); y = pallet(p, .44, .46); FL = y + .05
@@ -221,5 +226,18 @@ def workshop(out, mod):
     service(T, p, W, 0, H + .85 + .14); T.info.update(half_wide=W, half_deep=L, eaves=H, ridge=H + .85 + .14); write_mesh(f'{mod}/lp_workshop_lit.mesh', [lit]); T.info.update(lit='lp_workshop_lit.mesh')
     return write(out, T, p, 90000, (0, 1.6, 0), (W, H / 2, L), [((W, H / 2, L), (0, H / 2, 0)), ((W, .3, 2), (0, H + .3, 0))], [('lifting eye', 'left', V(W, H, 0))])
 
+# the power hookups of buildings, on their pallets. Each part stands as it goes on the wall, its front to +z
+def hookup(out, item, title, about, half, kg, parts, high):
+    p = Part('body'); T = Thing(item, title, about); y = pallet(p, *half); hold = []
+    for name, x, z in parts:
+        h = goods.HOOK[name]; at = V(x, y + h[1] + .005, z); q = Part('body'); getattr(goods, 'hookup_' + name)(q); p.tris.extend((*(np.array(a, float) + at for a in t[:3]), *t[3:]) for t in q.tris)
+        T.point('piece_' + name, at, 'the middle of its ' + dict(house='box', shop='box', meter='meter cabinet', main='main switch', gutter='wire gutter')[name]); hold.append((V(*h), at))
+    T.info.update(count=len(parts)); z = parts[0][2]; lift = V(0, y + high + .065, z); p.box((0, y + high + .012, z), (half[0] * .5, .012, .05), WOOD); eye(p, lift, .05)      # a board on top with the lifting eye
+    return write(out, T, p, kg, (0, .35 * high, .4 * z), (half[0], .5 * high, half[1]), [(V(half[0], .052, half[1]), V(0, .052, 0))] + hold, [('lifting eye', 'left', lift)])
+def hookups(out):
+    return [hookup(out, 'lp_hookup_house', 'Power Hookup, House, 200 A', 'A meter box with a main breaker, for the outside wall of a building you draw. Goes with the house breaker box, 200 A.', (.32, .30), 24, [('house', 0, 0)], .46),
+            hookup(out, 'lp_hookup_shop', 'Power Hookup, Shop, 400 A', 'A meter and a main switch, for the outside wall of a big house, a garage or a shop. Goes with the shop breaker box, 400 A.', (.42, .34), 44, [('shop', 0, 0)], .91),
+            hookup(out, 'lp_hookup_warehouse', 'Power Hookup, Warehouse, 1200 A', 'In three parts you can carry: meter cabinet, main switch and wire gutter. Goes with the warehouse breaker box, 1200 A.', (.88, .46), 124, [('meter', -.38, -.20), ('main', .50, -.20), ('gutter', 0, .30)], 1.42)]
+
 def make(out, mod):
-    return [pole_item(out, mod), bundle(out, mod), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)]
+    return [pole_item(out, mod), bundle(out, mod), transformer(out, mod), big_reel(out), reels(out), cables(out), insulators(out), splices(out), tools(out), supply(out), generator(out), house(out, mod), workshop(out, mod)] + hookups(out)

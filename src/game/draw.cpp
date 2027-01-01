@@ -28,8 +28,8 @@ static_assert(sizeof(Range) == 0x2C);
 
 static uintptr_t ModelAt(uintptr_t site, int i) {                  // they sit two to a block in a std::deque
     const uintptr_t d = site + B->models;
-    const int64_t n = int64_t(At<uintptr_t>(d) - At<uintptr_t>(d + 8)) / 0xC0 + i;
-    return At<uintptr_t>(At<uintptr_t>(d + 0x18) + (n >> 1) * 8) + (n & 1) * 0xC0;
+    const int64_t n = int64_t(At<uintptr_t>(d) - At<uintptr_t>(d + 8)) / B->model_size + i;
+    return At<uintptr_t>(At<uintptr_t>(d + 0x18) + (n >> 1) * 8) + (n & 1) * B->model_size;
 }
 static void Append(uintptr_t site, const Item& it) {
     uintptr_t& list = At<uintptr_t>(site + B->items);
@@ -53,11 +53,15 @@ static Item Entry(int model, uint64_t range, uint8_t material, const Pose& at) {
     it.model = (uint16_t)model; it.range = (uint16_t)range; it.material = material;
     return it;
 }
-void Draw(uintptr_t site, int model, const Pose& at) {
+void Draw(uintptr_t site, int model, const Pose& at, float glow) {
     if (!B || model < 0) return;
     const uintptr_t m = ModelAt(site, model), ranges = At<uintptr_t>(m + 0x18);
     const uint64_t n = At<uint64_t>(m + 0x20);
-    for (uint64_t i = 0; i < n && i < 64; i++) Append(site, Entry(model, i, At<Range>(ranges + i * sizeof(Range)).material, at));
+    for (uint64_t i = 0; i < n && i < 64; i++) {
+        Item it = Entry(model, i, At<Range>(ranges + i * sizeof(Range)).material, at);
+        it.tint[0] = it.tint[1] = it.tint[2] = glow;
+        Append(site, it);
+    }
 }
 void Wear(uintptr_t site, size_t rock, int model) {
     if (!B || model < 0 || rock >= Rocks(site)) return;

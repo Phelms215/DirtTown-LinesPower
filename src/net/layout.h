@@ -15,15 +15,17 @@ constexpr double SPAN = 80, SHORT = 5, SLACK = 1.006;              // m from pol
 constexpr double LEADS = 25;                                       // m of wire a grid supply comes with, to the pole beside it
 constexpr double HIGH_SPAN = 120, HIGH_SHORT = 15, HIGH_LOW = 7;     // the same from tower to tower, and m over the ground
 constexpr double HIGH_LEADS = 40;                                  // m from a tower to a piece of a substation, or from one of those to the next. They bring that wire
+constexpr double LAMP_STEP = 30, LAMP_APART = 1.5;                 // m between the road lights of such a row; closer to another there is no room for one
 constexpr double STEP = 50;                                        // m between the poles of a row that is drawn in one go
 constexpr double REEL = 60, TIGHT = 1.003;                         // m of service cable on a reel; how much longer than straight it hangs
 constexpr double WIRE_LOW = 5.5, LEADS_LOW = 2.3, CABLE_LOW = 3.5; // m over the ground: a truck with its boom down passes; nobody walks into it; a car passes
 constexpr double APART = 3;                                        // m: closer to another pole there is no room for one
 constexpr int PLUGS = 3;                                           // of a generator
+constexpr int LAMP_CABLES = 3;                                     // to one road light
 constexpr unsigned COLOR = 0xC77700;
 
 enum Kind { POLE, SUPPLY, TRANSFORMER, GENERATOR, HOUSE, WORKSHOP, LINE, CABLE, TOWER, SOURCE, OPENER, BREAKER, STEPDOWN, FRAME, BUS, CONTROL, HIGHLINE,
-    HOOKUP_HOUSE, HOOKUP_SHOP, HOOKUP_WAREHOUSE, PLANT, KINDS };      // on a building that is planned: hookups.h. PLANT: the factory's, which has its own transformer
+    HOOKUP_HOUSE, HOOKUP_SHOP, HOOKUP_WAREHOUSE, PLANT, LAMP, KINDS };      // on a building that is planned: hookups.h. PLANT: the factory's, which has its own transformer. LAMP: a road light
 enum State { PLANNED, BUILT, DAMAGED };                            // numbered as Planner has them
 inline bool Carries(Kind k) { return k == POLE || k == SUPPLY || k == PLANT; }   // the three wires of the street
 inline bool High(Kind k) { return k >= TOWER && k <= BUS; }        // the three wires of the towers. A substation transformer carries both
@@ -31,11 +33,11 @@ inline bool Two(Kind k) { return k == OPENER || k == BREAKER || k == STEPDOWN ||
 inline bool Joins(Kind k) { return k == LINE || k == CABLE || k == HIGHLINE; }
 inline bool Hooks(Kind k) { return k >= HOOKUP_HOUSE && k <= HOOKUP_WAREHOUSE; }
 inline bool Gives(Kind k) { return k == TRANSFORMER || k == GENERATOR; }      // power, to a cable
-inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP || Hooks(k); }      // power, from a cable
+inline bool Uses(Kind k) { return k == HOUSE || k == WORKSHOP || k == LAMP || Hooks(k); }      // power, from a cable
 
 // ---- where things are tied, in a frame that stands on the ground: +x left, +y up, +z ahead
 using At = const base::Point& (*)(const char* what, const char* name);
-struct Sizes { V pin[3], post[3], hung, low, plug[PLUGS], mast[2], arm[3], side[CONTROL - SOURCE][2][3]; double tall = 0; bool whole = false; };      // hung: a transformer, from its pole. low: its cable, from there. arm: a tower's wires, tall: its head. side: of a substation's pieces. whole: figures.toml had all of it
+struct Sizes { V pin[3], post[3], hung, low, plug[PLUGS], mast[2], arm[3], side[CONTROL - SOURCE][2][3], lamp; double tall = 0; bool whole = false; };      // hung: a transformer, from its pole. low: its cable, from there. arm: a tower's wires, tall: its head. side: of a substation's pieces. lamp: a road light's cables. whole: figures.toml had all of it
 Sizes Measure(At at);
 
 struct Thing {

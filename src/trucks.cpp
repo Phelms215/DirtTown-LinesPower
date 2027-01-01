@@ -117,8 +117,13 @@ static void Read(Truck& t) {
         for (int i = 0; i < 4; i++) { const double q[3] = { i & 1 ? -LEG_X : LEG_X, .5, LEG_Z[i >> 1] }; double w[3]; machine::Place(c, q, w); r.corner[i] = w[1]; r.leg[i] = J(t, LEGS[i]); r.gap[i] = Gap(c, i, r.leg[i]); r.high[i] = ((i & 1 ? -LEG_X : LEG_X) * c.left[1] + (LEG_Z[i >> 1] + 2.1) * c.forward[1]) / 3; }
     }
 }
+void Ask(uint32_t id, const boom::Wish& w, bool fills) { for (Truck& t : all) if (t.id == id) { t.asked = w; t.asked_fills = fills; t.asked_at = ticks; } }
+static bool Idle(const boom::Wish& w) { return !w.legs && !w.slew && !w.lower && !w.upper && !w.reach && !w.turn && !w.hoist && !w.feed && !w.winch && !w.fine && !w.stow && !w.auger && !w.spin && !w.claws; }
+bool Theirs(const Truck& t) { return machine::Driven(site) == t.m || (bucket::Works(t) && (!Idle(bucket::Levers(t)) || bucket::Lever("push the dirt back in"))); }
+static bool Hired(const Truck& t) { return t.asked_at && ticks - t.asked_at <= 2 && !Theirs(t); }
 static boom::Wish Cab(const Truck& t) {                            // what whoever sits in it asks, or stands in its bucket, or has the remote control
     boom::Wish w;
+    if (Hired(t)) return t.asked;
     if (!machine::Occupied(t.m)) return bucket::Works(t) ? bucket::Levers(t) : w;
     const auto lever = [&](const char* name) { double v; return machine::Lever(t.m, name, &v) ? v : 0; };
     w.legs = lever("legs"); w.slew = lever("slew"); w.lower = lever("lower"); w.reach = lever("reach");
@@ -238,10 +243,11 @@ void Tick() {
     for (Truck& t : all) {
         Read(t);
         double v = 0;
-        const bool fills = t.rig->crane && (machine::Occupied(t.m) ? machine::Lever(t.m, "fill", &v) && v > .5 : bucket::Works(t) && bucket::Lever("push the dirt back in"));
+        const bool fills = t.rig->crane && (Hired(t) ? t.asked_fills : machine::Occupied(t.m) ? machine::Lever(t.m, "fill", &v) && v > .5 : bucket::Works(t) && bucket::Lever("push the dirt back in"));
         Digs(t, fills);
         Unhooks(t);
         boom::Wish w = Cab(t);
+        t.asked.fine = t.asked.stow = t.asked.auger = t.asked.spin = t.asked.claws = false;      // those count once
         t.lifts = w.lower > .1 || w.upper > .1 || w.hoist < -.1;
         t.draw = t.line ? w.winch * (t.boom.Slow() ? .45 : 1) : 0;
         t.ask = t.boom.Step(*t.rig, t.read, w, 1 / 60.);

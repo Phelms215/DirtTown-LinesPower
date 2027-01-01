@@ -2,11 +2,14 @@
 #include "bucket.h"
 #include "cables.h"
 #include "fit.h"
+#include "lamps.h"
 #include "loads.h"
 #include "mains.h"
+#include "meters.h"
 #include "pots.h"
 #include "pulls.h"
 #include "reels.h"
+#include "splices.h"
 #include "towers.h"
 #include "wires.h"
 #include <algorithm>
@@ -51,8 +54,9 @@ void Held(const goods::Thing& t, HandHeld* h) {
         return;
     }
     if (bucket::Aboard() && bucket::Hangs(t, h->work_pressed != 0)) return;      // who looks down at a hook on the rim means the hook
-    if (cables::Held(t, h) || fit::Held(t, h)) return;
-    if (t.kind == goods::CUTTERS && (wires::Cutters(h) || reels::Cutters(h))) return;
+    if (cables::Held(t, h) || meters::Held(t, h) || lamps::Held(t, h) || fit::Held(t, h)) return;
+    if (t.kind == goods::CUTTERS && (wires::Cutters(h) || reels::Cutters(h) || splices::Cutters(h))) return;
+    if (t.kind == goods::SPLICE && splices::Held(h)) return;
     if (bucket::Hangs(t, h->work_pressed != 0)) return;
     if (t.kind == goods::REMOTE) { bucket::Remote(h); return; }
     fit::Idle(t);
@@ -74,7 +78,7 @@ void Tick() {
     if (bucket::Takes(pressed, other)) return;
     if (loads::Empty(pressed, other && !bucket::Near(), held)) { if (other && bucket::Near()) bucket::Climb(); return; }
     if (other && (bucket::Aboard() || bucket::Near())) { bucket::Climb(); return; }
-    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed) || cables::Empty(held) || mains::Empty(pressed, held)) return;
+    if (pulls::Empty(pressed, other, held) || wires::Empty(pressed, held) || reels::Empty(held) || pots::Empty(pressed) || cables::Empty(held) || meters::Empty(pressed, held, smooth_held && Ready()) || lamps::Empty(pressed, other, smooth_held && Ready()) || mains::Empty(pressed, held)) return;
     if (fit::Empty(pressed)) return;
     if (towers::Tells()) { if (other && bucket::Over()) bucket::Climb(); return; }
     if (wires::Tells()) { if (other && bucket::Over()) bucket::Climb(); return; }

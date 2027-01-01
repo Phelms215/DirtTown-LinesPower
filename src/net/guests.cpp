@@ -121,6 +121,7 @@ const Thing* Book::Through(const std::vector<V>& line) const {
 // ---- over a save
 void Book::Save(base::Data* d, const std::function<bool(uint32_t)>& tied) const {
     using base::Array;
+    if (next > FIRST) base::Rest::Count(d, "guest", next);
     for (const Thing& t : all) {
         if (!Kept(t, tied)) continue;
         base::Table& o = d->Add("guest").Set("id", (double)t.id).Set("kind", KINDS[t.kind]).Set("mod", t.mod).Set("key", t.key).Set("title", t.title);
@@ -132,7 +133,7 @@ void Book::Save(base::Data* d, const std::function<bool(uint32_t)>& tied) const 
     }
 }
 void Book::Open(const base::Data& d) {
-    all.clear(); next = FIRST;
+    all.clear(); next = base::Rest::Counted(d, "guest", FIRST);
     for (const base::Table* o : d.All("guest")) {
         Thing t;
         const std::string kind = o->Text("kind");

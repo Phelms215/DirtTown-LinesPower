@@ -25,6 +25,7 @@ struct Truck {
     bool dug = false;                                              // there is a hole of its own
     double told = 0, stopped = 0;                                  // m that were told already; seconds the auger has met something hard
     double was_speed = 0;
+    boom::Wish asked; bool asked_fills = false; unsigned asked_at = 0;      // what a hired worker at its levers wants, see crew.cpp
 };
 struct Dug { auger::Hole hole; double top = 0; };                 // the hole a truck drilled last
 void Open(const std::map<uint32_t, Dug>& was);                     // by the truck's number
@@ -33,4 +34,6 @@ bool Traces();                                                     // the settin
 void Tick();
 void Draw();
 std::vector<Truck>& All();
+void Ask(uint32_t id, const boom::Wish& w, bool fills);            // for a worker, each tick. The player goes first
+bool Theirs(const Truck& t);                                       // the player sits in it, or has a hand on its levers
 }

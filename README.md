@@ -1,12 +1,12 @@
 # Lines & Power for Dirt Town
 
-Drill holes, stand poles in them, pull wire over the poles, hang transformers and bring power to houses. With bucket trucks, crane trucks with an
+Drill holes, stand poles in them, pull wire over the poles, hang transformers and bring power to buildings. With bucket trucks, crane trucks with an
 auger, and trailers for poles and wire. All of it is the game's own physics: a pole that lies in the grass is the pole that stands in the line later.
 
 ## Install
 1. Install the Dirt Town Mod Loader 4.0 or newer, by veilednet.
-2. Put **Hand Tools** 0.2.0 or newer in the game's `mods` folder. Lines & Power needs it.
-3. Put `LinesPower-0.1.3.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
+2. Put **Hand Tools** 0.2.1 or newer in the game's `mods` folder. Lines & Power needs it.
+3. Put `LinesPower-0.3.0.zip` in the `mods` folder as it is, or unpack it there. It holds `lines_power` and `lines_power_items`, two parts of one mod, and it needs both.
 4. Start the game. The trucks and materials are at the station.
 
 It works alone. With **Economy** you buy or hire the trucks, buy the material, and take line work as jobs. With **Planner** you lay the line out
@@ -14,7 +14,7 @@ as a hologram first, and see what is wrong with it and what it takes.
 
 For single player: in multiplayer it does nothing.
 
-Made for Dirt Town 0.2.0 (`8bc760ee0dcf`). On another version it stays off and says so in `mods/modloader.log`, until it is updated.
+Made for Dirt Town 0.2.0 (`8bc760ee0dcf`) and its staging5 version (`d92831bb5c11`). On another version it stays off and says so in `mods/modloader.log`, until it is updated.
 
 ## The trucks
 | | |
@@ -26,6 +26,7 @@ Made for Dirt Town 0.2.0 (`8bc760ee0dcf`). On another version it stays off and s
 | **Pole trailer** | carries six poles |
 | **Wire trailer** | carries the big reel, with a brake on its shaft |
 | **Tower flatbed** | carries two sections of a steel tower |
+| **Light trailer** | four lamps on a mast of 6.5 m, with a generator of its own |
 
 No step asks for one certain truck. One person can do all of it alone, and several can work on one line without waiting for the same truck.
 
@@ -101,27 +102,108 @@ It works or it does not, and each card says which piece is missing.
 ## Power
 - **Grid supply:** stands within 25 m of the first pole. Its wires are tied from a bucket. Its breaker has to be off for that.
 - **Transformer:** a crane holds it before its bracket, and you drill in two bolts from a bucket. Clamp its lead to one of the wires, take the hook off, then shut its fuse.
-- **Service cable:** 60 m on a reel, from a transformer or a generator to the meter of a house or workshop.
+- **Service cable:** 60 m on a reel, from a transformer or a generator to the power hookup on a building.
 - **Switches:** the supply and each building have a breaker, each transformer a fuse, and a generator is started and stopped. They stay as you leave them.
 - **Never work on a live line.** The card tells you when it is live. Switch the supply off first.
 
-A house or workshop has power or it has not. The card at its meter says what is missing, such as "The transformer's fuse is open". One transformer does for as many
+A building has power or it has not. The card at its meter says what is missing, such as "The transformer's fuse is open". One transformer does for as many
 buildings as its cables reach, and a generator has plugs for three.
 
 The finished house and workshop are no longer sold: you draw and build your own. One that stands on your map goes on working. To get rid of it, take its cable off,
 stand at its meter and hold the key the card names. It goes back, and on your home map you get its price back.
 
-## Buildings you draw yourself
-With Planner 0.3 there is a power hookup for the outside wall of a building: house 200 A, shop 400 A, warehouse 1200 A and factory 3000 A. Each goes with a breaker box of the Builder mod. On the plan a
-service cable joins the first three, and a power line goes straight to the factory's, which has its own transformer. Planner then tells you whether the building would have power. They are only on the plan so far: you cannot install them yet.
+## Power for a building you build
+Each building gets a power hookup outside, and that goes with a breaker box inside, from the Builder mod:
+
+| hookup | for | how it comes |
+|---|---|---|
+| **House, 200 A** | a house | one box, carried by hand |
+| **Shop, 400 A** | a big house, a garage, a shop | one cabinet, carried by hand |
+| **Warehouse, 1200 A** | a warehouse | meter cabinet, main switch and wire gutter, each carried by hand |
+| **Factory, 3000 A** | a factory | three pieces for a truck and a crane, beside the building |
+
+**On the wall: house, shop, warehouse**
+1. Take the box to the outside wall. Drawn with Planner, it goes to its place on the plan. Without that, look at any outside wall of the plan that is built, and it goes where you look. Bright edges show the place.
+2. `E` hangs it there. Then, with empty hands, `E` turns in its two screws, and once more puts its pipe up. A warehouse has three parts to hang and screw on first, in any order.
+3. Take a **service cable** from a transformer or a generator to it, and pull it up the pipe.
+4. Its main breaker is on the box. The card says what is still missing.
+
+It needs Planner: walls are known from the plan only. To take it off again, take its cable off, then hold `R` at it. You get all its parts back.
+
+**The factory's**
+1. Set **switchgear**, **transformer** and **line frame** down with a crane, each by the eye on its top. The frame goes last: it stands over the transformer. Over its place on the plan a piece goes there by itself, and without a plan the second and third go beside the first.
+2. A pole, a grid supply or a substation transformer has to stand within 25 m of the frame. Go up in a bucket beside either end, look at the other, and hold to pull the three wires over.
+3. Its main breaker is on the side of the switchgear.
+
+Its transformer is its own, so it needs no other one, and no service cable. A generator cannot feed it.
+
+## Lights
+The game has no night yet, so the lamps glow and light nothing up so far. All lights are switched by hand, with `E`, and stay as you leave them.
+
+| | | power |
+|---|---|---|
+| **Light trailer** | tow it where you work, like the generator trailer | its own generator |
+| **Flood light** | on a stand, carried by hand | plugs in by itself, within 15 m |
+| **Road light** | on its own pole and concrete foot, 7 m high | service cable |
+| **Wall lantern** | on the outside wall, beside the door | plugs in by itself, within 20 m |
+| **Post lamp** | for a driveway or a yard, 2.2 m high | plugs in by itself, within 30 m, or to another post lamp within 15 m |
+| **Path light** | low, along a path | plugs in by itself, within 30 m, or to another path light within 8 m |
+
+**What plugs in by itself** takes the nearest running generator, power hookup that gives power, or live outlet of the Builder mod. Its card says what is missing. Only the flood light shows its cord.
+Take one in your hands and press `E` where it should stand or hang. A wall lantern goes on a wall that is drawn with Planner and built. To take one with you again, hold `R` at it with empty hands.
+Path lights that hang together have one switch.
+
+**Light trailer.** The panel on the generator switches the lamps on and off. The crank on the mast puts it up and down. Let it down before you tow.
+
+**Road lights** are for a road without a power line. On a wood pole that has power, the street light of the Utilities mod does it.
+1. In Planner, under Power, Equipment, drag a row of **Road lights** along the road. They stand 30 m apart, with a cable from each to the next. The arm goes out to one side of the row.
+2. Lift each one by the eye on its pole, with a crane that lifts 1 t. Over its place on the plan it goes there by itself. Without a plan, set it down where you like.
+3. Lead a **service cable** from a transformer or a generator to one of them, and one from each light to the next. Three cables go to one light. A cable that hangs from light to light takes a reel, as any other.
+4. The switch is at the foot of the pole. `E` switches that one, `R` all of the row.
 
 ## When something comes down
 A pole that is knocked over or dug free takes its wires down with it. They come off on that side and stay tied at the other. What is behind them is dark until the line is up again.
 
 Set a new pole, go to the wire's **loose end** and pick it up. The card says how far away it is. Take it up in the bucket and hold `E` to tie the three wires on. The loose end
-has a little length to spare. If it is still too short for where the new pole stands, cut it at its other end, wind it up, and draw a new one.
+has a little length to spare. If it is still too short for where the new pole stands, splice a piece on.
 
-Nothing can be tied on while the line is live. Switch the supply off first.
+Nothing can be tied on, cut or spliced while the line is live. Switch the supply off first.
+
+**Splicing.** Splice kits come four on a pallet. One kit joins all three strands of a wire, by hand, and is used up. Hold `E` for about five seconds:
+
+| | |
+|---|---|
+| **Two loose ends** | bring one beside the other, within 4 m, put it down and take a kit to them. Or keep the end in your hands, with the kit beside you |
+| **A piece more** | with no second end there, the kit puts 30 m from the reel of a wire trailer on the end. The trailer stands within 14 m. Less when there is less on the reel, but at least 5 m |
+| **Up in the bucket** | hang a kit on the bucket and take a loose end up. Another end that lies within 7 m below is pulled up to you, when it is long enough. At a pole the wire is too short for, a piece comes off the trailer below |
+
+When both wires are tied at their other ends, the splice is drawn tight at once and the wire is up. So a pole can go out of a line: cut its wires, take it out, and join the two ends.
+A small sleeve on each strand shows where it was done. Power runs through it.
+
+**A bad piece in a wire that is down.** With the cutters, hold `E` at the wire where it lies. Two cuts take a piece out. Wind that up, and splice the ends, with new wire between them if they no longer reach.
+High-voltage wire is spliced the same way, but not to the wire of the street.
+
+## Hired workers
+With the **Staff** mod 0.3.0 or newer, and Economy, people you hire work with these trucks. Give a worker the truck on LinkedDig, or stand near it and press `Shift+F4`.
+
+**Work with me**, for all four trucks. They drive to the pole you look at, or else to you, and put the legs down. Then you tell them what to do in the same list on `Shift+F4`:
+
+- bring the hook or the bucket to where you look, or the bucket down to you
+- pick up the pole or transformer you look at, set it down where you look, take the chain off
+- **hold the transformer at its place on the pole**, until your two bolts are in
+- bring the hook to the transformer that hangs there, so that you can chain it on and loosen its bolts
+- a little higher, a little lower, pack up
+
+So two people change a transformer: they work the crane, and you have the drill in the bucket of another truck.
+
+**Set the planned poles**, for the two trucks with an auger. They drill where Planner has a pole, chain on a pole that lies ready, stand it square and plumb in the hole, fill in, and go to the next. Poles have to lie within
+120 m. A bundle on the pole trailer or on the ground is opened for it, which takes wire cutters near the truck.
+
+**Put on the insulators of the planned poles**, for trucks with a bucket. It takes a drill, a bag and boxes of insulators within 14 m of the truck, or on its bucket. They use yours up, one for each. The bucket and crane truck also hangs the planned
+transformers that lie ready, bolts them on and clamps the lead. It leaves the fuse open, for you to shut. The crossarm is part of the pole, so there is none to hang.
+
+They work by the same rules as you: nothing on a live line, nothing without material, legs first. When something is missing they stop and say what. Take the levers or sit in the truck and it is yours; they go on when you let go. Stop ends it. A save in the middle is taken up again.
+Keep out from under what hangs on the hook.
 
 ## Keys
 In the cab, the game's own panel at the right shows them:
@@ -145,7 +227,7 @@ the game's folder.
 
 ## Your files
 Poles, wires and cables are kept in the `lines_power\sites` folder of your Dirt Town profile (`%APPDATA%\Dirt Town\<number>`), one file for each save,
-with three older ones beside it.
+with three older ones beside it. Go back to an older save and the line is as it was then: what belongs to your last ten saves, and to one a day for a month, is in `kept` there, 200 MB at most. If the mod's items are missing for a while, what hangs on them waits until they are back.
 
 ## For modders
 One C header lets your mod add buildings that take power, sources that give it, and things that hang on the poles: [docs/sdk.md](docs/sdk.md). The points and

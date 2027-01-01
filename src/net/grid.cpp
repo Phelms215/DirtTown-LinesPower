@@ -60,7 +60,7 @@ std::string Grid::Why(uint32_t id) {
         if (u && Live(id)) return u->on ? "" : "Its main breaker is off";
         const Cable* c = nullptr;
         for (const Cable& k : map.cables) if (k.to == id) c = &k;
-        if (!c) return "It has no cable yet";
+        if (!c) return NO_CABLE;
         if (const Source* s = Find(map.sources, c->from); s && !s->line) return s->title + " does not run";
         pot = Find(map.pots, c->from);
         if (!pot) return "Its cable leads nowhere";
@@ -71,7 +71,7 @@ std::string Grid::Why(uint32_t id) {
         const std::string why = Dead(line, &seen);
         return why.empty() ? "Its line is not tied to a grid supply" : why;
     }
-    return pot->on ? "" : "The transformer's fuse is open";
+    return pot->dead ? "The transformer is burned out" : pot->on ? "" : "The transformer's fuse is open";
 }
 
 void Switches::Open(const base::Data& d) {

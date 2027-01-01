@@ -4,6 +4,7 @@ set -e; cd "$(dirname "$0")/.."; B=build-test; W=$B/work; mkdir -p $W; ln -sfn .
 # The tests run in build-test/work, with models of their own there: what build.sh made is left alone. Made again when a tool has changed.
 L=build/lines_power; F=$W/$L/lines_power_models/figures.toml
 [ -f $F ] && [ -z "$(find tools -name '*.py' -newer $F)" ] || python3 tools/models.py $W/$L/lines_power_models $W/${L}_items/official/lines_power > /dev/null
+P=$W/build/poses.txt; [ -f $P ] && [ ! $F -nt $P ] && [ ! tools/poses.py -nt $P ] || python3 tools/poses.py $W/${L}_items/official/lines_power $F $P
 cat > $B/Makefile <<'M'
 F := -std=c++20 -Wno-misleading-indentation -O1 -g -Wall -Wextra -fsanitize=address,undefined -MMD -MP
 CORE := $(patsubst src/net/%.cpp,build-test/%.o,$(wildcard src/net/*.cpp)) $(patsubst src/line/%.cpp,build-test/%.o,$(wildcard src/line/*.cpp)) $(patsubst src/base/%.cpp,build-test/%.o,$(wildcard src/base/*.cpp))

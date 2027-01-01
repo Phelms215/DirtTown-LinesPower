@@ -14,6 +14,7 @@ static int insulator = -1;
 void Open(const All& was) { all = was; insulator = Model("lp_insulator.mesh"); }
 const All& Ons() { return all; }
 bool Ready(uint32_t pole) { const auto i = all.find(pole); return i != all.end() && std::all_of(i->second.pin, i->second.pin + 3, [](int p) { return p == TIGHT; }); }
+void Set(uint32_t pole, int pin, int state) { if (pin >= 0 && pin < 3) all[pole].pin[pin] = state; }
 void Set(uint32_t pole, int state) { for (int& p : all[pole].pin) p = state; }
 
 static const char* const PINS[3] = { "insulator_1", "insulator_2", "insulator_3" };
@@ -122,7 +123,8 @@ void Idle(const goods::Thing& t) {
     case goods::INSULATOR: s = Find(EMPTY, FAR_OFF).pole ? "The empty hole is out of reach. Bring the bucket closer" : "It goes in a hole of a pole's crossarm"; break;
     case goods::BAG: s = t.n ? "Hang it on a bucket and take them out up there" : "Fill it from a box of insulators"; break;
     case goods::BOX: s = "Fill the bag from it"; break;
-    case goods::CUTTERS: s = "They cut wire on a pole, and the straps of a bundle"; break;
+    case goods::CUTTERS: s = "They cut wire on a pole or on the ground, and the straps of a bundle"; break;
+    case goods::SPLICE: s = "It joins two loose ends of wire, or puts a piece from a wire trailer on one. Go to a loose end"; break;
     default: return;
     }
     Card(goods::Title(t).c_str(), s);

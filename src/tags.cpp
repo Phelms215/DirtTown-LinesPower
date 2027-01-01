@@ -8,7 +8,7 @@ using namespace host;
 namespace tags {
 static const char* const ITEMS[] = { "lp_pole", "lp_pole_bundle", "lp_big_reel", "lp_transformer", "lp_wire_trailer", "lp_house", "lp_workshop", "lp_supply", "lp_generator", "lp_generator_trailer",
     "lp_bucket_truck", "lp_bucket_crane", "lp_crane_digger", "lp_cherry_picker", "lp_tower_base", "lp_tower_middle", "lp_tower_top", "lp_tower_arm", "lp_flatbed",
-    "lp_hv_source", "lp_hv_switch", "lp_hv_breaker", "lp_hv_transformer", "lp_hv_frame", "lp_hv_bus", "lp_hv_house", "lp_hv_reel" };
+    "lp_hv_source", "lp_hv_switch", "lp_hv_breaker", "lp_hv_transformer", "lp_hv_frame", "lp_hv_bus", "lp_hv_house", "lp_hv_reel", "lp_plant_switchgear", "lp_plant_transformer", "lp_plant_frame", "lp_light_trailer", "lp_road_light" };
 constexpr unsigned WAITS = 240;                                    // ticks: after that what was saved and did not turn up is gone
 static std::vector<Thing> all;
 static std::vector<Saved> waiting;
@@ -17,8 +17,9 @@ static uint32_t next = 1;
 const std::vector<Thing>& All() { return all; }
 const Thing* Of(uint32_t id) { for (const Thing& t : all) if (t.id == id) return &t; return nullptr; }
 const Thing* OfMachine(uintptr_t m) { for (const Thing& t : all) if (t.m == m) return &t; return nullptr; }
-void Open(const std::vector<Saved>& was) {
-    all.clear(); waiting = was; next = 1;
+uint32_t Next() { return next; }
+void Open(const std::vector<Saved>& was, uint32_t from) {
+    all.clear(); waiting = was; next = from;
     for (const Saved& s : was) next = std::max(next, s.id + 1);
 }
 static uint32_t Number(const std::string& item, const double at[3]) {

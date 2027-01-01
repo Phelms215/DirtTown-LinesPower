@@ -148,7 +148,8 @@ static bool Right(Laying& l) {                                     // true: it i
         const bool lead = std::any_of(laying.begin(), laying.end(), [&](const Laying& k) { return k.contract == l.contract && k.type == "power.line" && !k.damaged && (k.ends[0] == l.ends[0] || k.ends[1] == l.ends[0]); });
         if (!pots::Of(t->id) && !pots::Set(t->id, p->tag, lead ? 1 : -1)) return false;
     }
-    if (l.type != "power.house" && l.type != "power.workshop") mains::Switch(t->id, !l.off);
+    if (l.type == "power.transformer" && l.damaged) mains::Ruin(t->id);
+    else if (l.type != "power.house" && l.type != "power.workshop") mains::Switch(t->id, !l.off);
     return true;
 }
 static void Measure() {

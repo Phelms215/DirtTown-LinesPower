@@ -1,9 +1,14 @@
 #include "api.h"
 #include "cables.h"
 #include "host.h"
+#include "lamps.h"
 #include "line/pole.h"
 #include "mains.h"
+#include "meters.h"
+#include "net/hookups.h"
 #include "net/news.h"
+#include "plan.h"
+#include "plants.h"
 #include "poles.h"
 #include "pots.h"
 #include "tags.h"
@@ -105,10 +110,43 @@ static int Switch(uint32_t id, int on) {
     mains::Switch(id, on != 0);
     return Yes();
 }
+// ---- the player's own hookups
+static void Fill(uint32_t id, layout::Kind kind, const rope::V& at, double yaw_, bool set, PowerHookup* o) {
+    *o = {};
+    o->id = id; o->plan = plan::Of(id); o->sort = kind == layout::PLANT ? POWER_FACTORY : (int)kind - (int)layout::HOOKUP_HOUSE; o->yaw = (float)yaw_; o->set = set; o->has = set && mains::Has(id);
+    if (!set) for (const plan::Wanted& w : plan::Hookups(kind)) if (rope::Far({ w.at[0], w.at[1], w.at[2] }, at) < .6) o->plan = w.id;      // it is only marked as built once it is whole
+    Three(o->at, at);
+    Copy(o->title, sizeof o->title, hookups::Of(kind)->title);
+    if (!o->has) { const std::string no = mains::Why(id); Copy(o->why, sizeof o->why, no.empty() ? "It was just put up" : no); }      // who has power is worked out twice a second
+}
+static std::vector<PowerHookup> Ours() {
+    std::vector<PowerHookup> v;
+    for (const mounts::Mount& m : meters::All()) Fill(m.id, mounts::KindOf(m.sort), m.on.at, m.on.yaw, m.up, &v.emplace_back());
+    for (const plant::Set& s : plants::All()) if (const uint32_t id = s.id[plant::SWITCHGEAR]) Fill(id, layout::PLANT, s.at, s.yaw, s.Whole(), &v.emplace_back());
+    return v;
+}
+static bool Hookup(uint32_t id, PowerHookup* out) {
+    if (!meters::Of(id)) { const plant::Set* s = plants::With(id); if (!s || s->id[plant::SWITCHGEAR] != id) return false; }
+    for (const PowerHookup& h : Ours()) if (h.id == id) { *out = h; return true; }
+    return false;
+}
+static int Hookups(PowerHookup* out, int most) {
+    if (Shut()) return 0;
+    const std::vector<PowerHookup> all = Ours();
+    for (int i = 0; out && i < std::min(most, (int)all.size()); i++) out[i] = all[(size_t)i];
+    return Yes((int)all.size());
+}
 static int State(uint32_t id, PowerState* out) {
     if (!out) return No("There is nowhere to write it");
     *out = {};
     if (Shut()) return 0;
+    if (PowerHookup h; Hookup(id, &h)) {
+        out->on = mains::On(id); out->live = mains::Live(id); out->has = h.has; out->yaw = h.yaw;
+        const plant::Set* s = plants::With(id);
+        out->connected = Uses(s ? s->id[plant::FRAME] : id);
+        Three(out->at, h.at); Copy(out->title, sizeof out->title, h.title); Copy(out->why, sizeof out->why, h.why);
+        return Yes();
+    }
     const guests::Thing* g = book.Of(id);
     const tags::Thing* t = tags::Of(id);
     mains::Own own;
@@ -286,6 +324,7 @@ static uint64_t Look() {                                           // all that C
     for (const cables::Cable& c : cables::All()) if (c.Up()) add(4, c.id, c.end[0].id, c.end[1].id);
     for (const tags::Thing& t : tags::All()) if (mains::Own o; mains::Ours(t.item, &o)) add(5, t.id, mains::On(t.id), mains::Live(t.id));
     for (const guests::Thing& g : book.All()) if (g.kind != guests::CLAMP) add(6, g.id, g.here, mains::On(g.id), mains::Live(g.id));
+    for (const PowerHookup& k : Ours()) { add(7, k.id, k.set, k.has, k.plan, mains::On(k.id), (int64_t)std::lround(k.at[0] * 10), (int64_t)std::lround(k.at[2] * 10)); for (const char* c = k.why; *c; c++) add((unsigned char)*c); }
     return h;
 }
 static void Find() {
@@ -321,10 +360,46 @@ void Tick() {
         });
 }
 
+// ---- lamps
+static std::map<std::string, std::vector<PowerLamp>> theirs;       // of other mods, those that are on
+static std::vector<PowerLamp> Shining() {
+    std::vector<PowerLamp> v;
+    for (const lamps::Lit& l : lamps::Shining()) {
+        const lamps::Sort& s = lamps::What(l.kind);
+        PowerLamp o{};
+        o.id = l.id; o.reach = (float)s.reach; o.wide = (float)s.wide;
+        Copy(o.kind, sizeof o.kind, s.name); Three(o.at, l.beam.at);
+        o.to[0] = (float)l.beam.to.x; o.to[1] = (float)l.beam.to.y; o.to[2] = (float)l.beam.to.z;
+        v.push_back(o);
+    }
+    for (const auto& [mod, all] : theirs) v.insert(v.end(), all.begin(), all.end());
+    return v;
+}
+static int Lamps(PowerLamp* out, int most) {
+    if (Shut()) return 0;
+    const std::vector<PowerLamp> all = Shining();
+    for (int i = 0; out && i < std::min(most, (int)all.size()); i++) out[i] = all[(size_t)i];
+    return Yes((int)all.size());
+}
+static int Shine(uintptr_t s, const char* mod, const PowerLamp* in, int count) {
+    if (Shut(s)) return 0;
+    if (!mod || !*mod || strlen(mod) > 64) return No("It needs the name of your mod, of 1 to 64 letters");
+    if (count < 0 || count > 4096 || (count && !in)) return No("It takes 0 to 4096 lamps");
+    std::vector<PowerLamp> v(in, in + count);
+    for (PowerLamp& l : v) {
+        lamps::Beam b{ { l.at[0], l.at[1], l.at[2] }, { l.to[0], l.to[1], l.to[2] } };
+        l.kind[sizeof l.kind - 1] = 0;
+        if (!*l.kind || !lamps::Good(&b, l.reach, l.wide)) return No("One of the lamps has no kind, no place, no way it shines, or a reach or angle that cannot be");
+        l.to[0] = (float)b.to.x; l.to[1] = (float)b.to.y; l.to[2] = (float)b.to.z;
+    }
+    theirs[mod] = std::move(v);
+    return Yes();
+}
+
 // ---- over a save
 bool Kept(uint32_t id) { const guests::Thing* t = book.Of(id); return t && t->kind != guests::CLAMP && book.Kept(*t, Uses); }
 void Save(base::Data* d) { book.Save(d, Uses); }
-void Open(const base::Data& d) { book.Open(d); post.Drop(); watch.Forget(); opened++; changes++; looked = 0; }
+void Open(const base::Data& d) { book.Open(d); theirs.clear(); post.Drop(); watch.Forget(); opened++; changes++; looked = 0; }
 
 static const PowerApi TABLE = { POWER_API,
     [] { return site ? opened : 0u; }, []() -> int { return site && ticks > SETTLES; }, [] { return changes; }, [] { return why.c_str(); },
@@ -333,7 +408,7 @@ static const PowerApi TABLE = { POWER_API,
     [](PowerTransformer* o, int n) { return List(pots::All(), o, n); }, [](PowerCable* o, int n) { return List(cables::All(), o, n); },
     [](uint32_t id, PowerPole* o) { return One(poles::All(), id, o); }, [](uint32_t id, PowerWire* o) { return One(wires::All(), id, o); },
     [](uint32_t id, PowerTransformer* o) { return One(pots::All(), id, o); }, [](uint32_t id, PowerCable* o) { return One(cables::All(), id, o); }, Nearest,
-    Room, Clamp, Spot, Tell
+    Room, Clamp, Spot, Tell, Hookups, Lamps, Shine
 };
 }
 extern "C" __declspec(dllexport) const PowerApi* PowerGet(int version) { return version >= 1 && version <= POWER_API && api::offered ? &api::TABLE : nullptr; }

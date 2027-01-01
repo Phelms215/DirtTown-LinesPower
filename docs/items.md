@@ -604,6 +604,23 @@ Two boxes of twelve insulators on a pallet.
 
 Chains and hooks take hold at: lifting eye (0.6, 0.3, 0).
 
+## `lp_splices`: Wire Splice Kits, 4
+
+Four splice kits on a pallet, each for one wire of three strands.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 34 |  | 2 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0.205, 0.116, 0.145) | middle of a kit, at its foot |
+| piece_2 | thing | (-0.205, 0.116, 0.145) | middle of a kit, at its foot |
+| piece_3 | thing | (0.205, 0.116, -0.145) | middle of a kit, at its foot |
+| piece_4 | thing | (-0.205, 0.116, -0.145) | middle of a kit, at its foot |
+
+Chains and hooks take hold at: lifting eye (0.4, 0.2, 0).
+
 ## `lp_tools`: Line Tools: drill, cutters, bolts, remote control
 
 Drill, cutters, bag of bolts and remote control in an open box.
@@ -692,6 +709,50 @@ A hall with a meter box and a breaker panel outside.
 | where_one_stands | thing | (7.9, 0, -0.25) | in front of the meter and the panel |
 
 Chains and hooks take hold at: lifting eye (7, 4.4, 0).
+
+## `lp_hookup_house`: Power Hookup, House, 200 A
+
+A power hookup on its pallet. The mod sets it down as one part that is carried and goes on a wall.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 24 |  | 2 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_house | thing | (0, 0.334, 0) | the middle of its box |
+
+Chains and hooks take hold at: lifting eye (0, 0.629, 0).
+
+## `lp_hookup_shop`: Power Hookup, Shop, 400 A
+
+A power hookup on its pallet, in one part.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 44 |  | 2 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_shop | thing | (0, 0.559, 0) | the middle of its box |
+
+Chains and hooks take hold at: lifting eye (0, 1.079, 0).
+
+## `lp_hookup_warehouse`: Power Hookup, Warehouse, 1200 A
+
+A power hookup on its pallet, in three parts.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 124 |  | 4 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_meter | thing | (-0.38, 0.809, -0.2) | the middle of its meter cabinet |
+| piece_main | thing | (0.5, 0.684, -0.2) | the middle of its main switch |
+| piece_gutter | thing | (0, 0.209, 0.3) | the middle of its wire gutter |
+
+Chains and hooks take hold at: lifting eye (0, 1.589, -0.2).
 
 ## `lp_tower_base`: Tower Section 1, Base
 
@@ -978,6 +1039,171 @@ Fits the wire trailer as `lp_big_reel` does.
 
 Chains and hooks take hold at: lifting eye (0, 2.02, 0).
 
+## `lp_plant_switchgear`: Factory Hookup: Switchgear, 3000 A
+
+The main switch of a factory. A crane sets it on its place, on its own foot.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 2400 |  | 4 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| breaker | thing | (2.196, 1.26, 0) | its switch: lp_breaker.mesh, +x is out of the wall |
+| eye | thing | (0, 2.58, 0) | the lifting eye |
+| middle | thing | (0, 1.05, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0, 2.58, 0).
+
+## `lp_plant_transformer`: Factory Hookup: Transformer
+
+Between the frame and the switchgear of a factory.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 2800 |  | 9 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| bush_1 | thing | (-0.9, 2.55, 0.45) | the wire down from the frame ends here |
+| bush_2 | thing | (0, 2.55, 0.45) | the wire down from the frame ends here |
+| bush_3 | thing | (0.9, 2.55, 0.45) | the wire down from the frame ends here |
+| eye | thing | (0, 2.22, 0) | the lifting eye |
+| middle | thing | (0, 1, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0, 2.22, 0).
+
+## `lp_plant_frame`: Factory Hookup: Line Frame, 7 m
+
+The power line is tied to its top. It stands over the transformer.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 1200 |  | 8 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| high_1 | thing | (-0.9, 7.67, 0) | a wire is tied here, on side high |
+| high_2 | thing | (0, 7.67, 0) | a wire is tied here, on side high |
+| high_3 | thing | (0.9, 7.67, 0) | a wire is tied here, on side high |
+| eye | thing | (0.45, 7.4, 0) | the lifting eye |
+| middle | thing | (0, 3, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (0.45, 7.4, 0).
+
+## `lp_light_trailer`: Light Trailer, 4 Lamps
+
+The base of the generator's trailer with a mast of two sections. The mod works its rams, and lays `lp_lit_trailer.mesh` over its lamps while they shine.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| frame | 1150 |  | 9 |
+| jack_leg | 30 | frame | 1 |
+| mast_a | 40 | frame | 1 |
+| mast_b | 65 | mast_a | 2 |
+
+2 wheels of 28 kg each.
+
+| joint | does |  | at | axis | range | ram speed | ram force |
+|---|---|---|---|---|---|---|---|
+| jack | jack down | slides | (0, 0.6, 2.72) | (0, -1, 0) | 0 to 0.5 m | 0.1 m/s | 30000 |
+| mast_a | lower section of the mast up | slides | (0, 1.6, -0.55) | (0, 1, 0) | 0 to 1.75 m | 0.22 m/s | 12000 |
+| mast_b | upper section of the mast up | slides | (0, 1.6, -0.55) | (0, 1, 0) | 0 to 1.75 m | 0.22 m/s | 12000 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| start | frame | (0.492, 1.192, 0.04) | its start button: the generator and the four lamps together |
+| winch | frame | (0.25, 1.25, -0.55) | the crank of its winch: mast up and down |
+| shine_1 | mast_b | (0.62, 3.03, -0.28) | a lamp shines from here |
+| shine_2 | mast_b | (0.21, 3.03, -0.28) | a lamp shines from here |
+| shine_3 | mast_b | (-0.21, 3.03, -0.28) | a lamp shines from here |
+| shine_4 | mast_b | (-0.62, 3.03, -0.28) | a lamp shines from here |
+| tow_eye | frame | (0, 0.56, 3.4) | goes on the truck's hitch |
+
+Chains and hooks take hold at: left front tie-down (0.53, 0.64, 1.08), left rear tie-down (0.53, 0.64, -0.94), right front tie-down (-0.53, 0.64, 1.08), right rear tie-down (-0.53, 0.64, -0.94).
+
+Tow eye at (0, 0.56, 3.4); it goes on the hitch of any of the trucks.
+
+## `lp_road_light`: Road Light with Its Own Pole, 7 m
+
+A crane sets it down on its own foot. The road runs along z, its arm goes out to +x.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 980 |  | 3 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| service | thing | (0, 5.9, 0) | its service cables are tied here, all of them |
+| meter | thing | (-0.105, 0.95, 0) | its hand hole, with the switch |
+| shine_1 | thing | (1.72, 6.66, 0) | it shines from here |
+| eye | thing | (-0.17, 1.9, 0) | the lifting eye |
+| middle | thing | (0.05, 0.7, 0) | where its weight is |
+
+Chains and hooks take hold at: lifting eye (-0.17, 1.9, 0).
+
+## `lp_flood_lights`: Flood Lights, 2 on Stands
+
+Two flood lights on a pallet, folded.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 52 |  | 3 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0, 0.104, 0.165) | middle of a flood light, folded, at its foot |
+| piece_2 | thing | (0, 0.104, -0.165) | middle of a flood light, folded, at its foot |
+
+Chains and hooks take hold at: lifting eye (0, 0.481, 0).
+
+## `lp_wall_lanterns`: Wall Lanterns, 2
+
+Two wall lanterns on a pallet.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 22 |  | 3 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0.14, 0.104, 0) | middle of a wall lantern, at its foot |
+| piece_2 | thing | (-0.14, 0.104, 0) | middle of a wall lantern, at its foot |
+
+Chains and hooks take hold at: lifting eye (0, 0.561, 0).
+
+## `lp_post_lamps`: Post Lamps, 2
+
+Two post lamps on a pallet, lying.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 68 |  | 3 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0, 0.104, 0.13) | middle of a post lamp, lying, at its foot |
+| piece_2 | thing | (0, 0.104, -0.13) | middle of a post lamp, lying, at its foot |
+
+Chains and hooks take hold at: lifting eye (0, 0.391, 0).
+
+## `lp_path_lights`: Path Lights, 4
+
+Four path lights on a pallet.
+
+| body | kg | on | solid boxes |
+|---|---|---|---|
+| thing | 30 |  | 5 |
+
+| point | on | at | what it is |
+|---|---|---|---|
+| piece_1 | thing | (0.14, 0.104, 0.14) | middle of a path light, at its foot |
+| piece_2 | thing | (-0.14, 0.104, 0.14) | middle of a path light, at its foot |
+| piece_3 | thing | (0.14, 0.104, -0.14) | middle of a path light, at its foot |
+| piece_4 | thing | (-0.14, 0.104, -0.14) | middle of a path light, at its foot |
+
+Chains and hooks take hold at: lifting eye (0, 0.801, 0).
+
 ## Plain models
 
 Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and where a hook takes them is there too.
@@ -995,7 +1221,8 @@ Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and whe
 | `lp_remote` | the box with six sticks, a hand on the bar at each end |
 | `lp_roller` | 0 in its groove, its foot 0.2 m lower on the crossarm |
 | `lp_board` | what the three wires hang on behind the guide line |
-| `lp_splice` | over two ends of wire, along z |
+| `lp_splice` | over two ends of wire, along z; the mod draws it thicker, to go over the wire |
+| `lp_splice_kit` | a tool box, 38 x 22 x 17 cm, 0 in its middle, the handle along x |
 | `lp_reel`, `lp_reel_empty` | a carried reel of wire, shaft along z |
 | `lp_guide_reel`, `lp_guide_reel_empty` | the same with guide line |
 | `lp_trailer_reel`, `lp_trailer_reel_empty` | the big reel, turns about x |
@@ -1005,6 +1232,13 @@ Drawn by the mod's code, in the folder of `figures.toml`. Where hands go and whe
 | `lp_panel` | the breaker panel, door open |
 | `lp_panel_breaker` | one for each place in `panel.breakers` |
 | `lp_breaker` | the big lever of the supply and the generator; off is -110 degrees about z |
+| `lp_wall_house`, `lp_wall_shop`, `lp_wall_meter`, `lp_wall_main`, `lp_wall_gutter` | the parts of the hookups on a wall. 0 is the middle, +z out of the wall |
+| `lp_wall_pipe`, `lp_wall_strap` | the pipe over them and a clamp round it: 1 m long along z with a radius of 1 m |
+| `lp_wall_cap` | the bent cap on the pipe, for a radius of 1 m, +y up and +z out of the wall |
 | `lp_house_lit`, `lp_workshop_lit` | the windows with light in them, laid over the building |
+| `lp_lamp_flood`, `lp_lamp_post`, `lp_lamp_path` | a light as it stands, its foot at 0 |
+| `lp_lamp_lantern` | 0 is the middle of its back, on the wall, +z out of it |
+| `lp_lamp_*_carried` | the same as one carries it, 0 in the middle |
+| `lp_lit_*` | the glass of a light while it shines, laid over it |
 | `lp_plan_*`, `lp_plan_*_solid` | what Planner shows of a planned thing: bright bars, and the same with see-through faces. A pole stands with its foot in the ground, a transformer has 0 where its own foot is |
 

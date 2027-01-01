@@ -29,12 +29,22 @@ static HandHalf Half(const Thing& t) {
     case CABLE_END: return { .1713f, .0913f, .1719f };
     case GUIDE_END: return { .1713f, .0713f, .1719f };
     case WIRE_END: return { .2013f, .0913f, .2027f };
+    case HOOKUP_HOUSE: return { .1503f, .2253f, .1003f };
+    case HOOKUP_SHOP: return { .3003f, .4503f, .1403f };
+    case HOOKUP_METER: return { .4503f, .7003f, .1953f };
+    case HOOKUP_MAIN: return { .3003f, .5753f, .1478f };
+    case HOOKUP_GUTTER: return { .8003f, .1003f, .1003f };
+    case SPLICE: return { .1923f, .1113f, .0853f };
+    case FLOOD_LIGHT: return { .5203f, .1553f, .1403f };
+    case WALL_LANTERN: return { .1153f, .1953f, .1403f };
+    case POST_LAMP: return { 1.1053f, .1103f, .1103f };
+    case PATH_LIGHT: return { .1153f, .3153f, .1153f };
     case BAG: return { .0953f, .1413f, .1313f + .0021f * (float)t.n };
     default: return { .2713f, .1513f, .2013f + .0021f * (float)t.n };
     }
 }
 static float Kg(const Thing& t) {
-    static const float KG[] = { 2.2f, 3, 2.5f, 1.6f, 24, 38, 3, 22, 20, 30, 6 };
+    static const float KG[] = { 2.2f, 3, 2.5f, 1.6f, 24, 38, 3, 22, 20, 30, 6, 11, 26, 27, 27, 20, 6, 14, 3, 24, 2.5f };
     return t.kind < BAG ? KG[t.kind] : (t.kind == BAG ? 5.f : 4.f) + 1.6f * (float)t.n;
 }
 // Where the model's own origin is in that box, and which way the model lies in it
@@ -51,11 +61,11 @@ static Lie Lies(Kind k) {
     }
 }
 std::string Id(const Thing& t) {
-    static const char* const IDS[] = { "drill", "cutters", "remote", "insulator", "guide_reel", "cable_reel", "guide_end", "wire_end", "guide_out", "cable_out", "cable_end" };
+    static const char* const IDS[] = { "drill", "cutters", "remote", "insulator", "guide_reel", "cable_reel", "guide_end", "wire_end", "guide_out", "cable_out", "cable_end", "hookup_house", "hookup_shop", "hookup_meter", "hookup_main", "hookup_gutter", "splice_kit", "flood_light", "wall_lantern", "post_lamp", "path_light" };
     return "power." + (t.kind < BAG ? std::string(IDS[t.kind]) : (t.kind == BAG ? "bag_" : "box_") + std::to_string(t.n));
 }
 const char* Title(Kind k) {
-    static const char* const T[] = { "Drill", "Wire cutters", "Remote control", "Insulator", "Guide line", "Service cable", "Guide line", "Power wire", "Guide line", "Service cable", "Service cable", "Bag", "Box of insulators" };
+    static const char* const T[] = { "Drill", "Wire cutters", "Remote control", "Insulator", "Guide line", "Service cable", "Guide line", "Power wire", "Guide line", "Service cable", "Service cable", "House power hookup, 200 A", "Shop power hookup, 400 A", "Meter cabinet, 1200 A", "Main switch, 1200 A", "Wire gutter", "Splice kit", "Flood light", "Wall lantern", "Post lamp", "Path light", "Bag", "Box of insulators" };
     return T[k];
 }
 std::string Title(const Thing& t) { return t.kind == BAG ? t.n ? Says("Bag, %d insulators in it", t.n) : "Bag, empty" : t.kind == BOX ? Says("Box, %d insulators in it", t.n) : Title(t.kind); }
@@ -69,6 +79,17 @@ static HandGrip Grip(Kind k) {                                     // the left h
     case INSULATOR: return { { -Q, 0, 0, Q }, { { .05f, 0, -.05f, 0 }, { -.05f, 0, -.05f, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     case GUIDE: case CABLE: case GUIDE_OUT: case CABLE_OUT: return { { 0, Q, 0, Q }, { { 0, 0, .25f, 0 }, { 0, 0, -.25f, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
     case BAG: return { { 0, Q, 0, Q }, { { 0, .129f, .05f, 0 }, { 0, .129f, -.05f, 0 } }, { { 1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    // they lean before the chest, their front to whoever carries them, so that their backs go to the wall
+    case HOOKUP_HOUSE: return { { 0, 1, 0, 0 }, { { -.15f, .02f, 0, 0 }, { .15f, .02f, 0, 0 } }, { { 1, 0, 0, 0 }, { -1, 0, 0, 0 } } };
+    case HOOKUP_SHOP: return { { 0, 1, 0, 0 }, { { -.30f, .16f, 0, 0 }, { .30f, .16f, 0, 0 } }, { { 1, 0, 0, 0 }, { -1, 0, 0, 0 } } };
+    case HOOKUP_METER: return { { 0, 1, 0, 0 }, { { -.45f, .36f, .05f, 0 }, { .45f, .36f, .05f, 0 } }, { { 1, 0, 0, 0 }, { -1, 0, 0, 0 } } };
+    case HOOKUP_MAIN: return { { 0, 1, 0, 0 }, { { -.30f, .28f, 0, 0 }, { .30f, .28f, 0, 0 } }, { { 1, 0, 0, 0 }, { -1, 0, 0, 0 } } };
+    case HOOKUP_GUTTER: return { { 0, 1, 0, 0 }, { { -.35f, -.10f, 0, 0 }, { .35f, -.10f, 0, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    case FLOOD_LIGHT: return { { 0, 1, 0, 0 }, { { .12f, -.07f, -.05f, 0 }, { .46f, -.07f, -.05f, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    case WALL_LANTERN: return { { 0, 1, 0, 0 }, { { -.09f, -.02f, .02f, 0 }, { .09f, -.02f, .02f, 0 } }, { { 1, 0, 0, 0 }, { -1, 0, 0, 0 } } };
+    case POST_LAMP: return { { 0, 1, 0, 0 }, { { -.35f, -.04f, 0, 0 }, { .35f, -.04f, 0, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
+    case PATH_LIGHT: return { { 0, 0, 0, 1 }, { { .02f, .05f, 0, 0 }, { -.02f, -.08f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
+    case SPLICE: return { { 0, 0, 0, 1 }, { { .045f, .098f, 0, 0 }, { -.045f, .098f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     case BOX: return { { 0, 0, 0, 1 }, { { .27f, .03f, 0, 0 }, { -.27f, .03f, 0, 0 } }, { { -1, 0, 0, 0 }, { 1, 0, 0, 0 } } };
     default: return { { 0, 0, 0, 1 }, { { .12f, 0, 0, 0 }, { -.12f, 0, 0, 0 } }, { { 0, 1, 0, 0 }, { 0, 1, 0, 0 } } };
     }
@@ -136,7 +157,7 @@ static void LetGo(uintptr_t) { now_held = -1; work::LetGo(); }
 template <int... I> static void Tell(std::integer_sequence<int, I...>) {
     static void (*const held[])(HandHeld*) = { HeldOne<I>... };
     static void (*const draw[])(uintptr_t, const HandPose*, int) = { DrawOne<I>... };
-    static const char* const WORDS[] = { "tool", "tool", "tool", "insulator", "reel", "reel", "line", "wire", "reel", "reel", "wire", "bag ", "box " };
+    static const char* const WORDS[] = { "tool", "tool", "tool", "insulator", "reel", "reel", "line", "wire", "reel", "reel", "wire", "box ", "box ", "box ", "box ", "duct", "box ", "lamp", "lamp", "lamp", "lamp", "bag ", "box " };
     for (int i = 0; i < ALL; i++) {
         const Thing g = Of(i);
         const std::string id = Id(g);
@@ -228,6 +249,7 @@ std::vector<Lying> All(Kind k) {
     return v;
 }
 void Take(size_t rock) { game::RemoveRock(site, rock); }
+bool What(size_t rock, Thing* t) { const int n = KindOf(rock); if (n < 0) return false; *t = Of(n); return true; }
 bool Named(const std::string& id, Thing* t) {
     for (int i = 0; i < ALL; i++) if (Id(Of(i)) == id) { *t = Of(i); return true; }
     return false;
@@ -253,7 +275,12 @@ static void Unpack() {
         { "lp_reels", { { { GUIDE, 0 }, "piece_1" }, { { GUIDE, 0 }, "piece_2" } }, 2 },
         { "lp_cables", { { { CABLE, 0 }, "piece_1" }, { { CABLE, 0 }, "piece_2" } }, 2 },
         { "lp_insulators", { { { BOX, FULL }, "piece_1" }, { { BOX, FULL }, "piece_2" } }, 2 },
-        { "lp_tools", { { { DRILL, 0 }, "drill" }, { { CUTTERS, 0 }, "cutters" }, { { BAG, 0 }, "bag" }, { { REMOTE, 0 }, "remote" } }, 4 } };
+        { "lp_splices", { { { SPLICE, 0 }, "piece_1" }, { { SPLICE, 0 }, "piece_2" }, { { SPLICE, 0 }, "piece_3" }, { { SPLICE, 0 }, "piece_4" } }, 4 },
+        { "lp_tools", { { { DRILL, 0 }, "drill" }, { { CUTTERS, 0 }, "cutters" }, { { BAG, 0 }, "bag" }, { { REMOTE, 0 }, "remote" } }, 4 },
+        { "lp_hookup_house", { { { HOOKUP_HOUSE, 0 }, "piece_house" } }, 1 }, { "lp_hookup_shop", { { { HOOKUP_SHOP, 0 }, "piece_shop" } }, 1 },
+        { "lp_hookup_warehouse", { { { HOOKUP_METER, 0 }, "piece_meter" }, { { HOOKUP_MAIN, 0 }, "piece_main" }, { { HOOKUP_GUTTER, 0 }, "piece_gutter" } }, 3 },
+        { "lp_flood_lights", { { { FLOOD_LIGHT, 0 }, "piece_1" }, { { FLOOD_LIGHT, 0 }, "piece_2" } }, 2 }, { "lp_wall_lanterns", { { { WALL_LANTERN, 0 }, "piece_1" }, { { WALL_LANTERN, 0 }, "piece_2" } }, 2 },
+        { "lp_post_lamps", { { { POST_LAMP, 0 }, "piece_1" }, { { POST_LAMP, 0 }, "piece_2" } }, 2 }, { "lp_path_lights", { { { PATH_LIGHT, 0 }, "piece_1" }, { { PATH_LIGHT, 0 }, "piece_2" }, { { PATH_LIGHT, 0 }, "piece_3" }, { { PATH_LIGHT, 0 }, "piece_4" } }, 4 } };
     static uintptr_t was = 0;
     static double p0[3];
     static int still = 0;
@@ -285,7 +312,7 @@ static void Unpack() {
 }
 void Open() {
     now_held = -1; swap = {}; waiting.clear(); bit_turn = 0;
-    static const char* const FILES[] = { "lp_drill", "lp_cutters", "lp_remote", "lp_insulator", "lp_guide_reel", "lp_reel", nullptr, nullptr, "lp_guide_reel", "lp_reel", nullptr, "lp_bag", "lp_insulator_box" };
+    static const char* const FILES[] = { "lp_drill", "lp_cutters", "lp_remote", "lp_insulator", "lp_guide_reel", "lp_reel", nullptr, nullptr, "lp_guide_reel", "lp_reel", nullptr, "lp_wall_house", "lp_wall_shop", "lp_wall_meter", "lp_wall_main", "lp_wall_gutter", "lp_splice_kit", "lp_lamp_flood_carried", "lp_lamp_lantern_carried", "lp_lamp_post_carried", "lp_lamp_path_carried", "lp_bag", "lp_insulator_box" };
     for (int k = 0; k < KINDS; k++) models[k] = FILES[k] ? Model((std::string(FILES[k]) + ".mesh").c_str()) : -1;
     bit = Model("lp_drill_bit.mesh"); guide_line = Model("lp_guide_line.mesh"); wire = Model("lp_wire.mesh"); cable = Model("lp_cable.mesh");
 }

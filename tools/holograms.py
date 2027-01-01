@@ -81,9 +81,12 @@ def station(store, T):                                                          
     for s in tomllib.load(open(f'{store}/{T.item}.toml', 'rb'))['body'][0]['shape']: lo, hi = ([c + k * q for c, q in zip(s['at'], s['box'])] for k in (-1, 1)); h.box(lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], .016)
     return h
 
+def road_light(T):                                                            # the road runs along z, its arm goes out to +x
+    h = Holo(); h.box(-.55, .55, 0, .3, -.55, .55, .02); h.drum(0, 0, .3, 6.55, .09, .055, .014); x, y, _ = T.points['shine_1'][1]; h.path([(0, 6.43, 0), (1.40, 6.79, 0)], .03); h.path([(0, 5.93, 0), (.95, 6.60, 0)], .022); h.box(x - .36, x + .36, y, y + .13, -.14, .14, .014); return h
+
 def make(out, made, store):
     T = {t.item: t for t in made}
-    for name, h in dict(pole=pole(), tower=tower(), transformer=transformer(T['lp_transformer']), supply=supply(T['lp_supply']), generator=generator(T['lp_generator']),
+    for name, h in dict(pole=pole(), tower=tower(), transformer=transformer(T['lp_transformer']), supply=supply(T['lp_supply']), generator=generator(T['lp_generator']), road_light=road_light(T['lp_road_light']),
                         house=building(T['lp_house'], [(0, .48, 2.25)], .035), workshop=building(T['lp_workshop'], [(-2.6, 1.9, 3.5), (2, .5, 2.3)], .045), **{'hv_' + n: station(store, T['lp_hv_' + n]) for n in STATION}).items():
         write_mesh(f'{out}/lp_plan_{name}.mesh', [h.bars]); write_mesh(f'{out}/lp_plan_{name}_solid.mesh', [h.faces])
 def figures(): return '\n[plan]                        # lp_plan_*.mesh. deep: m of a planned pole that are in the ground; color: 0xRRGGBB of its section\ndeep = %g\ncolor = %d\n' % (DEEP, COLOR)

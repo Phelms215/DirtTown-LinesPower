@@ -4,7 +4,8 @@
 #include "host.h"
 
 namespace goods {
-enum Kind { DRILL, CUTTERS, REMOTE, INSULATOR, GUIDE, CABLE, GUIDE_END, WIRE_END, GUIDE_OUT, CABLE_OUT, CABLE_END, BAG, BOX, KINDS };      // _OUT: a reel whose line is tied somewhere
+enum Kind { DRILL, CUTTERS, REMOTE, INSULATOR, GUIDE, CABLE, GUIDE_END, WIRE_END, GUIDE_OUT, CABLE_OUT, CABLE_END,
+    HOOKUP_HOUSE, HOOKUP_SHOP, HOOKUP_METER, HOOKUP_MAIN, HOOKUP_GUTTER, SPLICE, FLOOD_LIGHT, WALL_LANTERN, POST_LAMP, PATH_LIGHT, BAG, BOX, KINDS };      // _OUT: a reel whose line is tied somewhere. HOOKUP_: in the order of mounts::Part. SPLICE: a kit, for one wire. Then the lights, in the order of lamps::Kind
 constexpr int FULL = 12;                                           // insulators in a bag, and in a box
 // A bag and a box know how many they have by their size, which the game saves for us: there is one for each number
 struct Thing { Kind kind = DRILL; int n = 0; friend bool operator==(const Thing& a, const Thing& b) { return a.kind == b.kind && a.n == b.n; } };
@@ -23,6 +24,7 @@ bool Nearest(const Thing* sorts, int n, double within, size_t* rock, Thing* out,
 struct Lying { size_t rock; double at[3]; float yaw; };
 std::vector<Lying> All(Kind k);                                    // those that lie on the map, the last one first: so each can be removed in turn
 void Take(size_t rock);                                            // away with it
+bool What(size_t rock, Thing* t);                                  // what that is. false: nothing of these
 std::string Id(const Thing& t);                                    // "power.bag_7"
 bool Named(const std::string& id, Thing* t);
 const char* Title(Kind k);

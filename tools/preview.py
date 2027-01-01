@@ -122,6 +122,14 @@ if __name__ == '__main__':
         row = [ground(-10, 14, -4, 34, 2.0)]
         for n, z in (('hv_frame', 0), ('hv_switch', 7), ('hv_bus', 13), ('hv_breaker', 19), ('hv_transformer', 26)): row += [(T + (0, 0, z), C) for T, C in piece(n)]
         row += [put(s('hv_house'), (8, 0, 20))]; add('station_all', [(row, (24, 11, -6), (0, 2.5, 14)), (row, (17, 8, 36), (0, 2, 16))])
+    if want('hookup'):
+        for n in ('house', 'shop', 'warehouse'): a = [ground(-2, 2, -2, 2, .5), s('hookup_' + n)]; k = 1 if n == 'warehouse' else .62; add('hookup_crate_' + n, [(a, (1.9 * k, 1.7 * k, 2.3 * k), (0, .55 * k, 0)), (a, (-1.8 * k, 1.5 * k, -2.0 * k), (0, .55 * k, 0))])
+        for n, v in (('house', [('house', 0, .225, .10)]), ('shop', [('shop', 0, .45, .14)]), ('warehouse', [('meter', -.35, .70, .195), ('main', .50, .725, .1475), ('gutter', 0, 1.55, .10)])):
+            a = [(np.array([[(-3, -1.2, 0), (3, -1.2, 0), (3, 3, 0)], [(-3, -1.2, 0), (3, 3, 0), (-3, 3, 0)]], float), np.array([(176, 164, 140)] * 2, float))] + [put(m('wall_' + q), (x, y, z)) for q, x, y, z in v]
+            for x, r, y in dict(house=[(0, .0275, .45)], shop=[(-.14, .04, .9)], warehouse=[(-.35, .05, 1.65), (-.1, .05, 1.65)])[n]: T, C = m('wall_pipe'); a += [((T * (r, r, 2.6 - y)) @ rot((1, 0, 0), -90).T + (x, (2.6 + y) / 2, .075), C), put(m('wall_cap'), (x, 2.6, .075), 0, (r, r, r))] + [((lambda T, C: ((T * (r * 1.2, r * 1.2, .04)) @ rot((1, 0, 0), -90).T + (x, q, .075), C))(*m('wall_strap'))) for q in (y + .2, 2.3)]
+            add('hookup_wall_' + n, [(a, (1.5, 1.7, 2.6), (0, 1.2, 0)), (a, (-1.1, 1.0, 1.5), (0, .8, 0)), (a, (.9, 2.9, 1.0), (-.1, 2.4, 0)), (a, (.6, .7, 1.2), (0, .5, .1))])
+        P = {n: s('plant_' + n) for n in ('switchgear', 'transformer', 'frame')}; G = ground(-7, 7, -7, 7); w = [rod((x, 7.65, 1.5), (x, 2.55, 1.5), .015) for x in (-.9, 0, .9)]; a = [G, (P['switchgear'][0] + (0, 0, -1.15), P['switchgear'][1]), (P['transformer'][0] + (0, 0, 1.05), P['transformer'][1]), (P['frame'][0] + (0, 0, 1.5), P['frame'][1]), put(m('breaker'), F['plant_switchgear']['breaker']['at'] + np.array((0, 0, -1.15)))] + w
+        add('hookup_factory', [(a, (9, 6, 11), (0, 3.4, 0)), (a, (6, 2.6, 5), (0, 1.3, 0)), (a, (-6, 3.4, -6), (0, 1.3, 0)), (a, (3.4, 8.4, 5), (0, 7, 1.5))])
     if want('supply'): a = [g, s('supply'), put(m('breaker'), F['supply']['breaker']['at'])]; add('supply', [(a, (3.4, 3.0, 3.6), (0, 1.3, 0)), (a, (-3.6, 3.4, 2.2), (0, 1.3, 0))])
     if want('transformer'): a = [g, s('transformer')]; add('transformer', [(a, (1.5, 1.5, 1.7), (0, .7, 0)), (a, (-1.4, 1.2, -1.7), (0, .7, 0))])
     if want('big_reel'): a = [g, s('big_reel')]; add('big_reel', [(a, (3, 2.4, 2.8), (0, 1, 0)), (a, (-3.6, 1.2, .8), (0, 1, 0))])
@@ -129,13 +137,22 @@ if __name__ == '__main__':
         if not want(n): continue
         f = F[n]; x = f['meter']['at'][0]; a = [ground(-12, 12, -10, 10), s(n), put(m('meter'), f['meter']['at']), put(m('panel'), f['panel']['at'])] + [put(m('panel_breaker'), np.array(f['panel']['at']) + b) for b in F['panel']['breakers']]; z = f['meter']['at'][2]
         add(n, [(a, (13 if n == 'house' else 19, 6, 11 if n == 'house' else 15), (0, 1.8, 0)), (a, (-12 if n == 'house' else -18, 6, -11), (0, 1.8, 0)), (a, (x + 3.2, 2.6, z + 2.2), (x, 2.2, z - .3)), (a, (x + 1.1, 1.7, z - .1), (x, 1.45, z - .35))])
-    for n, e in (('reels', (1.5, 1.2, 1.6)), ('insulators', (1.4, 1.1, 1.4)), ('tools', (.8, 1.1, 1.1))):
+    for n, e in (('reels', (1.5, 1.2, 1.6)), ('insulators', (1.4, 1.1, 1.4)), ('splices', (1.0, .9, 1.1)), ('tools', (.8, 1.1, 1.1))):
         if want(n): a = [g, s(n)]; add(n, [(a, e, (0, .22, 0)), (a, (-e[0] * .9, e[1], -e[2] * .8), (0, .22, 0))])
     if want('hand'):
-        g2 = ground(-2, 2, -2, 2, .25); row = [put(m(n), at) for n, at in (('drill', (-.55, .16, 0)), ('drill_bit', (-.55, .16, 0)), ('cutters', (-.25, .03, 0)), ('bag', (.05, .30, 0)), ('remote', (.38, .10, 0)), ('insulator', (.68, .18, 0)), ('splice', (.82, .03, 0)), ('bolt', (.92, .05, 0)))]
+        g2 = ground(-2, 2, -2, 2, .25); row = [put(m(n), at) for n, at in (('drill', (-.55, .16, 0)), ('drill_bit', (-.55, .16, 0)), ('cutters', (-.25, .03, 0)), ('bag', (.05, .30, 0)), ('remote', (.38, .10, 0)), ('insulator', (.68, .18, 0)), ('splice', (.82, .03, 0)), ('splice_kit', (1.20, .111, 0)), ('bolt', (.92, .05, 0)))]
         add('hand_things', [([g2] + row, (.3, 1.0, 1.7), (.12, .1, 0)), ([g2] + row, (-.2, .8, -1.5), (.12, .1, 0)), ([g2] + row, (-.40, .55, .75), (-.35, .12, .05), 2.6), ([g2] + row, (.45, .45, .60), (.42, .12, 0), 2.6)])
         row = [put(m(n), at) for n, at in (('reel', (-1.3, .28, 0)), ('reel_empty', (-.65, .28, 0)), ('guide_reel', (0, .28, 0)), ('guide_reel_empty', (.65, .28, 0)), ('insulator_box', (1.3, 0, 0)), ('roller', (1.8, .21, 0)), ('board', (-1.9, .05, 0)))]; add('line_things', [([g2] + row, (1.2, 1.4, 2.8), (0, .2, 0)), ([g2] + row, (1.9, .9, 1.3), (1.3, .15, 0), 2.4)])
         row = [put(m('meter'), (0, .6, .4)), put(m('panel'), (0, .6, -.3)), put(m('breaker'), (0, .6, .7))] + [put(m('panel_breaker'), np.array((0, .6, -.3)) + b) for b in F['panel']['breakers']]; add('wall_things', [(row, (1.2, .9, .5), (0, .6, .1), 2.4), (row, (1.0, .7, -.6), (0, .6, -.2), 2.4)])
+    if want('lights'):
+        L = lambda n, at=(0, 0, 0), yaw=0: [put(m('lamp_' + n), at, yaw), put(m('lit_' + n), at, yaw)]; it = Item(S, 'lp_light_trailer'); k = F['light_trailer']['mast_stroke']; G = ground(-9, 9, -9, 10)
+        a = [G, it.mesh(it.pose())]; b = [G, it.mesh(it.pose(mast_a=k, mast_b=k)), put(m('lit_trailer'), (0, 2 * k, 0))]; add('lights_trailer', [(a, (4.4, 2.8, 4.8), (0, 1.5, .5)), (a, (3.0, 2.2, -2.6), (0, 1.5, 0)), (b, (8, 4, 9), (0, 3.3, .3)), (b, (1.8, 7.4, 3.2), (0, 6.5, -.3))])
+        a = [G, s('road_light'), put(m('lit_road'))]; z = [ground(-12, 12, -9, 36, 2.0)] + [put(q, (0, 0, d)) for d in (0, 15, 30) for q in (s('road_light'), m('lit_road'))] + [rod((0, 5.9, d), (0, 5.9, d + 15), .02) for d in (0, 15)]
+        add('lights_road', [(a, (7, 4, 8.5), (.5, 3.4, 0)), (a, (3.8, 5.6, 2.4), (1.2, 6.6, 0)), (a, (-2.0, 1.9, 1.7), (0, .8, 0)), (z, (13, 6, -11), (0, 3.4, 9))])
+        wall = (np.array([[(-2, -1.5, 0), (2, -1.5, 0), (2, 1.2, 0)], [(-2, -1.5, 0), (2, 1.2, 0), (-2, 1.2, 0)]], float), np.array([(176, 164, 140)] * 2, float)); g2 = ground(-3, 3, -3, 3, .5)
+        add('lights_small', [([g2] + L('flood'), (1.8, 1.9, 2.4), (0, .8, 0)), ([g2] + L('flood'), (-1.4, 1.6, -1.9), (0, .9, 0)), ([wall] + L('lantern'), (.55, .25, .85), (0, 0, .05)), ([g2] + L('post') + [q for i in range(3) for q in L('path', (.9, 0, .9 - i * .9))], (2.6, 1.7, 2.9), (.2, 1.0, 0))])
+        add('lights_close', [([g2] + L('post'), (.7, 2.3, .9), (0, 2.0, 0)), ([g2] + L('path'), (.4, .7, .6), (0, .4, 0)), ([g2] + [put(m('lamp_%s_carried' % n), (x, h, 0)) for n, x, h in (('flood', -1.0, .2), ('lantern', -.1, .2), ('path', .3, .32))] + [put(m('lamp_post_carried'), (0, .12, .8))], (.6, 1.5, 2.6), (0, .15, .2)), ([g2, m('lamp_flood')], (.5, 1.9, .8), (0, 1.55, 0))])
+        for n in ('flood_lights', 'wall_lanterns', 'post_lamps', 'path_lights'): a = [g2, s(n)]; add('lights_crate_' + n, [(a, (1.3, 1.0, 1.5), (0, .25, 0)), (a, (-1.2, .9, -1.3), (0, .25, 0))])
     from functools import partial
     with ProcessPoolExecutor(workers()) as X:
         R = {}

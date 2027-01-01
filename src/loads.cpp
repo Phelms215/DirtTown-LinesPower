@@ -31,7 +31,8 @@ static const double                                                // the sectio
     STEEL_MIDDLE[][3] = { { 0, 1.04, 3.56 }, { 0.795, 0.335, 1.5 }, { 0.925, 0.205, -1.5 }, { -0.795, 0.335, 1.5 }, { -0.925, 0.205, -1.5 } },
     STEEL_TOP[][3] = { { 0, 0.78, 3.06 }, { 0.565, 0.305, 1.25 }, { 0.675, 0.195, -1.25 }, { -0.565, 0.305, 1.25 }, { -0.675, 0.195, -1.25 } },
     STEEL_ARM[][3] = { { 0, 1.93, 0.2 }, { 0, 0.055, 1 }, { 0, 0.055, -1 }, { 0, 0.88, 1 }, { 0, 0.88, -1 } };
-static const double HV_SOURCE[] = { 0.8, 2.7, 0 }, HV_SWITCH[] = { 0.8, 2.7, 0 }, HV_BREAKER[] = { 0.8, 2.12, 0 }, HV_TRANSFORMER[] = { 0.5, 3.62, 0.04 }, HV_FRAME[] = { 0, 9.78, 0 }, HV_BUS[] = { 0.8, 2.76, 0 }, HV_HOUSE[] = { 0, 3.03, 0 }, HV_REEL[] = { 0, 2.02, 0 };
+static const double HV_SOURCE[] = { 0.8, 2.7, 0 }, HV_SWITCH[] = { 0.8, 2.7, 0 }, HV_BREAKER[] = { 0.8, 2.12, 0 }, HV_TRANSFORMER[] = { 0.5, 3.62, 0.04 }, HV_FRAME[] = { 0, 9.78, 0 }, HV_BUS[] = { 0.8, 2.76, 0 }, HV_HOUSE[] = { 0, 3.03, 0 }, HV_REEL[] = { 0, 2.02, 0 },
+    PLANT_GEAR[] = { 0, 2.58, 0 }, PLANT_POT[] = { 0, 2.22, 0 }, PLANT_FRAME[] = { .45, 7.4, 0 }, ROAD_LIGHT[] = { -.17, 1.9, 0 };
 static const Kind KINDS[] = {
     { "lp_pole", "Wood pole", 450, { 0, .175, 0 }, { -.15, .02, -5.2 }, { .15, .33, 6.8 }, { POLE[0], POLE[1], POLE[2], POLE[3], POLE[4], POLE[5], POLE[6], POLE[7], POLE[8], POLE[9], POLE[10], POLE[11] } },
     { "lp_big_reel", "Big reel", 640, { 0, 1.02, 0 }, { -.62, .02, -.95 }, { .62, 2, .95 }, { REEL } },
@@ -51,6 +52,10 @@ static const Kind KINDS[] = {
     { "lp_hv_bus", "Bus stand", 520, { 0, 1.7, 0 }, { -1.9, 0, -3 }, { 1.9, 3.72, 3 }, { HV_BUS } },
     { "lp_hv_house", "Control house", 2800, { 0, 1.25, 0 }, { -1.39, 0, -2.8 }, { 1.43, 2.9, 2.54 }, { HV_HOUSE } },
     { "lp_hv_reel", "Reel of high-voltage wire", 780, { 0, 1.02, 0 }, { -0.62, 0, -0.7 }, { 0.62, 2.02, 0.7 }, { HV_REEL } },
+    { "lp_plant_switchgear", "Factory switchgear", 2400, { 0, 1.05, 0 }, { -2.2, 0, -0.8 }, { 2.2, 2.48, 0.8 }, { PLANT_GEAR } },
+    { "lp_plant_transformer", "Factory transformer", 2800, { 0, 1, 0 }, { -1.55, 0, -1.635 }, { 1.55, 2.55, 0.75 }, { PLANT_POT } },
+    { "lp_plant_frame", "Factory line frame", 1200, { 0, 3, 0 }, { -2.35, 0, -0.8 }, { 2.35, 7.67, 0.8 }, { PLANT_FRAME } },
+    { "lp_road_light", "Road light", 980, { .05, .7, 0 }, { -.55, 0, -.55 }, { .55, 6.6, .55 }, { ROAD_LIGHT } },
 };
 constexpr double REACH = 2.3;                                      // m from the shoulders to an eye
 constexpr double CLOSE = 3.5;                                      // m from a hook to an eye that one can still span with a chain
@@ -281,6 +286,11 @@ void Guide(uintptr_t m, const double to[3], double along) {
     const Kind* k = KindOf(m);
     steady::Load l;
     steady::Push p;
+    static std::map<uintptr_t, unsigned> guided;                   // one hand on it is enough: a hired worker and the bracket itself may both want to
+    const auto [by, first] = guided.try_emplace(m, ticks);
+    if (!first && by->second == ticks) return;
+    by->second = ticks;
+    if (guided.size() > 64) guided.clear();
     if (!k || (hold.on && holding == m) || game::Held(m) || !Read(m, *k, &l) || !game::Speed(site, m, l.mass, (float)k->kg, DAMP, l.speed, l.spin)) return;
     if (steady::Guide(l, to, along, &p)) game::Push(site, m, p.force, p.spot, p.turn);
 }
@@ -394,4 +404,63 @@ static bool Beyond() {                                             // up in the 
     return false;
 }
 bool Empty(bool pressed, bool other, bool held) { return Hands(pressed, other, held) || Beyond(); }
+
+// ---- for a hired worker
+static int Top(uintptr_t m, const Kind& k, double at[3]) {         // its eye that is highest just now: of a pole only those near its upper end
+    machine::Part b;
+    int best = -1, i = 0;
+    if (!machine::Body(m, "thing", &b)) return best;
+    for (const double* e : k.eyes) {
+        double p[3];
+        machine::Place(b, e, p);
+        if ((&k != KINDS && k.eyes.size() < 12 ? i == 0 : i % 3 == 0) && (best < 0 || p[1] > at[1] + .02)) { best = i; memcpy(at, p, sizeof p); }
+        i++;
+    }
+    return best;
+}
+bool Of(uint32_t load, Lifts* l) {
+    const tags::Thing* t = tags::Of(load);
+    const Kind* k = t ? KindOf(t->m) : nullptr;
+    steady::Load is;
+    if (!k || !Read(t->m, *k, &is) || Top(t->m, *k, l->eye) < 0) return false;
+    std::vector<uint32_t> chains;
+    Chains(t->m, &chains);
+    l->id = load; l->kg = k->kg; l->free = chains.empty() && !game::Held(t->m);
+    memcpy(l->mid, is.at, sizeof l->mid);
+    return true;
+}
+const char* Title(uint32_t load) { const tags::Thing* t = tags::Of(load); const Kind* k = t ? KindOf(t->m) : nullptr; return k ? k->title : ""; }
+bool Hooked(uintptr_t truck, const char* figures, uint32_t* load, double* newtons) {
+    double hook[3];
+    game::Chain c;
+    *load = 0; *newtons = 0;
+    if (!World(truck, host::At(figures, "hook"), hook) || !game::ChainAt(site, hook, .4, &c)) return false;
+    *newtons = Pull(c.id); *load = ~0u;
+    for (const tags::Thing& g : tags::All()) {
+        const Kind* k = std::hypot(g.at[0] - c.other[0], g.at[1] - c.other[1], g.at[2] - c.other[2]) < 12 ? KindOf(g.m) : nullptr;
+        machine::Part b;
+        if (!k || !machine::Body(g.m, "thing", &b)) continue;
+        for (const double* e : k->eyes) if (double at[3]; machine::Place(b, e, at), std::hypot(at[0] - c.other[0], at[1] - c.other[1], at[2] - c.other[2]) < .3) { *load = g.id; return true; }
+    }
+    return true;
+}
+bool HookOn(uintptr_t truck, const char* figures, uint32_t load) {
+    const tags::Thing* t = tags::Of(load);
+    const Kind* k = t ? KindOf(t->m) : nullptr;
+    double hook[3], at[3];
+    game::Chain c;
+    steady::Load is;
+    const int eye = k ? Top(t->m, *k, at) : -1, own = (int)Number(figures, "hook_number", -1);
+    if (eye < 0 || own < 0 || !Read(t->m, *k, &is) || !World(truck, host::At(figures, "hook"), hook) || game::ChainAt(site, hook, .4, &c) || steady::Between(is, at, hook)) return false;
+    const double far_ = std::hypot(at[0] - hook[0], at[1] - hook[1], at[2] - hook[2]);
+    bool on = false;
+    if (far_ < 1.6) for (double more = 0; more < .5 && !on; more = more * 2 + .05) on = game::ChainOn(site, tags::Place(truck), own, tags::Place(t->m), eye, std::max(.5, far_ + more));
+    ml->Log(MOD, "a worker chains %s %u to the hook: %s, %.2f m", k->item, load, on ? "done" : "it does not reach", far_);
+    return on;
+}
+bool HookOff(uintptr_t truck, const char* figures) {
+    double hook[3];
+    game::Chain c;
+    return World(truck, host::At(figures, "hook"), hook) && game::ChainAt(site, hook, .6, &c) && Pull(c.id) <= 1200 && game::ChainOff(site, c.id);
+}
 }

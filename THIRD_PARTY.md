@@ -6,6 +6,8 @@
 | Hand Tools SDK: `hand_tools.h` | Phelms215 | MIT, `third_party/hand_tools/LICENSE` | built into `lines_power.dll` |
 | Planner SDK: `planner.h` | Phelms215 | MIT, `third_party/planner/LICENSE` | built into `lines_power.dll`, for the section "Power" and what a contract lays out |
 | Economy SDK: `economy.h` | Phelms215 | MIT, `third_party/economy/LICENSE` | built into `lines_power.dll`, for prices, jobs and what is hauled along |
+| Staff SDK: `staff.h` | Phelms215 | MIT, `third_party/staff/LICENSE` | built into `lines_power.dll`, for what hired workers do with the trucks |
+| Builder SDK: `builder.h` | Phelms215 | MIT, `third_party/builder/LICENSE` | built into `lines_power.dll`, for the outlets that lights plug in to |
 
 The models and the sounds are made by `tools/models.py`. No model, picture or sound of the game, or of another mod, is in here.
 

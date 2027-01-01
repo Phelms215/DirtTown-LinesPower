@@ -182,6 +182,40 @@ std::string Where(const double by[3], double within) {              // how one t
     }
     return "";
 }
+static const char* const BOLTS[2] = { "transformer_bolt_1", "transformer_bolt_2" };
+bool Seat(uint32_t pole, double eye[3], double bolt_at[2][3]) {
+    const poles::Pole* p = poles::Of(pole);
+    Place to;
+    if (!p || !Bracket(*p, &to)) return false;
+    const Point& e = host::At("transformer", "eye");
+    for (int k = 0; k < 3; k++) eye[k] = to.at[k] + to.axis[0][k] * e.at[0] + to.axis[1][k] * e.at[1] + to.axis[2][k] * e.at[2];
+    return World(p->m, host::At("pole", BOLTS[0]), bolt_at[0]) && World(p->m, host::At("pole", BOLTS[1]), bolt_at[1]);
+}
+bool Could(uint32_t id, uint32_t pole) {
+    const tags::Thing* t = tags::Of(id);
+    const poles::Pole* p = poles::Of(pole);
+    const Pot *h = Of(id), *on = On(pole);
+    return t && p && p->state.firm && (!on || on->id == id) && (h ? h->pole == pole : InPlace(Fits(t->m, *p))) && Chained(t->m);
+}
+bool Bolt(uint32_t id, uint32_t pole, int i) {
+    if (i < 0 || i > 1 || !Could(id, pole)) return false;
+    const auto mine = std::find_if(all.begin(), all.end(), [&](const Pot& p) { return p.id == id; });
+    if (mine != all.end()) { mine->bolt[i] = true; return true; }
+    Pot p; p.id = id; p.pole = pole; p.bolt[i] = true;
+    all.push_back(p);
+    return true;
+}
+bool Lead(uint32_t pole, bool clamp) {
+    const auto mine = std::find_if(all.begin(), all.end(), [&](const Pot& p) { return p.pole == pole; });
+    const tags::Thing* t = mine == all.end() ? nullptr : tags::Of(mine->id);
+    rope::V pin[3];
+    double at[3];
+    if (!t || !mine->On() || mine->joined || !Wired(pole) || mains::Live(pole) || !wires::Pins(pole, pin) || !World(t->m, host::At("transformer", "high_1"), at)) return false;
+    if (!clamp) return true;
+    mine->wire = 0;
+    for (int i = 1; i < 3; i++) if (rope::Far(wires::Of(at), pin[i]) < rope::Far(wires::Of(at), pin[mine->wire])) mine->wire = i;
+    return mine->joined = true;
+}
 static bool Hanging() {
     const std::string how = Where(me, 5);
     if (how.empty()) return false;
@@ -233,6 +267,7 @@ bool Empty(bool pressed) {
         const tags::Thing* t = tags::Of(p.id);
         double at[3];
         if (!t || !p.On() || !World(t->m, host::At("transformer", "fuse"), at) || work::Far(at) > 2.4 || work::Off(at) > .55) continue;
+        if (mains::Ruined(p.id)) { Card("Transformer", "It is burned out. Take it down and hang a new one", nullptr, nullptr); return true; }
         const bool on = mains::On(p.id);
         Card("Transformer", !on ? "Its fuse is open" : mains::Live(p.id) ? "Its fuse is shut, and it gives power" : mains::Why(p.id), on ? "Open the fuse" : "Shut the fuse");
         if (pressed) mains::Switch(p.id, !on);

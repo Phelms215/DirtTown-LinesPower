@@ -2,13 +2,17 @@
 #include "api.h"
 #include "bucket.h"
 #include "cables.h"
+#include "crew.h"
 #include "fit.h"
 #include "host.h"
 #include "jobs.h"
 #include "keep.h"
+#include "lamps.h"
 #include "loads.h"
 #include "mains.h"
+#include "meters.h"
 #include "plan.h"
+#include "plants.h"
 #include "poles.h"
 #include "pots.h"
 #include "pulls.h"
@@ -42,6 +46,7 @@ static void CloseMap() {
     keep::Close();
     if (site) { towers::Close(); poles::Close(); }
     plan::Close();
+    crew::Close();
     site = 0;
 }
 // How long one round of ours takes, in the log every ten seconds when the setting for it is on
@@ -100,8 +105,8 @@ static void Tick(uintptr_t s) {
     pots::Tick();
     if (ticks < SETTLED) { loads::Wait(); return; }
     static constexpr struct { const char* of; void (*tick)(); } PARTS[] = {
-        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "flatbeds", towers::Loads }, { "yard", yard::Tick }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
-        { "mains", mains::Tick }, { "jobs", jobs::Tick }, { "plan", plan::Tick }, { "goods", goods::Tick }, { "work", work::Tick } };
+        { "bucket", bucket::Tick }, { "trucks", trucks::Tick }, { "loads", loads::Tick }, { "reels", reels::Tick }, { "flatbeds", towers::Loads }, { "yard", yard::Tick }, { "plants", plants::Tick }, { "pulls", pulls::Tick }, { "wires", wires::Tick }, { "cables", cables::Tick },
+        { "mains", mains::Tick }, { "lamps", lamps::Tick }, { "jobs", jobs::Tick }, { "plan", plan::Tick }, { "goods", goods::Tick }, { "work", work::Tick }, { "crew", crew::Tick } };
     tick_clock.Lap("ground");
     for (const auto& part : PARTS) { part.tick(); tick_clock.Lap(part.of); }
     keep::Tick(s); tick_clock.Lap("keep");
@@ -121,6 +126,9 @@ static void Draw(uintptr_t s) {
     pots::Draw();
     cables::Draw();
     mains::Draw();
+    meters::Draw();
+    lamps::Draw();
+    plants::Draw();
     draw_clock.Stop();
 }
 

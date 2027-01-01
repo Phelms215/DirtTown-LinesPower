@@ -99,4 +99,14 @@ int Material(uintptr_t site, const char* name) {
     } __except (EXCEPTION_EXECUTE_HANDLER) {}
     return -1;
 }
+static size_t NameBody(uintptr_t site, int i, char* out, size_t room) {
+    __try {
+        if (!B || i < 0 || (uint64_t)i >= At<uint64_t>(site + B->materials + 8) || i >= 256) return 0;
+        const Text& t = At<Text>(At<uintptr_t>(site + B->materials) + (size_t)i * MATERIAL);
+        if (!t.p || t.n >= room) return 0;
+        memcpy(out, t.p, t.n);
+        return t.n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+std::string MaterialName(uintptr_t site, int number) { char s[64]; return std::string(s, NameBody(site, number, s, sizeof s)); }
 }

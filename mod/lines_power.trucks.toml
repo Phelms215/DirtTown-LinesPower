@@ -1,0 +1,56 @@
+# The line trucks, for the mod Staff: a hired worker can drive them. Each key is explained in Staff's own staff.trucks.toml
+[[truck]]
+item = "lp_bucket_truck"
+title = "Bucket truck"
+width = 3.2
+nose = 5.4
+tail = 6.0
+turns = 9.5
+fast = 20
+climbs = 22
+leans = 12
+gas = "throttle"
+steer = "steer"
+brake = "handbrake"
+
+[[truck]]
+item = "lp_bucket_crane"
+title = "Bucket and crane truck"
+width = 3.2
+nose = 5.4
+tail = 7.2
+turns = 10.5
+fast = 20
+climbs = 22
+leans = 12
+gas = "throttle"
+steer = "steer"
+brake = "handbrake"
+
+[[truck]]
+item = "lp_crane_digger"
+title = "Crane truck"
+width = 3.2
+nose = 5.4
+tail = 7.2
+turns = 10.5
+fast = 20
+climbs = 22
+leans = 12
+gas = "throttle"
+steer = "steer"
+brake = "handbrake"
+
+[[truck]]
+item = "lp_cherry_picker"
+title = "Cherry picker"
+width = 3.2
+nose = 6.8
+tail = 6.5
+turns = 10.5
+fast = 18
+climbs = 20
+leans = 10
+gas = "throttle"
+steer = "steer"
+brake = "handbrake"

@@ -14,9 +14,9 @@ cp build-dll/lines_power.dll mod/*.toml build/lines_power/
 python3 tools/models.py "$MODELS" "$ITEMS"
 cat > build/lines_power_items/mod.toml <<'T'
 name = "Lines & Power, station items"
-version = "0.1.1"
+version = "0.3.0"
 author = "Phelms215"
-description = "The trucks, trailers, poles, transformers and houses at the station. Belongs to Lines & Power."
+description = "The trucks, trailers, poles, transformers and power hookups at the station. Belongs to Lines & Power."
 loader = "4.0"
 T
 ! grep -hE '^id = ".*_[0-9]+"' "$ITEMS/mod.toml" || { echo "the game refuses items whose name ends in _ and digits"; exit 1; }
@@ -25,4 +25,5 @@ python3 tools/docs.py "$MODELS" "$ITEMS" docs/items.md
 echo "built build/lines_power and build/lines_power_items"
 [ "$1" != check ] || python3 tools/check.py "$MODELS" "$ITEMS"
 [ "$1" != preview ] || python3 tools/preview.py "$MODELS" "$ITEMS" build/preview
+python3 tools/packs.py build/lines_power_items/official lines_power tools/packs.txt      # the game takes 32 items in one pack
 [ "$1" != zip ] || python3 tools/pack.py

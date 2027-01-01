@@ -206,6 +206,34 @@ void Draw() {
 }
 
 // ---- by hand
+static bool Lies(const machine::Part& body, double mid[3], double* low) {      // on the ground. low: its lower side
+    const double g = game::Ground(site, body.at[0], body.at[2]);
+    machine::Place(body, BUNDLE_MID, mid);
+    *low = mid[1] - std::fabs(body.left[1]) * .50 - std::fabs(body.up[1]) * (body.up[1] > 0 ? .53 : .34);      // it may lie on any of its sides
+    return std::isfinite(g) && *low - g <= .45;
+}
+static bool Apart(const Bundle& b, const machine::Part& body, const double mid[3], double low) {      // its straps are cut
+    const size_t i = Place(b.m);
+    double turn = std::atan2(body.forward[0], body.forward[2]);
+    const double at[3] = { mid[0], low, mid[2] }, flat = std::max(.1, (double)std::hypot(body.forward[0], body.forward[2])), fx = body.forward[0] / flat, fz = body.forward[2] / flat;
+    if (i == (size_t)-1 || !game::SendBack(site, i)) return false;
+    for (int k = 0; k < 6; k++) {                              // side by side, each a little farther along: so no crossarm lies in another
+        const double x = (k - 2.5) * .345, z = (k - 2.5) * .165;
+        double p[3] = { at[0] + fz * x + fx * z, 0, at[2] - fx * x + fz * z };
+        double high = at[1];
+        for (int e : { -5, 0, 6 }) if (const double y = game::Ground(site, p[0] + fx * e, p[2] + fz * e); std::isfinite(y)) high = std::max(high, y);
+        p[1] = high + .06;
+        uintptr_t m = 0;
+        if (game::Make(site, "lp_pole", p, turn, &m)) company::Paid(m); else ml->Log(MOD, "a pole of the bundle could not be laid down");
+    }
+    Find();
+    return true;
+}
+bool Low(uintptr_t m) { machine::Part b; double mid[3], low; return machine::Body(m, "thing", &b) && Lies(b, mid, &low); }
+bool Cut(uintptr_t m) {
+    for (const Bundle& b : bundles) if (machine::Part body; b.m == m && machine::Body(m, "thing", &body)) { double mid[3], low; const Bundle one = b; return Lies(body, mid, &low) && Apart(one, body, mid, low); }
+    return false;
+}
 bool Cutters(HandHeld* h) {
     for (const Bundle& b : bundles) {
         machine::Part body;
@@ -213,28 +241,11 @@ bool Cutters(HandHeld* h) {
         const double d[3] = { me[0] - body.at[0], me[1] - body.at[1], me[2] - body.at[2] };
         const double side = std::fabs(d[0] * body.forward[2] - d[2] * body.forward[0]), along = d[0] * body.forward[0] + d[2] * body.forward[2];
         if (side > 2.2 || along < -6.5 || along > 7.5 || std::fabs(d[1]) > 2.5) continue;
-        const double g = game::Ground(site, body.at[0], body.at[2]);
-        double mid[3];
-        machine::Place(body, BUNDLE_MID, mid);
-        const double low = mid[1] - std::fabs(body.left[1]) * .50 - std::fabs(body.up[1]) * (body.up[1] > 0 ? .53 : .34);      // it may lie on any of its sides
-        if (!std::isfinite(g) || low - g > .45) { Card("Bundle of 6 poles", "Its straps hold it together", nullptr, nullptr, "Set it down on the ground before you cut them: the poles roll apart"); return true; }
+        double mid[3], low;
+        if (!Lies(body, mid, &low)) { Card("Bundle of 6 poles", "Its straps hold it together", nullptr, nullptr, "Set it down on the ground before you cut them: the poles roll apart"); return true; }
         Card("Bundle of 6 poles", work::Share() > 0 ? Says("Cutting, %.0f%%", work::Share() * 100) : "It lies on the ground", "Hold to cut the straps");
         if (!work::Takes(0x40000, 1.5, h->work_held != 0)) return true;
-        const size_t i = Place(b.m);
-        double turn = std::atan2(body.forward[0], body.forward[2]);
-        const double at[3] = { mid[0], low, mid[2] }, flat = std::max(.1, (double)std::hypot(body.forward[0], body.forward[2])), fx = body.forward[0] / flat, fz = body.forward[2] / flat;
-        if (i == (size_t)-1 || !game::SendBack(site, i)) return true;
-        for (int k = 0; k < 6; k++) {                              // side by side, each a little farther along: so no crossarm lies in another
-            const double x = (k - 2.5) * .345, z = (k - 2.5) * .165;
-            double p[3] = { at[0] + fz * x + fx * z, 0, at[2] - fx * x + fz * z };
-            double high = at[1];
-            for (int e : { -5, 0, 6 }) if (const double y = game::Ground(site, p[0] + fx * e, p[2] + fz * e); std::isfinite(y)) high = std::max(high, y);
-            p[1] = high + .06;
-            uintptr_t m = 0;
-            if (game::Make(site, "lp_pole", p, turn, &m)) company::Paid(m); else ml->Log(MOD, "a pole of the bundle could not be laid down");
-        }
-        Find();
-        work::Changed();
+        if (Apart(b, body, mid, low)) work::Changed();
         return true;
     }
     return false;

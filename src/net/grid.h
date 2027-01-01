@@ -12,6 +12,7 @@
 #include <vector>
 
 namespace grid {
+inline constexpr const char* NO_CABLE = "It has no cable yet";
 class Lines {                                                      // which places hang together by the wires between them
 public:
     void Add(uint32_t place) { up.try_emplace(place, place); }
@@ -22,7 +23,7 @@ private:
 };
 
 struct Wire { uint32_t a = 0, b = 0; bool operator==(const Wire&) const = default; };      // tied at both ends. One that came down is no line any more
-struct Pot { uint32_t id = 0, pole = 0; bool on = false; bool operator==(const Pot&) const = default; };      // a transformer. pole 0: its lead is on no wire. on: its fuse is shut
+struct Pot { uint32_t id = 0, pole = 0; bool on = false, dead = false; bool operator==(const Pot&) const = default; };      // a transformer. pole 0: its lead is on no wire. on: its fuse is shut. dead: burned out, and then it is never on
 struct Cable { uint32_t from = 0, to = 0; bool operator==(const Cable&) const = default; };      // from a transformer or a generator to a building
 struct User { uint32_t id = 0; bool on = true; bool operator==(const User&) const = default; };      // a building, and its main breaker
 struct Source {

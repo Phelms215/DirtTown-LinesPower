@@ -24,7 +24,7 @@ bool Look(uintptr_t site, float* heading, float* yaw, float* pitch);            
 
 // ---- models
 int LoadModel(uintptr_t site, const char* path);                   // -1: it did not load. The game keeps one for each path
-void Draw(uintptr_t site, int model, const Pose& at);              // only from on_draw
+void Draw(uintptr_t site, int model, const Pose& at, float glow = 1);      // only from on_draw. glow: times its color, so it shines, in the shade as well
 void Wear(uintptr_t site, size_t rock, int model);                 // only from on_draw: a rock looks like this 1 x 1 x 1 model, stretched to its size
 
 // ---- the ground: cells with four layers each, from the bottom up
@@ -35,6 +35,7 @@ bool Cell(uintptr_t site, double x, double z, Layer out[4], float* base);
 bool SetCell(uintptr_t site, double x, double z, const Layer in[4]);      // the game shows it a tick later
 size_t Cells(uintptr_t site);                                      // how many the map has
 size_t Topped(uintptr_t site, size_t from, size_t many, int material);      // of these, how many have this one on top
+std::string MaterialName(uintptr_t site, int number);              // "" when there is none
 int Material(uintptr_t site, const char* name);                    // its number on this map, or -1
 
 // ---- loose pieces. To the game each is a rock with corners of ours, so it carries, stacks, rides in a bed and is saved with
